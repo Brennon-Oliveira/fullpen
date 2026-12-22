@@ -3,8 +3,10 @@ import { type CommandDef, defineCommand } from "../commands";
 import { t } from "../texto";
 import {
   ajeitaFormas,
+  alternarApagaInteiro,
   alternarDedo,
   alternarFormas,
+  apagaInteiro,
   dedoEscreve,
   escolher,
   FERRAMENTAS,
@@ -83,6 +85,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
       ...naFolha((x) => x.papel !== null),
     });
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
+  def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
   def("folha.formas", "formas", alternarFormas, { checked: ajeitaFormas });
   def("folha.zoom-mais", "aproximar", (x) => x.editor.zoomNoCentro(1.25), naFolha());
   def("folha.zoom-menos", "afastar", (x) => x.editor.zoomNoCentro(0.8), naFolha());

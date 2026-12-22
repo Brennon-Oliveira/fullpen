@@ -2,12 +2,14 @@ import type { Caderno } from "../api";
 import { isDark, onThemeChange } from "../theme";
 import { CamadaPdf } from "./camada-pdf";
 import { aproximar, arrastar, type Camera, enquadrar } from "./camera";
+import { apagarTrecho, numerar } from "./corte";
 import { cursorDaPonta } from "./cursor";
 import type { Documento, Mudanca } from "./documento";
 import { ligarEntrada } from "./entrada";
 import {
   ajeitaFormas,
   aoMudarFerramenta,
+  apagaInteiro,
   corNaTela,
   dedoEscreve,
   estilo,
@@ -110,7 +112,8 @@ export class Editor {
   private forma: FormaViva | null = null;
   private parada: { x: number; y: number; relogio: number } | null = null;
   private cursor = "";
-  private apagando: { x: number; y: number; ids: Set<number> } | null = null;
+  /** `restos`: o que sobra de cada traço em que a borracha já encostou, pela id dele. */
+  private apagando: { x: number; y: number; restos: Map<number, readonly Traco[]> } | null = null;
   private laco: number[] | null = null;
   private movendo: { x: number; y: number; dx: number; dy: number } | null = null;
   private selecao: Traco[] = [];
@@ -394,7 +397,9 @@ export class Editor {
   private pintarSeca(): void {
     this.secaSuja = false;
     this.cena(this.seca, this.camera, this.dpr, this.w, this.h);
-    const { movendo, pena } = this;
+    const { apagando, movendo, pena } = this;
+    for (const t of apagando ? [...apagando.restos.values()].flat() : [])
+      this.seca.pintarSolto(t, [t.pts], this.camera, this.dpr, this.fundo.escuro, false);
     if (movendo) {
       const c = { ...this.camera, x: this.camera.x - movendo.dx, y: this.camera.y - movendo.dy };
       for (const t of this.selecao) this.seca.pintarSolto(t, [t.pts], c, this.dpr, this.fundo.escuro, false);
@@ -475,7 +480,7 @@ export class Editor {
     const f = ferramenta();
     if (apagar || f === "borracha") {
       this.selecionar([]);
-      this.apagando = { x: a.x, y: a.y, ids: new Set() };
+      this.apagando = { x: a.x, y: a.y, restos: new Map() };
       this.el.classList.add("apagando");
       this.apagarAte(a);
       return;
@@ -596,9 +601,17 @@ export class Editor {
     const r = RAIO_BORRACHA / this.camera.escala;
     let mudou = false;
     for (const t of doc.tracos.values()) {
-      if (g.ids.has(t.id) || !toca(t, g.x, g.y, a.x, a.y, r)) continue;
-      g.ids.add(t.id);
-      this.seca.esconder(t.id);
+      const restos = g.restos.get(t.id);
+      let novos: readonly Traco[] | null = null;
+      if (apagaInteiro()) {
+        if (!restos && toca(t, g.x, g.y, a.x, a.y, r)) novos = [];
+      } else {
+        const cortes = (restos ?? [t]).map((p) => ({ p, sobra: apagarTrecho(p, g.x, g.y, a.x, a.y, r) }));
+        if (cortes.some((c) => c.sobra)) novos = cortes.flatMap((c) => c.sobra ?? [c.p]);
+      }
+      if (!novos) continue;
+      if (!restos) this.seca.esconder(t.id);
+      g.restos.set(t.id, novos);
       mudou = true;
     }
     g.x = a.x;
@@ -620,8 +633,8 @@ export class Editor {
       this.molhadaSuja = true;
     } else if (apagando)
       doc.editar(
-        [...apagando.ids].flatMap((id) => doc.tracos.get(id) ?? []),
-        [],
+        [...apagando.restos.keys()].flatMap((id) => doc.tracos.get(id) ?? []),
+        [...apagando.restos.values()].flatMap((ps) => numerar(ps, () => doc.novaId())),
       );
     else if (laco) this.selecionar([...doc.tracos.values()].filter((t) => dentroDoLaco(t, laco)));
     else if (movendo) {
@@ -659,7 +672,7 @@ export class Editor {
     const { apagando, movendo } = this;
     this.limparGesto();
     const doc = this.sessao?.doc;
-    for (const id of apagando?.ids ?? []) {
+    for (const id of apagando?.restos.keys() ?? []) {
       const t = doc?.tracos.get(id);
       if (t) this.seca.por(t);
     }

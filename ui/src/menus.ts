@@ -41,6 +41,7 @@ export const topMenus: TopMenu[] = [
       ...FERRAMENTAS.map((f) => ({ command: `ferramenta.${f}` })),
       "sep",
       { command: "folha.formas" },
+      { command: "folha.apaga-inteiro" },
       { command: "folha.dedo" },
     ],
   },

@@ -34,7 +34,7 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Instalador do Windows | `crates/app/windows/` e opções NSIS em `tauri.conf.json` | associação de arquivos |
 | Versão publicada | `scripts/release.mjs` e 3 comandos do updater | `latest.json` e assinatura |
 | Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
-| Cursor, formas e rabisco que apaga | `ui/src/cadernos/{cursor,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
+| Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
 | Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
 
 Funcionalidade nova entra aqui como uma linha, não como parágrafo em `docs/AGENTS.md`.

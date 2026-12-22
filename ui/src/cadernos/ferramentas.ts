@@ -35,6 +35,8 @@ interface Escolhas {
   larguras: Record<Caneta, number>;
   dedo: boolean;
   formas: boolean;
+  /** A borracha leva o traço todo, e não só o trecho por onde passa. */
+  apagaInteiro: boolean;
 }
 
 const PADRAO: Escolhas = {
@@ -48,6 +50,7 @@ const PADRAO: Escolhas = {
   },
   dedo: false,
   formas: true,
+  apagaInteiro: false,
 };
 
 const CANETAS = Object.keys(PADRAO.cores) as Caneta[];
@@ -56,7 +59,8 @@ const valida = (v: unknown): v is Escolhas => {
   return (
     FERRAMENTAS.includes(e?.ferramenta) &&
     typeof e.dedo === "boolean" &&
-    // escolhas gravadas antes de as formas existirem não têm o campo
+    // escolhas gravadas por versões antigas não têm estes campos
+    (e.apagaInteiro === undefined || typeof e.apagaInteiro === "boolean") &&
     (e.formas === undefined || typeof e.formas === "boolean") &&
     CANETAS.every((c) => Number.isFinite(e.cores?.[c]) && e.larguras?.[c] > 0)
   );
@@ -84,6 +88,8 @@ export const alternarDedo = () => mudar({ dedo: !atual.dedo });
 /** Ajeitar retas e formas desenhadas à mão. */
 export const ajeitaFormas = () => atual.formas;
 export const alternarFormas = () => mudar({ formas: !atual.formas });
+export const apagaInteiro = () => atual.apagaInteiro;
+export const alternarApagaInteiro = () => mudar({ apagaInteiro: !atual.apagaInteiro });
 
 export function escolher(f: Ferramenta): void {
   if (f !== "borracha" && f !== "laco") ultimaCaneta = f;

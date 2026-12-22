@@ -43,6 +43,12 @@ Ligadas por padrão; o botão da barra e o comando `folha.formas` desligam.
 - **Sem segurar:** só a reta comprida (120 px na tela) e já bem reta é endireitada. O limite existe para não mexer em letra.
 - A forma é gravada como um traço comum: apaga, move e muda de cor como os outros, e o formato em disco não mudou.
 
+### Borracha
+
+Apaga só o trecho por onde passa (`corte.ts`). Cada segmento do traço é cortado onde a borracha encosta, e os pedaços que sobram viram traços comuns; o maior fica com a id do original e, com ela, com o lugar na ordem de desenho. O corte considera a espessura do traço, para que a ponta redonda do pedaço encoste na borda da borracha sem invadir o que foi apagado. Sobra mais curta que a própria espessura some.
+
+Durante o gesto o traço original fica escondido e os pedaços são desenhados soltos; só ao erguer a caneta entra **uma** edição, então um desfazer devolve tudo. O comando `folha.apaga-inteiro` volta ao modo que leva o traço todo.
+
 ### Rabiscar apaga
 
 `rabisco.ts`: ao terminar, o traço é um rabisco se vai e volta pelo menos quatro vezes **e** cruza três ou mais vezes o que está embaixo. Sai todo traço com metade ou mais do comprimento sob o rabisco. O marca-texto nunca apaga.
@@ -83,4 +89,4 @@ O Samsung Notes para Windows (4.3) foi estudado como referência, por nomes de m
 
 ## Ainda não existe
 
-Reconhecimento de escrita, exportar o PDF anotado, borracha que corta parte do traço e nível de detalhe para cadernos muito maiores que os já medidos.
+Reconhecimento de escrita, exportar o PDF anotado e nível de detalhe para cadernos muito maiores que os já medidos.

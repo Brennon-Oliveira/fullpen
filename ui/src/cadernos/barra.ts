@@ -47,6 +47,7 @@ export const MENU_MAIS: MenuSpec[] = [
     items: ["pontilhado", "pautado", "quadriculado", "liso"].map((p) => ({ command: `papel.${p}` })),
   },
   { command: "folha.dedo" },
+  { command: "folha.apaga-inteiro" },
   "sep",
   { command: "folha.tudo" },
   { command: "caderno.renomear" },
