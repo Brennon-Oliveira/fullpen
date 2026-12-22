@@ -35,6 +35,8 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Versão publicada | `scripts/release.mjs` e 3 comandos do updater | `latest.json` e assinatura |
 | Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
 | Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
+| Opções da ferramenta, tamanhos, pressão e favoritas | `ui/src/cadernos/{ferramentas,opcoes,controle,barra}.ts` | ver "Opções da ferramenta" em `tinta.md` |
+| Texto digitado na folha | `crates/core/src/textos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/{textos,camada-textos}.ts` | ver "Texto digitado" em `tinta.md` |
 | Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
 | Tipos de caderno, folhas e vista lateral | `crates/core/src/cadernos.rs`, `ui/src/cadernos/{navegacao,paginas,novo-caderno}.ts`, ligados em `editor.ts` | ver "Três tipos de caderno" em `tinta.md` |
 | Pesquisar na escrita e convertê-la em texto | `crates/core/src/escrita.rs`, `crates/app/src/escrita.rs`, `commands/escrita.rs`, `ui/src/cadernos/{pesquisa,localizar,converter}.ts` | ver "Ler a escrita" em `tinta.md` |

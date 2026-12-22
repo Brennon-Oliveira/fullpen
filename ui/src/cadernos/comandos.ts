@@ -5,12 +5,16 @@ import {
   ajeitaFormas,
   alternarApagaInteiro,
   alternarDedo,
+  alternarFavorita,
   alternarFormas,
   apagaInteiro,
+  cabeFavorita,
   dedoEscreve,
   escolher,
   FERRAMENTAS,
+  favoritaNaMao,
   ferramenta,
+  temOpcoes,
 } from "./ferramentas";
 import type { Tela } from "./tela";
 
@@ -20,8 +24,8 @@ export const CORES_PAPEL: readonly CorPapel[] = ["branca", "escura", "tema"];
 /** Num campo de texto, Ctrl + Z e companhia são do campo; com um diálogo aberto, a folha não reage. */
 const livre = () =>
   !document.querySelector("dialog[open]") && !document.activeElement?.matches("input:not([type=color]), textarea");
-/** O campo da procura convive com a folha: as ferramentas seguem ligadas enquanto ele tem o foco. */
-const naProcura = () => document.activeElement?.closest(".localizar") != null;
+/** Estes campos convivem com a folha: as ferramentas seguem ligadas enquanto eles têm o foco. */
+const campoDaFolha = () => document.activeElement?.closest(".localizar, .opcoes, .digitando") != null;
 
 /** `tela` é função: os comandos são registrados antes de a tela existir. */
 export function registerCadernosCommands(tela: () => Tela | null): void {
@@ -40,7 +44,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   const naFolha = (cond: (x: Tela) => boolean = () => true, doCampo = false) => ({
     when: () => {
       const x = tela();
-      return x?.aberto === true && (livre() || (!doCampo && naProcura())) && cond(x);
+      return x?.aberto === true && (livre() || (!doCampo && campoDaFolha())) && cond(x);
     },
   });
 
@@ -70,6 +74,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
     shortcut: "Mod+Y",
     ...naFolha((x) => x.doc?.podeRefazer === true, true),
   });
+  const comEscrita = naFolha((x) => x.editor.idsDaSelecao.length > 0);
   const comSelecao = naFolha((x) => x.editor.temSelecao);
   def(
     "folha.selecionar-tudo",
@@ -81,7 +86,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
     { shortcut: "Mod+A", ...naFolha(undefined, true) },
   );
   def("folha.duplicar", "duplicar", (x) => x.editor.duplicarSelecao(), { shortcut: "Mod+D", ...comSelecao });
-  def("folha.converter", "converter", (x) => x.converterSelecao(), { shortcut: "Mod+T", ...comSelecao });
+  def("folha.converter", "converter", (x) => x.converterSelecao(), { shortcut: "Mod+T", ...comEscrita });
   def("folha.apagar", "apagar", (x) => x.editor.apagarSelecao(), { shortcut: "Delete", ...comSelecao });
   def("folha.desselecionar", "desselecionar", (x) => x.editor.selecionar([]), { shortcut: "Escape", ...comSelecao });
 
@@ -120,6 +125,13 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   );
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
   def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
+  def("folha.opcoes", "opcoesFerramenta", (x) => x.opcoesDaFerramenta(), {
+    ...naFolha(() => temOpcoes(ferramenta())),
+  });
+  def("folha.favoritar", "favoritar", alternarFavorita, {
+    checked: () => favoritaNaMao() >= 0,
+    ...naFolha(() => favoritaNaMao() >= 0 || (cabeFavorita() && !["borracha", "laco", "texto"].includes(ferramenta()))),
+  });
   def("folha.formas", "formas", alternarFormas, { checked: ajeitaFormas });
   def("folha.zoom-mais", "aproximar", (x) => x.editor.zoomNoCentro(1.25), naFolha());
   def("folha.zoom-menos", "afastar", (x) => x.editor.zoomNoCentro(0.8), naFolha());

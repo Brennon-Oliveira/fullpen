@@ -8,7 +8,7 @@
 // Tinta, miniatura e blocos de PDF atravessam a ponte em binário (`Request` e `Response`), sem JSON.
 
 use crate::error::{IpcError, IpcResult};
-use crate::escrita::Leitor;
+use crate::escrita::{EVENTO_LIDA, Leitor};
 use crate::lock::lock;
 use crate::pdf::{Documento, Pdfs, Recorte};
 use crate::state::AppState;
@@ -17,6 +17,7 @@ use app_core::Store;
 use app_core::cadernos::{self as nucleo, Caderno, Cor, Papel, Tipo, Vista};
 use app_core::importar::{importar_nota, titulo_de};
 use app_core::sdocx::Fora;
+use app_core::textos::{self, Texto};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -299,6 +300,22 @@ pub async fn tinta_gravar(app: AppHandle, request: Request<'_>) -> IpcResult<()>
     })
     .await?;
     app.state::<Leitor>().mexeu(id)
+}
+
+#[tauri::command]
+pub async fn textos_ler(app: AppHandle, id: String) -> IpcResult<Vec<Texto>> {
+    let id = parse_id(&id)?;
+    nos_arquivos(app, move |s| textos::ler(s, id)).await
+}
+
+/// Troca todos os textos digitados do caderno.
+#[tauri::command]
+pub async fn textos_gravar(app: AppHandle, id: String, textos: Vec<Texto>) -> IpcResult<()> {
+    let id = parse_id(&id)?;
+    nos_arquivos(app.clone(), move |s| textos::gravar(s, id, textos)).await?;
+    // quem tem uma pesquisa aberta a refaz
+    let _ = app.emit(EVENTO_LIDA, id.to_string());
+    Ok(())
 }
 
 #[tauri::command]

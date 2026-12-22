@@ -47,7 +47,27 @@ Ligadas por padrão; o botão da barra e o comando `folha.formas` desligam.
 
 Apaga só o trecho por onde passa (`corte.ts`). Cada segmento do traço é cortado onde a borracha encosta, e os pedaços que sobram viram traços comuns; o maior fica com a id do original e, com ela, com o lugar na ordem de desenho. O corte considera a espessura do traço, para que a ponta redonda do pedaço encoste na borda da borracha sem invadir o que foi apagado. Sobra mais curta que a própria espessura some.
 
-Durante o gesto o traço original fica escondido e os pedaços são desenhados soltos; só ao erguer a caneta entra **uma** edição, então um desfazer devolve tudo. O comando `folha.apaga-inteiro` volta ao modo que leva o traço todo.
+Durante o gesto o traço original fica escondido e os pedaços são desenhados soltos; só ao erguer a caneta entra **uma** edição, então um desfazer devolve tudo. O comando `folha.apaga-inteiro` volta ao modo que leva o traço todo. O tamanho é um diâmetro em px de tela, igual em qualquer zoom. A borracha não apaga texto digitado: esse sai pelo laço.
+
+### Opções da ferramenta
+
+Clicar na ferramenta que já está na mão abre as opções dela (`opcoes.ts`, comando `folha.opcoes`); o número na barra abre o mesmo painel. **O que fica na barra** é o que se troca no meio da escrita: ferramenta, cor, tamanho atual, favoritas. O que se ajusta de vez em quando fica no painel. O laço não tem o que ajustar.
+
+- **Tamanho de 1 a 100** (`ferramentas.ts`): cada número é a mesma proporção maior que o anterior, porque entre os finos pouco muda muito. Grava-se a largura, não o número: mudar a faixa não muda os traços nem as escolhas. O texto usa o tamanho da letra, de 8 a 120.
+- **Efeito da pressão** (`Estilo.pressao`, por caneta): quanto a força muda o traço. Em 0 ele é igual do começo ao fim; em 50 é o traço de sempre.
+- **Força para engrossar** (`comFirmeza`, para todas as canetas): curva aplicada à pressão que chega da caneta, antes do filtro. É da mão da pessoa, não da caneta.
+- **Favoritas**: até oito, cada uma com caneta, cor, tamanho e efeito da pressão. A estrela do painel guarda e tira; na barra, o botão direito tira.
+
+As escolhas são lidas campo a campo (`lerEscolhas`): o que falta ou não serve fica no padrão, e o resto se mantém.
+
+### Texto digitado
+
+Com a ferramenta de texto, tocar no vazio começa um texto e tocar num existente continua ele. `textos.ts` tem as contas, `camada-textos.ts` mostra.
+
+- É DOM, entre a tinta gravada e o traço ativo: o navegador quebra linha, põe acento e cuida do cursor. O zoom vai por `transform`, com o tamanho da letra em unidades do mundo, para a quebra não mudar com ele. A miniatura redesenha em canvas, com quebra própria (`quebrar`).
+- Enquanto se digita, `rascunhar` leva o texto ao disco sem entrar no desfazer; ao terminar entra **uma** edição. Texto vazio some.
+- Mudar tamanho, peso ou cor com um texto aberto muda o texto. O foco pode ir ao painel e à barra sem fechá-lo.
+- O laço pega o texto pelo centro, e um toque com o laço seleciona o que está embaixo. A folha excluída leva os textos dela.
 
 ### Rabiscar apaga
 
@@ -121,9 +141,11 @@ O que o reconhecedor exige, descoberto medindo:
 
 **Na tela**: `pesquisa.ts` (biblioteca), `localizar.ts` (dentro do caderno, com o trecho realçado na `.moldura`) e `converter.ts` (laço, conferir e copiar). A conversão não muda a página.
 
+O texto digitado entra na pesquisa direto, sem passar pelo reconhecedor.
+
 ## Em disco
 
-Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` (e `documento-2.pdf`... se a nota importada tinha mais de um) e `miniatura`. Há também `escrita`, o texto lido da tinta: é derivado, e pode ser apagado que o app o refaz.
+Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` (e `documento-2.pdf`... se a nota importada tinha mais de um) e `miniatura`. `textos` guarda o texto digitado em JSON com `version`, gravado inteiro por `write_atomic` (são poucos bytes); ilegível, vira `textos.corrupt` e a tinta abre do mesmo jeito. Há também `escrita`, o texto lido da tinta: é derivado, e pode ser apagado que o app o refaz.
 
 **`tinta` é a exceção à regra de `write_atomic`.** É um diário só com acréscimos: regravar o caderno a cada traço custaria cada vez mais. Cada registro tem tamanho e CRC; uma queda no meio só perde a cauda, a leitura para no primeiro registro inválido, guarda o arquivo defeituoso como `.corrupt` e reescreve o limpo com `write_atomic`. O formato está descrito no topo de `tinta.rs` e tem o par em `traco.ts`: mudou um, mude o outro e a assinatura `FPTINTA1`.
 

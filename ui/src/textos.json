@@ -60,7 +60,8 @@
         "lapis": "Lápis",
         "marca": "Marca-texto",
         "borracha": "Borracha",
-        "laco": "Laço"
+        "laco": "Laço",
+        "texto": "Texto"
       },
       "papel": {
         "liso": "Liso",
@@ -81,7 +82,9 @@
       "procurar": "Procurar…",
       "acharProximo": "Próximo resultado",
       "acharAnterior": "Resultado anterior",
-      "converter": "Converter em texto…"
+      "converter": "Converter em texto…",
+      "opcoesFerramenta": "Opções da ferramenta",
+      "favoritar": "Caneta nas favoritas"
     }
   },
   "palette": {
@@ -162,9 +165,24 @@
     "umaPagina": "1 página",
     "cor": "Cor {{hex}}",
     "outraCor": "Outra cor",
-    "larguraFina": "Traço fino",
-    "larguraMedia": "Traço médio",
-    "larguraGrossa": "Traço grosso",
+    "tamanho": "Tamanho",
+    "tamanhoDica": "Tamanho e outras opções",
+    "pressao": "Efeito da pressão",
+    "pressaoNada": "traço igual",
+    "pressaoMuito": "varia muito",
+    "firmeza": "Força para engrossar",
+    "firmezaLeve": "basta encostar",
+    "firmezaForte": "apertando bem",
+    "firmezaDica": "A força vale para todas as canetas.",
+    "apagar": "O que apagar",
+    "apagarTrecho": "Só o trecho",
+    "apagarTraco": "Traço inteiro",
+    "peso": "Peso da letra",
+    "normal": "Normal",
+    "negrito": "Negrito",
+    "guardarFavorita": "Guardar nas favoritas",
+    "tirarFavorita": "Tirar das favoritas",
+    "favoritasCheias": "Cabem {{n}} favoritas. Tire uma para guardar esta.",
     "mais": "Mais opções",
     "falhaGravar": "Não foi possível gravar a escrita. Vou continuar tentando. Não feche o aplicativo.",
     "fecharSemGravar": "A escrita não foi gravada",

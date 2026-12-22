@@ -64,3 +64,50 @@ export class Gravador {
     }
   }
 }
+
+/**
+ * O mesmo cuidado para o que é gravado inteiro (os textos): vale sempre o estado de agora, um envio
+ * por vez, e a falha é tentada de novo.
+ */
+export class GravadorInteiro {
+  private velho = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private fila: Promise<unknown> = Promise.resolve();
+  private avisado = false;
+
+  constructor(
+    private readonly enviar: () => Promise<void>,
+    private readonly aoFalhar: (err: unknown) => void,
+  ) {}
+
+  mudou(): void {
+    this.velho = true;
+    this.agendar(ESPERA_MS);
+  }
+
+  private agendar(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.gravar().catch(() => {}), ms);
+  }
+
+  /** Grava já o que houver. Rejeita se não conseguir. */
+  gravar(): Promise<void> {
+    const vez = this.fila.then(async () => {
+      if (!this.velho) return;
+      clearTimeout(this.timer);
+      this.velho = false;
+      try {
+        await this.enviar();
+        this.avisado = false;
+      } catch (err) {
+        this.velho = true;
+        this.agendar(NOVA_TENTATIVA_MS);
+        if (!this.avisado) this.aoFalhar(err);
+        this.avisado = true;
+        throw err;
+      }
+    });
+    this.fila = vez.catch(() => {});
+    return vez;
+  }
+}

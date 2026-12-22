@@ -11,6 +11,7 @@ pub mod migrate;
 pub mod model;
 pub mod sdocx;
 pub mod store;
+pub mod textos;
 pub mod tinta;
 pub mod windows;
 

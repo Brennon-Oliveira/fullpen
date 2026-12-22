@@ -94,6 +94,21 @@ export interface Recorte {
   alturaPx: number;
 }
 
+/** Caixa de texto digitado, em unidades do mundo (`crates/core/src/textos.rs`). */
+export interface Texto {
+  /** Única no caderno, contando os traços. */
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly largura: number;
+  readonly altura: number;
+  readonly tamanho: number;
+  /** 0xRRGGBB. */
+  readonly cor: number;
+  readonly negrito?: boolean;
+  readonly texto: string;
+}
+
 /** Trecho escrito que casou com a pesquisa. */
 export interface Lugar {
   /** A linha inteira, como foi lida. */
@@ -173,6 +188,9 @@ export const api = {
   tintaLer: (id: string) => call<ArrayBuffer>("tinta_ler", { id }),
   /** `lote`: ver `codificarLote`. */
   tintaGravar: (lote: Uint8Array) => callBytes("tinta_gravar", lote),
+  textosLer: (id: string) => call<Texto[]>("textos_ler", { id }),
+  /** Troca todos os textos digitados do caderno. */
+  textosGravar: (id: string, textos: readonly Texto[]) => call<void>("textos_gravar", { id, textos }),
   /** Vazio se ainda não há. */
   miniaturaLer: (id: string) => call<ArrayBuffer>("miniatura_ler", { id }),
   /** A id do caderno em 16 bytes e a imagem. */

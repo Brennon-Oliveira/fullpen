@@ -19,6 +19,7 @@ const DESENHOS = {
   pdf: "M5 2.5h6.5L15.5 6.5v11H5zM11.5 2.5v4h4M7.5 11h5M7.5 14h5",
   procurar: "M9 3.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM13 13l3.8 3.8",
   texto: "M4 6V4h12v2M10 4v12M7.5 16h5",
+  estrela: "M10 2.8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7z",
   acima: "M5 12.5l5-5 5 5",
   abaixo: "M5 7.5l5 5 5-5",
   duplicar: "M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7",

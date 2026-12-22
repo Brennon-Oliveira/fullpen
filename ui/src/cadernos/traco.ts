@@ -95,20 +95,25 @@ export function toca(t: Traco, px: number, py: number, qx: number, qy: number, r
   return false;
 }
 
-/** A maior parte do traço está dentro do laço? `laco`: x, y alternados, no mundo. */
+/** `laco`: x, y alternados, no mundo. */
+export function pontoNoLaco(x: number, y: number, laco: readonly number[]): boolean {
+  let par = false;
+  for (let a = 0, b = laco.length - 2; a < laco.length; b = a, a += 2) {
+    const ya = laco[a + 1];
+    const yb = laco[b + 1];
+    if (ya > y !== yb > y && x < ((laco[b] - laco[a]) * (y - ya)) / (yb - ya) + laco[a]) par = !par;
+  }
+  return par;
+}
+
+/** A maior parte do traço está dentro do laço? */
 export function dentroDoLaco(t: Traco, laco: readonly number[]): boolean {
   const n = t.pts.length / POR_PONTO;
   let dentro = 0;
   for (let i = 0; i < n; i++) {
     const x = t.ox + t.pts[i * POR_PONTO];
     const y = t.oy + t.pts[i * POR_PONTO + 1];
-    let par = false;
-    for (let a = 0, b = laco.length - 2; a < laco.length; b = a, a += 2) {
-      const ya = laco[a + 1];
-      const yb = laco[b + 1];
-      if (ya > y !== yb > y && x < ((laco[b] - laco[a]) * (y - ya)) / (yb - ya) + laco[a]) par = !par;
-    }
-    if (par) dentro++;
+    if (pontoNoLaco(x, y, laco)) dentro++;
   }
   return dentro * 2 > n;
 }

@@ -2,7 +2,7 @@ import { api } from "../api";
 import { registrarGravacao } from "../gravacoes";
 import { Documento } from "./documento";
 import type { Sessao } from "./editor";
-import { Gravador } from "./gravador";
+import { Gravador, GravadorInteiro } from "./gravador";
 import { codificarLote, decodificarTracos, idParaBytes } from "./traco";
 
 /** Um caderno aberto numa aba desta janela: os traços na memória e o caminho deles até o disco. */
@@ -18,8 +18,9 @@ export interface SessaoAberta extends Sessao {
 }
 
 export async function abrirSessao(id: string, aoFalhar: (err: unknown) => void): Promise<SessaoAberta> {
-  const [caderno, tinta] = await Promise.all([api.cadernoLer(id), api.tintaLer(id)]);
-  const doc = new Documento(decodificarTracos(tinta));
+  const [caderno, tinta, digitados] = await Promise.all([api.cadernoLer(id), api.tintaLer(id), api.textosLer(id)]);
+  const doc = new Documento(decodificarTracos(tinta), digitados);
+  const textos = new GravadorInteiro(() => api.textosGravar(id, doc.textosParaGravar()), aoFalhar);
   const gravador = new Gravador((gravar, remover) => api.tintaGravar(codificarLote(id, gravar, remover)), aoFalhar);
   let folhas: Promise<unknown> = Promise.resolve();
   let folhasVelhas = false;
@@ -27,8 +28,8 @@ export async function abrirSessao(id: string, aoFalhar: (err: unknown) => void):
   const enviarFolhas = () => {
     const vez = folhas.then(async () => {
       if (!folhasVelhas) return;
-      // a tinta que mudou de folha vai antes; se ela falhar, o gravador tenta de novo sozinho
-      await gravador.gravar().catch(() => {});
+      // o que mudou de folha vai antes; se falhar, os gravadores tentam de novo sozinhos
+      await Promise.allSettled([gravador.gravar(), textos.gravar()]);
       folhasVelhas = false;
       try {
         await api.cadernoFolhas(id, s.caderno.paginas ?? []);
@@ -42,7 +43,8 @@ export async function abrirSessao(id: string, aoFalhar: (err: unknown) => void):
   };
   const gravar = async () => {
     await enviarFolhas();
-    await gravador.gravar();
+    const r = await Promise.allSettled([textos.gravar(), gravador.gravar()]);
+    for (const x of r) if (x.status === "rejected") throw x.reason;
   };
   const s: SessaoAberta = {
     gravarFolhas: () => {
@@ -55,7 +57,7 @@ export async function abrirSessao(id: string, aoFalhar: (err: unknown) => void):
     camera: null,
     gravador,
     // sem vista guardada é a primeira visita: um caderno importado ainda não tem miniatura
-    miniaturaVelha: doc.tracos.size === 0 || !caderno.vista,
+    miniaturaVelha: doc.tracos.size + doc.textos.size === 0 || !caderno.vista,
     buscarBloco: ({ pagina, x, y, largura, altura, larguraPx, alturaPx }) => {
       const fonte = s.caderno.paginas?.[pagina]?.fonte ?? { arquivo: 0, pagina };
       return api.pdfBloco(id, fonte.arquivo, fonte.pagina, { x, y, largura, altura, larguraPx, alturaPx });
@@ -65,6 +67,7 @@ export async function abrirSessao(id: string, aoFalhar: (err: unknown) => void):
   doc.aoMudar((m) => {
     s.miniaturaVelha = true;
     gravador.mudou(m);
+    if (m.textos) textos.mudou();
   });
   return s;
 }

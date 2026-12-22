@@ -899,6 +899,9 @@ body:has(.area-folha:not([hidden])) #status {
 .folha[data-ferramenta="laco"]:not(.movendo) {
   cursor: crosshair;
 }
+.folha[data-ferramenta="texto"]:not(.movendo) {
+  cursor: text;
+}
 /* apagando, quem marca o lugar é o círculo `.borracha`, que serve também para o dedo */
 .folha.apagando {
   cursor: none;
@@ -931,13 +934,67 @@ body:has(.area-folha:not([hidden])) #status {
 }
 .folha .borracha {
   position: absolute;
-  top: -9px;
-  left: -9px;
-  width: 18px;
-  height: 18px;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
   border: 1.5px solid var(--accent);
   border-radius: 50%;
   pointer-events: none;
+}
+/* o texto digitado: na mesma escala do mundo, com o zoom por `transform` (`camada-textos.ts`) */
+.textos {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.textos > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.texto {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-sans);
+  line-height: 1.35;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.digitando {
+  pointer-events: auto;
+  cursor: text;
+}
+.digitando textarea {
+  overflow: hidden;
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 5px;
+  border-radius: 1px;
+  background: none;
+  resize: none;
+}
+.digitando .alca {
+  position: absolute;
+  top: 0;
+  right: -14px;
+  bottom: 0;
+  width: 18px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.digitando .alca::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 9px);
+  right: 5px;
+  width: 6px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--accent);
 }
 .soltar-arquivo::after {
   content: "";
@@ -1011,10 +1068,129 @@ body:has(.area-folha:not([hidden])) #status {
   border: 0;
   border-radius: 50%;
 }
-.ponta {
-  display: block;
+.barra .tamanho {
+  min-width: 40px;
+  height: 28px;
+  margin: 0 2px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) / 1.5);
+  background: none;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.barra .tamanho:hover {
+  background: var(--tab);
+}
+.barra .tamanho[hidden] {
+  display: none;
+}
+.barra .favoritas .bi {
+  position: relative;
+}
+.barra .favoritas .tinta {
+  position: absolute;
+  right: 9px;
+  bottom: 3px;
+  left: 9px;
+  height: 4px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent);
+}
+/* ---- opções da ferramenta ---- */
+.opcoes {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 264px;
+  max-width: calc(100% - 16px);
+  padding: 12px 16px 16px;
+  background: var(--pop);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+.opcoes-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin-right: -8px;
+}
+.opcoes-cabeca .bi.ativo .icone {
+  fill: currentColor;
+}
+.opcoes p {
+  margin: -6px 0 0;
+  font-size: 12px;
+}
+.opcoes .amostra {
+  width: 100%;
+  height: 48px;
+}
+.controle-linha,
+.controle-pontas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.controle-pontas {
+  font-size: 12px;
+}
+.controle input[type="number"] {
+  width: 56px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) / 1.5);
+  background: var(--bg);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.controle input[type="number"]::-webkit-inner-spin-button {
+  display: none;
+}
+.controle input[type="range"] {
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  appearance: none;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left center / var(--parte, 0%) 4px no-repeat,
+    linear-gradient(var(--border), var(--border)) center / 100% 4px no-repeat;
+  cursor: pointer;
+  touch-action: none;
+}
+.controle input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--accent);
   border-radius: 50%;
-  background: currentColor;
+  background: var(--pop);
+}
+.escolha {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(var(--radius) / 1.2);
+  background: var(--tab);
+}
+.escolha button {
+  flex: 1;
+  height: 32px;
+  border: 0;
+  border-radius: calc(var(--radius) / 1.5);
+  background: none;
+  cursor: pointer;
+}
+.escolha button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 24%, var(--pop));
+  color: var(--accent);
 }
 .localizar {
   position: absolute;

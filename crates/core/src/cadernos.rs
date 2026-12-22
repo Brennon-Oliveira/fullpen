@@ -3,6 +3,7 @@
 //! - `caderno.json`: título, datas, papel, páginas do PDF e a última vista (gravado inteiro, com
 //!   `write_atomic`);
 //! - `tinta`: o diário de traços (`tinta.rs`);
+//! - `textos`: o texto digitado (`textos.rs`);
 //! - `documento.pdf`: cópia do PDF anotado, se houver (`documento-2.pdf` em diante quando uma nota
 //!   importada usa mais de um). O original nunca é tocado;
 //! - `miniatura`: imagem da biblioteca, feita pela interface;
@@ -235,14 +236,16 @@ fn ler_json(pasta: &Path) -> Result<Caderno> {
         )));
     }
     migrar(&mut c);
-    // o diário é gravado sem tocar no JSON: a edição mais recente é a que valer
-    if let Some(ms) = std::fs::metadata(pasta.join("tinta"))
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .and_then(|d| u64::try_from(d.as_millis()).ok())
-    {
-        c.alterado_em = c.alterado_em.max(ms);
+    // tinta e textos são gravados sem tocar no JSON: a edição mais recente é a que valer
+    for nome in ["tinta", "textos"] {
+        if let Some(ms) = std::fs::metadata(pasta.join(nome))
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .and_then(|d| u64::try_from(d.as_millis()).ok())
+        {
+            c.alterado_em = c.alterado_em.max(ms);
+        }
     }
     Ok(c)
 }

@@ -19,6 +19,7 @@ import { importavel, nomeDoArquivo, oQueFicouDeFora } from "./importar";
 import { Localizar } from "./localizar";
 import { nomeDe } from "./nomes";
 import { perguntarCaderno } from "./novo-caderno";
+import { fecharOpcoes } from "./opcoes";
 import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
 
 /** Aba de caderno. O Rust protege `caderno`: uma aba nunca troca de caderno. */
@@ -103,9 +104,15 @@ export class Tela {
     });
     this.folha.className = "area-folha";
     this.folha.append(this.editor.el, this.barra.el, this.barra.zoom, this.localizar.el);
-    for (const ev of ["focusin", "focusout"]) this.localizar.el.addEventListener(ev, () => this.barra.atualizar());
+    for (const ev of ["focusin", "focusout"]) this.folha.addEventListener(ev, () => this.barra.atualizar());
     // escrever tira o foco do campo da procura: Ctrl + Z e as teclas voltam a ser da folha
-    this.editor.el.addEventListener("pointerdown", () => (document.activeElement as HTMLElement | null)?.blur(), true);
+    this.editor.el.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!(e.target as Element).closest(".digitando")) (document.activeElement as HTMLElement | null)?.blur();
+      },
+      true,
+    );
     raiz.classList.add("cadernos");
     raiz.replaceChildren(this.abasEl.el, this.biblioteca.el, this.folha);
     registrarGravacao(() => this.guardarAtual());
@@ -249,6 +256,8 @@ export class Tela {
 
   /** Tira o caderno da folha, guardando onde a pessoa estava e a miniatura. */
   private deixarAtual(): void {
+    fecharOpcoes();
+    this.editor.fecharTexto(); // o texto conta como conteúdo ao podar as folhas
     if (this.atual && this.aberto) this.editor.podarFolhas();
     void this.guardarAtual().catch(() => {});
     this.editor.guardar();
@@ -257,6 +266,7 @@ export class Tela {
   /** Grava vista e miniatura do caderno à vista. */
   private guardarAtual(): Promise<void> {
     const s = this.atual;
+    this.editor.fecharTexto();
     clearTimeout(this.timerVista);
     if (!s || !this.aberto) return Promise.resolve();
     const vista = api.cadernoVista(s.caderno.id, { ...this.editor.vista });
@@ -335,6 +345,10 @@ export class Tela {
 
   // ---- escrita ----
 
+  opcoesDaFerramenta(): void {
+    this.barra.alternarOpcoes();
+  }
+
   procurar(): void {
     if (this.aberto) this.localizar.abrir();
     else this.biblioteca.pesquisa.focar();
@@ -364,6 +378,7 @@ export class Tela {
 
   /** Exclui a folha da vez. Vazia, sai na hora; com conteúdo, só depois de confirmar. */
   excluirFolha(): void {
+    this.editor.fecharTexto();
     const { posicao } = this.editor;
     if (!posicao) return;
     if (this.editor.folhaVazia) {
@@ -395,6 +410,7 @@ export class Tela {
   // ---- fechar ----
 
   async fechar(id: string): Promise<void> {
+    if (id === this.ativa) this.editor.fecharTexto();
     await this.sessoes.get(id)?.gravar();
     await this.tirar(id, true);
   }

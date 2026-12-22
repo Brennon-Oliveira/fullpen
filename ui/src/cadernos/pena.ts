@@ -27,7 +27,14 @@ export interface Estilo {
   caneta: Caneta;
   cor: number;
   largura: number;
+  /** Quanto a pressão muda o traço: 0 (nada) a 100. Ausente, 50. */
+  pressao?: number;
 }
+
+const entre01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** `firmeza`: 0 (basta encostar) a 100 (é preciso apertar). Em 50 a pressão passa como veio. */
+export const comFirmeza = (pressao: number, firmeza: number) => entre01(pressao) ** (2 ** ((firmeza - 50) / 40));
 
 /**
  * O filtro One Euro (Casiez, Roussel e Vogel, 2012) em duas dimensões, em pixels e segundos. O corte
@@ -59,13 +66,16 @@ const PASSO_PX = 1.2;
 const TOLERANCIA_PX = 0.02;
 
 /** Raio e opacidade de um ponto. `v`: velocidade em px/ms. */
-export function ponta(e: Estilo, pressao: number, inclinacao: number, v: number): { raio: number; alfa: number } {
+export function ponta(e: Estilo, medida: number, inclinacao: number, v: number): { raio: number; alfa: number } {
   const meia = e.largura / 2;
+  // em torno do meio, que é também o que valem o mouse e o dedo
+  const livre = 0.5 + (medida - 0.5) * ((e.pressao ?? 50) / 50);
+  const pressao = entre01(livre);
   switch (e.caneta) {
     case "tinteiro":
       return { raio: meia * (0.18 + 1.25 * pressao ** 0.9) * (1 - 0.3 * Math.min(1, v / 3)), alfa: 1 };
     case "esfera":
-      return { raio: meia * (0.85 + 0.3 * pressao), alfa: 1 };
+      return { raio: meia * (0.85 + 0.3 * livre), alfa: 1 };
     case "lapis": {
       // a mão segura a caneta já inclinada: só conta o que passa disso
       const deitada = Math.max(0, Math.min(1, (inclinacao - 0.45) / 0.4));

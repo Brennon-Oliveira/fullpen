@@ -9,10 +9,11 @@ use crate::atomic::write_atomic;
 use crate::cadernos::{self, Caderno};
 use crate::error::{Error, Result};
 use crate::store::Store;
+use crate::textos::{self, Texto};
 use crate::tinta;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 use uuid::Uuid;
@@ -419,8 +420,30 @@ struct Pronta {
     palavras: Vec<(Vec<String>, Caixa)>,
 }
 
-fn preparar(e: &Escrita) -> Vec<Pronta> {
-    let linhas: Vec<Linha> = e.blocos.iter().flat_map(|b| b.linhas.clone()).collect();
+/// O texto digitado, como se tivesse sido lido. Onde a linha quebra na tela só a interface sabe: a
+/// caixa de cada palavra é a do texto todo.
+fn digitado(t: &Texto) -> impl Iterator<Item = Linha> {
+    let caixa = [t.x, t.y, t.x + t.largura, t.y + t.altura];
+    t.texto.lines().map(move |l| Linha {
+        texto: l.trim().into(),
+        palavras: l
+            .split_whitespace()
+            .map(|p| Palavra {
+                texto: p.into(),
+                outras: Vec::new(),
+                caixa,
+            })
+            .collect(),
+    })
+}
+
+fn preparar(e: Option<Escrita>, textos: &[Texto]) -> Vec<Pronta> {
+    let linhas: Vec<Linha> = e
+        .into_iter()
+        .flat_map(|e| e.blocos)
+        .flat_map(|b| b.linhas)
+        .chain(textos.iter().flat_map(digitado))
+        .collect();
     em_fileiras(&linhas)
         .into_iter()
         .flatten()
@@ -445,7 +468,8 @@ fn preparar(e: &Escrita) -> Vec<Pronta> {
 }
 
 fn na_linha(l: &Pronta, termos: &[Termo]) -> Vec<Lugar> {
-    l.palavras
+    let mut v: Vec<Lugar> = l
+        .palavras
         .windows(termos.len())
         .filter_map(|j| {
             let mut pior = 0;
@@ -458,10 +482,22 @@ fn na_linha(l: &Pronta, termos: &[Termo]) -> Vec<Lugar> {
                 parecido: pior > 1,
             })
         })
-        .collect()
+        .collect();
+    // o termo repetido numa linha digitada cai sempre na mesma caixa
+    v.dedup_by(|a, b| a.caixa == b.caixa);
+    v
 }
 
-/// A escrita dos cadernos na memória, pronta para pesquisar. Relê do disco só o que mudou.
+/// Muda quando o arquivo muda. Vazia: não há arquivo.
+fn marca_do_arquivo(path: &Path) -> String {
+    let quando = |m: &std::fs::Metadata| m.modified().ok()?.duration_since(UNIX_EPOCH).ok();
+    std::fs::metadata(path)
+        .ok()
+        .and_then(|m| Some(format!("{}-{}", m.len(), quando(&m)?.as_nanos())))
+        .unwrap_or_default()
+}
+
+/// A escrita e o texto digitado dos cadernos na memória, pronta para pesquisar. Relê do disco só o que mudou.
 #[derive(Default)]
 pub struct Indice {
     prontas: HashMap<Uuid, (String, Arc<Vec<Pronta>>)>,
@@ -469,13 +505,14 @@ pub struct Indice {
 
 impl Indice {
     fn de(&mut self, store: &Store, id: Uuid) -> Option<Arc<Vec<Pronta>>> {
-        let m = std::fs::metadata(arquivo(store, id)).ok()?;
-        let quando = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-        let marca = format!("{}-{}", m.len(), quando.as_nanos());
+        let marca = [arquivo(store, id), textos::arquivo(store, id)]
+            .map(|p| marca_do_arquivo(&p))
+            .join("+");
         if let Some((_, p)) = self.prontas.get(&id).filter(|(q, _)| *q == marca) {
             return Some(p.clone());
         }
-        let p = Arc::new(preparar(&ler(store, id)?));
+        let digitados = textos::ler(store, id).unwrap_or_default();
+        let p = Arc::new(preparar(ler(store, id), &digitados));
         self.prontas.insert(id, (marca, p.clone()));
         Some(p)
     }
@@ -612,6 +649,40 @@ mod tests {
         assert!(atrasados(&s).unwrap().is_empty());
         cadernos::acrescentar_tinta(&s, id, &lote(&[(3, 0, (0.0, 0.0))])).unwrap();
         assert_eq!(atrasados(&s).unwrap(), [id]);
+    }
+
+    #[test]
+    fn o_texto_digitado_entra_na_pesquisa_mesmo_sem_escrita_lida() {
+        let (_d, s) = store();
+        let c = cadernos::criar(&s, "", Tipo::Folhas, Papel::Liso, 5).unwrap();
+        let digitar = |texto: &str| {
+            let t = Texto {
+                id: 1,
+                x: 10.0,
+                y: 20.0,
+                largura: 300.0,
+                altura: 60.0,
+                tamanho: 20.0,
+                cor: 0,
+                negrito: false,
+                texto: texto.into(),
+            };
+            textos::gravar(&s, c.id, vec![t]).unwrap();
+        };
+        digitar("Reunião de terça\nlevar o contrato e a cópia do contrato");
+        let mut i = Indice::default();
+        let r = i.procurar(&s, "contrato", None).unwrap();
+        let lugares: Vec<_> = r[0]
+            .lugares
+            .iter()
+            .map(|l| (l.linha.as_str(), l.caixa))
+            .collect();
+        let linha = "levar o contrato e a cópia do contrato";
+        assert_eq!(lugares, [(linha, [10.0, 20.0, 310.0, 80.0])]);
+        // a memória acompanha o arquivo
+        digitar("outra coisa bem diferente");
+        assert!(i.procurar(&s, "contrato", None).unwrap().is_empty());
+        assert_eq!(i.procurar(&s, "diferente", None).unwrap().len(), 1);
     }
 
     #[test]

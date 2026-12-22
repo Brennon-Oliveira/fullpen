@@ -1,6 +1,7 @@
-import type { Caderno, CorPapel, PaginaDoCaderno } from "../api";
+import type { Caderno, CorPapel, PaginaDoCaderno, Texto } from "../api";
 import { isDark, onThemeChange } from "../theme";
 import { CamadaPdf } from "./camada-pdf";
+import { CamadaTextos } from "./camada-textos";
 import { aproximar, arrastar, type Camera, enquadrar } from "./camera";
 import { apagarTrecho, numerar } from "./corte";
 import { cursorDaPonta } from "./cursor";
@@ -12,9 +13,12 @@ import {
   apagaInteiro,
   corNaTela,
   dedoEscreve,
+  definirTexto,
+  diametroDaBorracha,
   estilo,
+  estiloTexto,
   ferramenta,
-  RAIO_BORRACHA,
+  firmeza,
 } from "./ferramentas";
 import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
 import {
@@ -41,10 +45,11 @@ import {
   semFolha,
   VAO_PAGINAS,
 } from "./paginas";
-import { type Amostra, Pena } from "./pena";
+import { type Amostra, comFirmeza, Pena } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
 import { apagadosPor } from "./rabisco";
-import { type Caixa, cruzam, dentroDoLaco, deslocar, type Traco, toca, unirCaixas } from "./traco";
+import { caixaDoTexto, deslocarTexto, ENTRELINHA, larguraNova, textoEm } from "./textos";
+import { type Caixa, cruzam, dentroDoLaco, deslocar, pontoNoLaco, type Traco, toca, unirCaixas } from "./traco";
 
 /**
  * A folha em que se escreve: infinita, de rolagem ou em páginas (`navegacao.ts`). Duas camadas:
@@ -81,6 +86,8 @@ const TREMOR = 5;
 const FORMA_MIN = 24;
 const RETA_SOLTA_MIN = 120;
 const RABISCO_MIN = 14;
+/** Um laço menor que isto é um toque. */
+const TOQUE = 8;
 
 /** A forma que tomou o lugar do traço, enquanto a caneta não sobe. */
 interface FormaViva {
@@ -115,6 +122,7 @@ export class Editor {
   private readonly seca: Pintor;
   private readonly molhada: Pintor;
   private readonly moldura: SVGSVGElement;
+  private readonly textos: CamadaTextos;
   private readonly borracha: HTMLElement;
   private sessao: Sessao | null = null;
   private pararDeOuvir: (() => void) | null = null;
@@ -145,6 +153,9 @@ export class Editor {
   private laco: number[] | null = null;
   private movendo: { x: number; y: number; dx: number; dy: number } | null = null;
   private selecao: Traco[] = [];
+  private textosSelecionados: Texto[] = [];
+  /** Com o texto na mão: onde a ponta encostou. */
+  private tocando: { x: number; y: number } | null = null;
   /** Trechos achados pela procura, e qual é o da vez. */
   private achados: { caixas: readonly Caixa[]; atual: number } = { caixas: [], atual: -1 };
   private inercia: { vx: number; vy: number; t: number } | null = null;
@@ -171,6 +182,11 @@ export class Editor {
       return c;
     };
     this.seca = new Pintor(canvas("seca"), { alpha: false, powerPreference: "high-performance" });
+    this.textos = new CamadaTextos({
+      rascunho: (t) => this.sessao?.doc.rascunhar(t),
+      pronto: (antes, depois) => this.guardarTexto(antes, depois),
+    });
+    this.el.append(this.textos.el);
     this.molhada = new Pintor(canvas("molhada"), {
       alpha: true,
       premultipliedAlpha: true,
@@ -201,6 +217,8 @@ export class Editor {
         this.el.dataset.ferramenta = ferramenta();
         this.atualizarCursor();
         if (ferramenta() !== "laco") this.selecionar([]);
+        if (ferramenta() === "texto") this.textos.estilizar(estiloTexto());
+        else this.fecharTexto();
       }),
       ligarEntrada(this.el, {
         paraMundo: (x, y) => this.paraMundo(x, y),
@@ -216,6 +234,7 @@ export class Editor {
         soltar: (vx, vy) => this.soltar(vx, vy),
         parar: () => this.parar(),
         dedoEscreve,
+        pressao: (p) => comFirmeza(p, firmeza()),
       }),
     );
     this.el.dataset.ferramenta = ferramenta();
@@ -238,6 +257,8 @@ export class Editor {
     this.guardar();
     this.sessao = s;
     this.selecao = [];
+    this.textosSelecionados = [];
+    this.textos.limpar();
     this.achados = { caixas: [], atual: -1 };
     this.tinta = null;
     this.puxado = 0;
@@ -266,7 +287,9 @@ export class Editor {
 
   /** Solta o caderno atual, lembrando a câmera na sessão. */
   guardar(): void {
+    this.fecharTexto();
     if (this.pena || this.apagando || this.laco || this.movendo) this.terminar();
+    this.tocando = null;
     if (this.sessao) this.sessao.camera = this.camera;
     this.pararDeOuvir?.();
     this.pararDeOuvir = null;
@@ -276,6 +299,7 @@ export class Editor {
     this.zoomPendente = null;
     this.sessao = null;
     this.selecao = [];
+    this.textosSelecionados = [];
   }
 
   private montarFolhas(): void {
@@ -318,9 +342,12 @@ export class Editor {
     for (const t of m.gravados) this.seca.por(t);
     this.tinta = null;
     this.cobrirTinta();
-    if (this.selecao.length) {
+    if (this.temSelecao) {
       const doc = this.sessao?.doc;
-      this.selecionar(this.selecao.flatMap((t) => doc?.tracos.get(t.id) ?? []));
+      this.selecionar(
+        this.selecao.flatMap((t) => doc?.tracos.get(t.id) ?? []),
+        this.textosSelecionados.flatMap((t) => doc?.textos.get(t.id) ?? []),
+      );
     }
     if (m.folha) this.olharTroca(m.folha);
     this.sujar();
@@ -352,9 +379,13 @@ export class Editor {
     this.irPara(caixa ? enquadrar(caixa, this.w, this.h) : this.vistaInicial());
   }
 
+  /** Conta também o texto digitado. */
   private caixaDaTinta(): Caixa | null {
-    if (this.tinta === null)
-      this.tinta = unirCaixas([...(this.sessao?.doc.tracos.values() ?? [])].map((t) => t.caixa)) ?? undefined;
+    const doc = this.sessao?.doc;
+    if (this.tinta === null && doc)
+      this.tinta =
+        unirCaixas([...[...doc.tracos.values()].map((t) => t.caixa), ...[...doc.textos.values()].map(caixaDoTexto)]) ??
+        undefined;
     return this.tinta ?? null;
   }
 
@@ -401,6 +432,7 @@ export class Editor {
 
   definirLateral(lateral: boolean): void {
     if (!this.sessao || !this.temFolhas) return;
+    this.fecharTexto();
     const i = this.indice;
     this.parar();
     this.selecionar([]);
@@ -446,9 +478,16 @@ export class Editor {
     return tracos.filter((t) => ladoDaFolha(this.folhas, i, t.caixa) === lado);
   }
 
-  /** A folha da vez não tem PDF nem escrita. */
+  private textosDaFolha(lado: 0 | 1): Texto[] {
+    const i = this.indice;
+    const textos = [...(this.sessao?.doc.textos.values() ?? [])];
+    return textos.filter((t) => ladoDaFolha(this.folhas, i, caixaDoTexto(t)) === lado);
+  }
+
+  /** A folha da vez não tem PDF, escrita nem texto. */
   get folhaVazia(): boolean {
-    return this.folhas[this.indice]?.branca === true && this.daFolha(0).length === 0;
+    const vazia = this.daFolha(0).length + this.textosDaFolha(0).length === 0;
+    return this.folhas[this.indice]?.branca === true && vazia;
   }
 
   /** Tira a folha da vez com o que há nela; as seguintes sobem, com a escrita. Dá para desfazer. */
@@ -456,15 +495,21 @@ export class Editor {
     const s = this.sessao;
     if (!s?.caderno.paginas || !this.temFolhas || this.folhas.length < 2) return;
     if (this.pena || this.apagando || this.laco || this.movendo) return;
+    this.fecharTexto();
     this.parar();
     this.selecionar([]);
     const indice = this.indice;
     const sobe = this.folhas[indice].altura + VAO_PAGINAS;
     const depois = this.daFolha(1);
+    const textos = this.textosDaFolha(1);
     s.doc.editar(
       [...this.daFolha(0), ...depois],
       depois.map((t) => deslocar(t, 0, -sobe)),
       { indice, antes: comFontes(s.caderno.paginas) },
+      {
+        antes: [...this.textosDaFolha(0), ...textos],
+        depois: textos.map((t) => deslocarTexto(t, 0, -sobe)),
+      },
     );
   }
 
@@ -772,7 +817,7 @@ export class Editor {
     const { caneta, cor, largura } = estilo();
     const css =
       ferramenta() === "borracha"
-        ? cursorDaPonta({ diametro: RAIO_BORRACHA * 2, cor: deCor(corDoTema("--accent")), anel, vazada: true })
+        ? cursorDaPonta({ diametro: diametroDaBorracha(), cor: deCor(corDoTema("--accent")), anel, vazada: true })
         : cursorDaPonta({
             diametro: largura * this.camera.escala,
             cor: hex(caneta === "marca" ? cor : corNaTela(cor, this.fundo.escuro)),
@@ -884,6 +929,7 @@ export class Editor {
   private pintarSeca(): void {
     this.secaSuja = false;
     this.cena(this.seca, this.camera, this.dpr, this.w, this.h, this.lateral);
+    this.mostrarTextos();
     const { apagando, movendo, pena } = this;
     for (const t of apagando ? [...apagando.restos.values()].flat() : [])
       this.seca.pintarSolto(t, [t.pts], this.camera, this.dpr, this.fundo.escuro, false);
@@ -894,6 +940,25 @@ export class Editor {
     // o marca-texto fica por baixo da tinta já no primeiro instante: ele é desenhado na camada seca
     if (pena?.estilo.caneta === "marca")
       this.seca.pintarSolto(this.soltoDaPena(pena), this.partes(pena), this.camera, this.dpr, this.fundo.escuro, false);
+  }
+
+  /** No mesmo quadro da tinta: os dois andam juntos. */
+  private mostrarTextos(): void {
+    const { movendo } = this;
+    const vistas = this.lateral ? this.vistasLaterais() : null;
+    const [lw, lh] = [this.w / this.camera.escala, this.h / this.camera.escala];
+    this.textos.mostrar(
+      this.sessao?.doc.textos ?? new Map(),
+      (t) => {
+        const caixa = caixaDoTexto(t);
+        const v = vistas?.find(({ j }) => ladoDaFolha(this.folhas, j, caixa) === 0);
+        const c = vistas ? v?.c : this.camera;
+        // o que está sendo movido pode vir de fora da tela
+        return c && (movendo || cruzam(caixa, [c.x, c.y, c.x + lw, c.y + lh])) ? c : null;
+      },
+      this.fundo.escuro,
+      movendo && { ids: new Set(this.textosSelecionados.map((t) => t.id)), dx: movendo.dx, dy: movendo.dy },
+    );
   }
 
   private soltoDaPena(p: Pena) {
@@ -965,6 +1030,7 @@ export class Editor {
 
   private comecar(a: Amostra, apagar: boolean): void {
     if (!this.sessao || this.fora) return;
+    this.fecharTexto();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const f = ferramenta();
     if (apagar || f === "borracha") {
@@ -974,8 +1040,12 @@ export class Editor {
       this.apagarAte(a);
       return;
     }
+    if (f === "texto") {
+      this.tocando = { x: a.x, y: a.y };
+      return;
+    }
     if (f === "laco") {
-      const c = unirCaixas(this.selecao.map((t) => t.caixa));
+      const c = this.caixaDaSelecao();
       const m = 10 / this.camera.escala;
       if (c && a.x > c[0] - m && a.x < c[2] + m && a.y > c[1] - m && a.y < c[3] + m) {
         this.movendo = { x: a.x, y: a.y, dx: 0, dy: 0 };
@@ -1087,7 +1157,8 @@ export class Editor {
     const g = this.apagando;
     const doc = this.sessao?.doc;
     if (!g || !doc) return;
-    const r = RAIO_BORRACHA / this.camera.escala;
+    const d = diametroDaBorracha();
+    const r = d / 2 / this.camera.escala;
     let mudou = false;
     for (const t of doc.tracos.values()) {
       const restos = g.restos.get(t.id);
@@ -1106,16 +1177,19 @@ export class Editor {
     g.x = a.x;
     g.y = a.y;
     this.borracha.hidden = false;
-    this.borracha.style.transform = `translate(${(a.x - this.camera.x) * this.camera.escala}px, ${(a.y - this.camera.y) * this.camera.escala}px)`;
+    this.borracha.style.width = this.borracha.style.height = `${d}px`;
+    const [x, y] = [(a.x - this.camera.x) * this.camera.escala, (a.y - this.camera.y) * this.camera.escala];
+    this.borracha.style.transform = `translate(${x - d / 2}px, ${y - d / 2}px)`;
     if (mudou) this.sujar();
   }
 
   private terminar(): void {
     const doc = this.sessao?.doc;
-    const { pena, forma, apagando, laco, movendo } = this;
+    const { pena, forma, apagando, laco, movendo, tocando } = this;
     this.limparGesto();
     if (!doc) return;
-    if (pena) {
+    if (tocando) this.digitarEm(tocando.x, tocando.y);
+    else if (pena) {
       this.guardarTraco(doc, pena, forma);
       // a camada seca já desenha o traço no próximo quadro; a molhada o segura até lá, para não piscar
       this.segurar = 2;
@@ -1125,14 +1199,17 @@ export class Editor {
         [...apagando.restos.keys()].flatMap((id) => doc.tracos.get(id) ?? []),
         [...apagando.restos.values()].flatMap((ps) => numerar(ps, () => doc.novaId())),
       );
-    else if (laco) this.selecionar([...doc.tracos.values()].filter((t) => dentroDoLaco(t, laco)));
+    else if (laco) this.selecionarNoLaco(laco);
     else if (movendo) {
       const { dx, dy } = movendo;
       if (dx || dy) {
         const antes = this.selecao;
         const depois = antes.map((t) => deslocar(t, dx, dy));
+        const textos = this.textosSelecionados;
+        const textosDepois = textos.map((t) => deslocarTexto(t, dx, dy));
         this.selecao = depois;
-        doc.editar(antes, depois);
+        this.textosSelecionados = textosDepois;
+        doc.editar(antes, depois, undefined, { antes: textos, depois: textosDepois });
       } else for (const t of this.selecao) this.seca.por(t);
       this.sujar();
     }
@@ -1179,24 +1256,89 @@ export class Editor {
     this.el.classList.remove("apagando");
     this.laco = null;
     this.movendo = null;
+    this.tocando = null;
     this.previstas = [];
     this.borracha.hidden = true;
     this.desenharMoldura();
   }
 
+  // ---- texto digitado ----
+
+  /** Num texto que já existe, continua ele; no vazio, começa outro. */
+  private digitarEm(x: number, y: number): void {
+    const doc = this.sessao?.doc;
+    if (!doc) return;
+    const ja = textoEm(doc.textos.values(), x, y, 4 / this.camera.escala);
+    if (ja) {
+      // a barra passa a mostrar os ajustes deste texto, e mudá-los muda ele
+      definirTexto({ tamanho: ja.tamanho, cor: ja.cor, negrito: ja.negrito === true });
+      this.textos.abrir(ja, false);
+    } else {
+      const e = estiloTexto();
+      const altura = e.tamanho * ENTRELINHA;
+      const folha = this.folhas.find((f) => y >= f.y && y <= f.y + f.altura);
+      const novo = { id: doc.novaId(), x, y: y - altura / 2, largura: larguraNova(x, folha), altura, texto: "", ...e };
+      this.textos.abrir(novo, true);
+    }
+    this.sujar();
+    this.avisos.mudou();
+  }
+
+  private guardarTexto(antes: Texto | null, depois: Texto | null): void {
+    const doc = this.sessao?.doc;
+    if (!doc) return;
+    const igual =
+      antes &&
+      depois &&
+      (Object.keys(depois) as (keyof Texto)[]).every((k) => (depois[k] || undefined) === (antes[k] || undefined));
+    if (!igual) doc.editar([], [], undefined, { antes: antes ? [antes] : [], depois: depois ? [depois] : [] });
+    doc.rascunhar(null);
+    this.sujar();
+  }
+
+  /** Termina o que está sendo digitado, guardando. */
+  fecharTexto(): void {
+    this.textos.fechar();
+  }
+
+  focarTexto(): void {
+    this.textos.focar();
+  }
+
   // ---- seleção ----
 
   get temSelecao(): boolean {
-    return this.selecao.length > 0;
+    return this.selecao.length + this.textosSelecionados.length > 0;
+  }
+
+  private caixaDaSelecao(): Caixa | null {
+    return unirCaixas([...this.selecao.map((t) => t.caixa), ...this.textosSelecionados.map(caixaDoTexto)]);
+  }
+
+  private selecionarNoLaco(laco: readonly number[]): void {
+    const doc = this.sessao?.doc;
+    if (!doc) return;
+    const [xs, ys] = [0, 1].map((k) => laco.filter((_, i) => i % 2 === k));
+    const vao = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (vao * this.camera.escala < TOQUE) {
+      const t = textoEm(doc.textos.values(), xs[0], ys[0], 4 / this.camera.escala);
+      this.selecionar([], t ? [t] : []);
+      return;
+    }
+    this.selecionar(
+      [...doc.tracos.values()].filter((t) => dentroDoLaco(t, laco)),
+      [...doc.textos.values()].filter((t) => pontoNoLaco(t.x + t.largura / 2, t.y + t.altura / 2, laco)),
+    );
   }
 
   get idsDaSelecao(): number[] {
     return this.selecao.map((t) => t.id);
   }
 
-  selecionar(ts: Traco[]): void {
-    if (ts.length === 0 && this.selecao.length === 0) return;
+  selecionar(ts: Traco[], textos: Texto[] = []): void {
+    if (ts.length + textos.length === 0 && !this.temSelecao) return;
     this.selecao = ts;
+    this.textosSelecionados = textos;
     this.desenharMoldura();
     this.avisos.mudou();
   }
@@ -1205,13 +1347,17 @@ export class Editor {
     const todos = [...(this.sessao?.doc.tracos.values() ?? [])];
     // na vista lateral só se vê uma folha: não se seleciona o que não aparece
     const f = this.lateral ? caixaDe(this.folhas[this.daVez]) : null;
-    this.selecionar(f ? todos.filter((t) => cruzam(t.caixa, f)) : todos);
+    const textos = [...(this.sessao?.doc.textos.values() ?? [])];
+    this.selecionar(
+      f ? todos.filter((t) => cruzam(t.caixa, f)) : todos,
+      f ? textos.filter((t) => cruzam(caixaDoTexto(t), f)) : textos,
+    );
   }
 
   apagarSelecao(): void {
-    const s = this.selecao;
+    const [s, antes] = [this.selecao, this.textosSelecionados];
     this.selecionar([]);
-    this.sessao?.doc.editar(s, []);
+    this.sessao?.doc.editar(s, [], undefined, { antes, depois: [] });
   }
 
   duplicarSelecao(): void {
@@ -1219,13 +1365,16 @@ export class Editor {
     if (!doc || !this.temSelecao) return;
     const d = 24 / this.camera.escala;
     const copias = [...this.selecao].sort((a, b) => a.id - b.id).map((t) => deslocar(t, d, d, doc.novaId()));
-    doc.editar([], copias);
-    this.selecionar(copias);
+    const textos = this.textosSelecionados.map((t) => deslocarTexto(t, d, d, doc.novaId()));
+    doc.editar([], copias, undefined, { antes: [], depois: textos });
+    this.selecionar(copias, textos);
   }
 
   pintarSelecao(cor: number): void {
     const novos = this.selecao.map((t) => ({ ...t, cor }));
-    this.sessao?.doc.editar(this.selecao, novos);
+    const antes = this.textosSelecionados;
+    const depois = antes.map((t) => ({ ...t, cor }));
+    this.sessao?.doc.editar(this.selecao, novos, undefined, { antes, depois });
   }
 
   private desenharMoldura(): void {
@@ -1260,7 +1409,7 @@ export class Editor {
         pts += `${((laco[i] - c.x) * c.escala).toFixed(1)},${((laco[i + 1] - c.y) * c.escala).toFixed(1)} `;
       itens.push(forma("polygon", { points: pts, class: "laco" }));
     }
-    const s = unirCaixas(this.selecao.map((t) => t.caixa));
+    const s = this.caixaDaSelecao();
     if (s) {
       const [dx, dy] = movendo ? [movendo.dx, movendo.dy] : [0, 0];
       itens.push(
@@ -1286,14 +1435,16 @@ export class Editor {
     if (this.pdf && !this.pdf.temBase(0)) return null; // sairia uma página em branco
     const { largura: w, altura: h } = MINIATURA;
     const f = this.folhas[0];
-    const tinta = unirCaixas([...doc.tracos.values()].map((t) => t.caixa));
+    const tinta = this.caixaDaTinta();
     const caixa = f ? ([f.x, f.y, f.x + f.largura, f.y + (f.largura * h) / w] as const) : tinta;
     if (!caixa) return null;
     const c = enquadrar(caixa, w / 2, h / 2, f ? 0 : 14, 2);
     const img = this.seca.fotografar(w, h, () => this.cena(this.seca, c, 2, w / 2, h / 2));
     this.sujar(); // a cena pediu blocos para a miniatura: refaz a lista para o que está na tela
     const tela = new OffscreenCanvas(w, h);
-    tela.getContext("2d")?.putImageData(img, 0, 0);
+    const g = tela.getContext("2d");
+    g?.putImageData(img, 0, 0);
+    if (g) this.textos.desenharEm(g, doc.textos.values(), c, 2);
     const blob = await tela.convertToBlob({ type: "image/webp", quality: 0.85 });
     return new Uint8Array(await blob.arrayBuffer());
   }

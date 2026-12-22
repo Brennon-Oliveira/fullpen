@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aproximar, arrastar, ESCALA_MAX, enquadrar } from "./camera";
 import { Documento } from "./documento";
-import { Gravador } from "./gravador";
+import { Gravador, GravadorInteiro } from "./gravador";
 import { blocosDe, comFolha, dispor, ladoDaFolha, nivelPara, semFolha, visiveis } from "./paginas";
 import { type Amostra, type Estilo, Pena, simplificar } from "./pena";
 import {
@@ -253,6 +253,27 @@ describe("gravador", () => {
     ]);
     await g.gravar();
     expect(enviados).toHaveLength(1);
+  });
+
+  it("o que vai inteiro leva o estado de agora, e insiste depois de falhar", async () => {
+    let agora = "a";
+    let falhar = true;
+    const enviados: string[] = [];
+    const avisar = vi.fn();
+    const g = new GravadorInteiro(async () => {
+      if (falhar) throw new Error("disco cheio");
+      enviados.push(agora);
+    }, avisar);
+    await g.gravar();
+    g.mudou();
+    await expect(g.gravar()).rejects.toThrow();
+    await expect(g.gravar()).rejects.toThrow();
+    expect(avisar).toHaveBeenCalledOnce();
+    agora = "b";
+    falhar = false;
+    await vi.advanceTimersByTimeAsync(3100);
+    await g.gravar();
+    expect(enviados).toEqual(["b"]);
   });
 });
 

@@ -54,6 +54,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         cadernos::caderno_focar,
         cadernos::tinta_ler,
         cadernos::tinta_gravar,
+        cadernos::textos_ler,
+        cadernos::textos_gravar,
         cadernos::miniatura_ler,
         cadernos::miniatura_gravar,
         cadernos::pdf_bloco,

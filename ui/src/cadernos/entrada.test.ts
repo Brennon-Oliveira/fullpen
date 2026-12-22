@@ -20,6 +20,7 @@ function montar(dedo = false) {
     soltar: vi.fn(),
     parar: vi.fn(),
     dedoEscreve: () => dedo,
+    pressao: (p: number) => p,
   } satisfies Alvo;
   ligarEntrada(el, alvo);
   const p = (tipo: string, pointerType: string, id: number, x: number, y: number, resto: PointerEventInit = {}) =>

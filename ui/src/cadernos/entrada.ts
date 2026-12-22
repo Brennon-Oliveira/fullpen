@@ -31,6 +31,8 @@ export interface Alvo {
   /** Um gesto novo começou: pare a inércia. */
   parar(): void;
   dedoEscreve(): boolean;
+  /** A pressão medida na caneta, ajustada à mão da pessoa. */
+  pressao(medida: number): number;
 }
 
 /** Depois que a caneta se afasta, por quanto tempo um toque ainda é a palma. */
@@ -54,7 +56,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     return {
       ...alvo.paraMundo(p.x, p.y),
       // mouse e dedo não medem pressão: valem o meio
-      pressao: e.pointerType === "pen" ? e.pressure : 0.5,
+      pressao: e.pointerType === "pen" ? alvo.pressao(e.pressure) : 0.5,
       inclinacao: e.pointerType === "pen" ? 1 - altitude / (Math.PI / 2) : 0,
       t: e.timeStamp,
     };
