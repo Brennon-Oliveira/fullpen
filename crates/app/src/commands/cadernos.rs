@@ -122,11 +122,18 @@ pub async fn caderno_lateral(app: AppHandle, id: String, lateral: bool) -> IpcRe
     nos_arquivos(app, move |s| nucleo::definir_lateral(s, id, lateral)).await
 }
 
-/// Acrescenta folhas em branco no fim, ou tira as que sobram dele.
+/// Grava a lista de folhas: as que nasceram, as que sumiram e a que foi excluída.
 #[tauri::command]
-pub async fn caderno_folhas(app: AppHandle, id: String, quantas: usize) -> IpcResult<Caderno> {
+pub async fn caderno_folhas(
+    app: AppHandle,
+    id: String,
+    paginas: Vec<nucleo::Pagina>,
+) -> IpcResult<Caderno> {
     let id = parse_id(&id)?;
-    nos_arquivos(app, move |s| nucleo::definir_folhas(s, id, quantas)).await
+    nos_arquivos(app, move |s| {
+        nucleo::definir_folhas(s, id, paginas, agora_ms())
+    })
+    .await
 }
 
 #[tauri::command]

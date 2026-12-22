@@ -1,5 +1,6 @@
-import type { Papel } from "../api";
+import type { PaginaDoCaderno, Papel } from "../api";
 import type { Camera } from "./camera";
+import type { Caixa } from "./traco";
 
 /** Disposição das páginas no mundo e escolha dos blocos a desenhar. Sem DOM e sem GL. */
 
@@ -61,6 +62,39 @@ export function dispor(
     y += p.altura + VAO_PAGINAS;
     return f;
   });
+}
+
+/** Uma folha excluída: o lugar dela (a partir de 0) e a lista como era, para trazê-la de volta. */
+export interface TrocaDeFolha {
+  indice: number;
+  antes: readonly PaginaDoCaderno[];
+}
+
+/** Escreve em cada página de PDF de onde ela vem: sem isso vale o número da folha, que vai mudar. */
+export function comFontes(paginas: readonly PaginaDoCaderno[]): PaginaDoCaderno[] {
+  return paginas.map((p, pagina) => (p.branca || p.fonte ? p : { ...p, fonte: { arquivo: 0, pagina } }));
+}
+
+/** A lista sem uma folha. Nunca fica vazia: no lugar da única entra uma em branco. */
+export function semFolha(paginas: readonly PaginaDoCaderno[], indice: number): PaginaDoCaderno[] {
+  const ficam = comFontes(paginas).filter((_, i) => i !== indice);
+  if (ficam.length) return ficam;
+  const { largura, altura, papel } = paginas[0];
+  return [{ largura, altura, branca: true, ...(papel && { papel }) }];
+}
+
+/** A lista com a folha de volta. As vazias que sumiram antes dela voltam junto, para o lugar bater. */
+export function comFolha(paginas: readonly PaginaDoCaderno[], { indice, antes }: TrocaDeFolha): PaginaDoCaderno[] {
+  const base = [...comFontes(paginas), ...antes.slice(paginas.length, indice)];
+  return [...base.slice(0, indice), antes[indice], ...base.slice(indice)];
+}
+
+/** De que lado da folha está a caixa: antes (-1), nela (0) ou depois (1). O vão se divide ao meio. */
+export function ladoDaFolha(folhas: readonly Folha[], indice: number, [, y0, , y1]: Caixa): -1 | 0 | 1 {
+  const f = folhas[indice];
+  const meio = (y0 + y1) / 2;
+  if (indice > 0 && meio < f.y - VAO_PAGINAS / 2) return -1;
+  return indice < folhas.length - 1 && meio >= f.y + f.altura + VAO_PAGINAS / 2 ? 1 : 0;
 }
 
 /** Densidade dos blocos: potência de 2, nunca mais que 1,2 vez abaixo da tela (não se nota). */

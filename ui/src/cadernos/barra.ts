@@ -56,6 +56,7 @@ export const MENU_MAIS: MenuSpec[] = [
   { command: "caderno.procurar" },
   { command: "folha.lateral" },
   { command: "folha.acrescentar" },
+  { command: "folha.excluir" },
   "sep",
   { command: "folha.dedo" },
   { command: "folha.apaga-inteiro" },

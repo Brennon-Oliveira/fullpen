@@ -159,7 +159,7 @@ export const api = {
   cadernoCor: (id: string, cor: CorPapel) => call<void>("caderno_cor", { id, cor }),
   cadernoLateral: (id: string, lateral: boolean) => call<void>("caderno_lateral", { id, lateral }),
   /** Acrescenta folhas em branco no fim, ou tira as que sobram dele. */
-  cadernoFolhas: (id: string, quantas: number) => call<Caderno>("caderno_folhas", { id, quantas }),
+  cadernoFolhas: (id: string, paginas: readonly PaginaDoCaderno[]) => call<Caderno>("caderno_folhas", { id, paginas }),
   cadernoVista: (id: string, vista: Vista) => call<void>("caderno_vista", { id, vista }),
   /** Vai para a lixeira. */
   cadernoExcluir: (id: string) => call<void>("caderno_excluir", { id }),

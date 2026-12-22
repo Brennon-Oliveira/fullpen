@@ -112,6 +112,12 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   def("folha.anterior", "folhaAnterior", (x) => x.editor.passarFolha(-1), { shortcut: "PageUp", ...comFolhas });
   def("folha.proxima", "folhaProxima", (x) => x.editor.passarFolha(1), { shortcut: "PageDown", ...comFolhas });
   def("folha.acrescentar", "acrescentarFolha", (x) => x.editor.acrescentarFolha(), comFolhas);
+  def(
+    "folha.excluir",
+    "excluirFolha",
+    (x) => x.excluirFolha(),
+    naFolha((x) => (x.editor.posicao?.total ?? 0) > 1),
+  );
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
   def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
   def("folha.formas", "formas", alternarFormas, { checked: ajeitaFormas });

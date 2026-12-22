@@ -30,7 +30,17 @@ import {
   TOPO,
   vizinha,
 } from "./navegacao";
-import { type Bloco, dispor, FOLHA_SEM_FIM, type Folha, VAO_PAGINAS } from "./paginas";
+import {
+  type Bloco,
+  comFolha,
+  comFontes,
+  dispor,
+  FOLHA_SEM_FIM,
+  type Folha,
+  ladoDaFolha,
+  semFolha,
+  VAO_PAGINAS,
+} from "./paginas";
 import { type Amostra, Pena } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
 import { apagadosPor } from "./rabisco";
@@ -57,7 +67,7 @@ export interface AvisosEditor {
   mudou(): void;
   falhou(err: unknown): void;
   /** O caderno passou a ter estas folhas: grave. */
-  folhas(quantas: number): void;
+  folhas(): void;
 }
 
 interface RastroDoSistema {
@@ -303,6 +313,7 @@ export class Editor {
   }
 
   private aplicar(m: Mudanca): void {
+    if (m.folha) this.trocarFolha(m.folha, m.gravados.length + m.removidos.length > 0);
     for (const id of m.removidos) this.seca.esconder(id);
     for (const t of m.gravados) this.seca.por(t);
     this.tinta = null;
@@ -311,6 +322,7 @@ export class Editor {
       const doc = this.sessao?.doc;
       this.selecionar(this.selecao.flatMap((t) => doc?.tracos.get(t.id) ?? []));
     }
+    if (m.folha) this.olharTroca(m.folha);
     this.sujar();
     this.avisos.mudou();
   }
@@ -412,7 +424,7 @@ export class Editor {
     s.caderno = { ...s.caderno, paginas: [...paginas.slice(0, quantas), ...mais] };
     // as texturas do PDF continuam valendo: só o fim mudou
     this.trocarFolhas(s.caderno.paginas ?? []);
-    this.avisos.folhas(quantas);
+    this.avisos.folhas();
     this.sujar();
     this.avisos.mudou();
   }
@@ -426,6 +438,60 @@ export class Editor {
     if (!this.temFolhas) return;
     this.definirFolhas(this.folhas.length + 1);
     this.irParaFolha(this.folhas.length - 1);
+  }
+
+  private daFolha(lado: 0 | 1): Traco[] {
+    const i = this.indice;
+    const tracos = [...(this.sessao?.doc.tracos.values() ?? [])];
+    return tracos.filter((t) => ladoDaFolha(this.folhas, i, t.caixa) === lado);
+  }
+
+  /** A folha da vez não tem PDF nem escrita. */
+  get folhaVazia(): boolean {
+    return this.folhas[this.indice]?.branca === true && this.daFolha(0).length === 0;
+  }
+
+  /** Tira a folha da vez com o que há nela; as seguintes sobem, com a escrita. Dá para desfazer. */
+  excluirFolha(): void {
+    const s = this.sessao;
+    if (!s?.caderno.paginas || !this.temFolhas || this.folhas.length < 2) return;
+    if (this.pena || this.apagando || this.laco || this.movendo) return;
+    this.parar();
+    this.selecionar([]);
+    const indice = this.indice;
+    const sobe = this.folhas[indice].altura + VAO_PAGINAS;
+    const depois = this.daFolha(1);
+    s.doc.editar(
+      [...this.daFolha(0), ...depois],
+      depois.map((t) => deslocar(t, 0, -sobe)),
+      { indice, antes: comFontes(s.caderno.paginas) },
+    );
+  }
+
+  /** `mexeu`: há escrita que saiu do lugar. */
+  private trocarFolha(folha: NonNullable<Mudanca["folha"]>, mexeu: boolean): void {
+    const s = this.sessao;
+    if (!s?.caderno.paginas) return;
+    const { paginas } = s.caderno;
+    s.caderno = { ...s.caderno, paginas: folha.volta ? comFolha(paginas, folha) : semFolha(paginas, folha.indice) };
+    this.folhas = dispor(s.caderno.paginas ?? []);
+    // as imagens das páginas são guardadas pelo número da folha, que mudou
+    this.pdf?.destruir();
+    this.montarPdf();
+    // a procura traz os lugares novos quando a escrita for relida
+    if (mexeu) this.achados = { caixas: [], atual: -1 };
+    this.avisos.folhas();
+  }
+
+  /** Depois de excluir fica à vista a folha que tomou o lugar; ao desfazer, a que voltou. */
+  private olharTroca({ indice, volta }: NonNullable<Mudanca["folha"]>): void {
+    this.parar();
+    this.zoomPendente = null;
+    this.daVez = Math.min(indice, this.folhas.length - 1);
+    if (this.lateral) this.camera = this.enquadrada();
+    else if (volta) this.irParaFolha(indice);
+    else this.camera = this.nosLimites(this.camera);
+    this.desenharMoldura();
   }
 
   /** Tinta desfeita, refeita ou importada nunca fica além da última folha. */

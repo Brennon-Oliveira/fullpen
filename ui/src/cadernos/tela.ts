@@ -53,7 +53,7 @@ export class Tela {
         this.agendarVista();
       },
       falhou: erro,
-      folhas: (n) => void this.atual?.gravarFolhas(n).catch(erro),
+      folhas: () => void this.atual?.gravarFolhas().catch(erro),
     });
     this.barra = new Barra(this.editor);
     this.localizar = new Localizar({
@@ -350,7 +350,7 @@ export class Tela {
       fechar = showToast(t("cadernos.lendo"), "info", 600_000);
     }, 400);
     try {
-      await s.gravador.gravar(); // o Rust lê os traços do disco
+      await s.gravar(); // o Rust lê os traços do disco
       const texto = await api.escritaConverter(s.caderno.id, ids);
       if (texto.trim()) mostrarTexto(texto);
       else showToast(t("cadernos.semEscrita"));
@@ -362,10 +362,40 @@ export class Tela {
     }
   }
 
+  /** Exclui a folha da vez. Vazia, sai na hora; com conteúdo, só depois de confirmar. */
+  excluirFolha(): void {
+    const { posicao } = this.editor;
+    if (!posicao) return;
+    if (this.editor.folhaVazia) {
+      this.editor.excluirFolha();
+      return;
+    }
+    const aviso = document.createElement("p");
+    aviso.className = "muted";
+    aviso.textContent = t("cadernos.excluirFolhaDica");
+    let sim = false;
+    const d = abrirDialogo(
+      t("cadernos.excluirFolha", { n: posicao.folha }),
+      [aviso],
+      [
+        { texto: t("cadernos.cancelar") },
+        {
+          texto: t("cadernos.excluir"),
+          principal: true,
+          aoClicar: () => {
+            sim = true;
+          },
+        },
+      ],
+    );
+    // só com o diálogo fechado: com ele aberto, a barra se atualizaria com as ferramentas desligadas
+    d.el.addEventListener("close", () => sim && this.editor.excluirFolha());
+  }
+
   // ---- fechar ----
 
   async fechar(id: string): Promise<void> {
-    await this.sessoes.get(id)?.gravador.gravar();
+    await this.sessoes.get(id)?.gravar();
     await this.tirar(id, true);
   }
 
@@ -430,7 +460,7 @@ export class Tela {
   /** A outra janela lê do disco: tudo precisa estar lá antes de a aba sair. */
   private async prepararSaida(id: string): Promise<void> {
     if (id === this.ativa) await this.guardarAtual();
-    await this.sessoes.get(id)?.gravador.gravar();
+    await this.sessoes.get(id)?.gravar();
   }
 
   /** `destino`: o rótulo de uma janela, ou `new`. */

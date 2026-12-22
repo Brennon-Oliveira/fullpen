@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aproximar, arrastar, ESCALA_MAX, enquadrar } from "./camera";
 import { Documento } from "./documento";
 import { Gravador } from "./gravador";
-import { blocosDe, dispor, nivelPara, visiveis } from "./paginas";
+import { blocosDe, comFolha, dispor, ladoDaFolha, nivelPara, semFolha, visiveis } from "./paginas";
 import { type Amostra, type Estilo, Pena, simplificar } from "./pena";
 import {
   caixaDe,
@@ -171,6 +171,46 @@ describe("documento", () => {
       [[], [4]],
       [[4], []],
     ]);
+  });
+});
+
+describe("excluir folha", () => {
+  const pdf = { largura: 800, altura: 1000 };
+  const vazia = { ...pdf, branca: true };
+
+  it("tira do meio sem trocar as páginas do PDF, e desfazer devolve a lista", () => {
+    const antes = [pdf, vazia, pdf];
+    const sem = semFolha(antes, 0);
+    expect(sem).toEqual([vazia, { ...pdf, fonte: { arquivo: 0, pagina: 2 } }]);
+    expect(comFolha(sem, { indice: 0, antes })).toEqual([pdf, ...sem]);
+  });
+
+  it("a folha volta ao mesmo lugar mesmo que as vazias antes dela tenham sumido", () => {
+    const antes = [vazia, { ...vazia, altura: 500 }, { ...vazia, altura: 700 }];
+    expect(comFolha([vazia], { indice: 2, antes })).toEqual(antes);
+  });
+
+  it("nunca deixa o caderno sem folha", () => {
+    expect(semFolha([{ ...pdf, papel: "liso" }], 0)).toEqual([{ ...vazia, papel: "liso" }]);
+  });
+
+  it("o traço é da folha em que está o meio dele; fora do caderno, da ponta", () => {
+    const f = dispor([vazia, vazia, vazia]); // 0 a 1000, 1028 a 2028, 2056 a 3056
+    const lado = (i: number, y0: number, y1: number) => ladoDaFolha(f, i, [0, y0, 10, y1]);
+    expect([lado(1, 900, 1100), lado(1, 1000, 1040), lado(1, 2020, 2060)]).toEqual([-1, 0, 0]);
+    expect([lado(1, 2030, 2060), lado(0, -90, -50), lado(2, 4000, 4010)]).toEqual([1, 0, 0]);
+    // cada traço é de uma folha só
+    for (let y = -50; y < 3200; y += 7) expect([0, 1, 2].filter((i) => lado(i, y, y) === 0)).toHaveLength(1);
+  });
+
+  it("o histórico leva a folha junto com a tinta, até sem tinta nenhuma", () => {
+    const d = new Documento();
+    const vistas: unknown[] = [];
+    d.aoMudar((m) => vistas.push(m.folha?.volta));
+    d.editar([], [], { indice: 1, antes: [vazia, vazia] });
+    d.desfazer();
+    d.refazer();
+    expect(vistas).toEqual([false, true, false]);
   });
 });
 

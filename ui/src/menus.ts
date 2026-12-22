@@ -65,6 +65,7 @@ export const topMenus: TopMenu[] = [
       { command: "folha.proxima" },
       { command: "folha.anterior" },
       { command: "folha.acrescentar" },
+      { command: "folha.excluir" },
       { label: () => t("menu.view.papel"), items: PAPEIS.map((p) => ({ command: `papel.${p}` })) },
       { label: () => t("menu.view.corPapel"), items: CORES_PAPEL.map((c) => ({ command: `cor-papel.${c}` })) },
       "sep",

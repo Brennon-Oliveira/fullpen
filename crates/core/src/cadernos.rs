@@ -18,6 +18,7 @@ use crate::error::{Error, IoContext, Result};
 use crate::store::Store;
 use crate::tinta;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 use uuid::Uuid;
@@ -430,27 +431,41 @@ pub fn definir_lateral(store: &Store, id: Uuid, lateral: bool) -> Result<()> {
     gravar_json(store, &c)
 }
 
-/// Deixa o caderno com `quantas` folhas. As novas entram no fim, em branco, do tamanho e com o papel
-/// da última. Para menos, só saem folhas em branco do fim: página de PDF nunca sai. Quem chama
-/// garante que não há tinta nas que saem. Folha vazia não é edição: `alterado_em` não muda.
-pub fn definir_folhas(store: &Store, id: Uuid, quantas: usize) -> Result<Caderno> {
+/// Troca a lista de folhas: as que nascem, as vazias que somem e a que a pessoa excluiu. Quem chama
+/// já gravou a tinta no lugar novo. Folha em branco não é edição; mexer nas de PDF é, e muda a data.
+pub fn definir_folhas(
+    store: &Store,
+    id: Uuid,
+    paginas: Vec<Pagina>,
+    agora_ms: u64,
+) -> Result<Caderno> {
     let mut c = ler(store, id)?;
-    let (Tipo::Folhas, Some(ultima)) = (c.tipo, c.paginas.last().cloned()) else {
+    if c.tipo != Tipo::Folhas || c.paginas.is_empty() {
         return Err(Error::Invalid("o caderno não tem folhas".into()));
-    };
-    if !(1..=FOLHAS_MAX).contains(&quantas) {
+    }
+    if !(1..=FOLHAS_MAX).contains(&paginas.len()) {
         return Err(Error::Invalid("número de folhas fora do limite".into()));
     }
-    while c.paginas.len() > quantas && c.paginas.last().is_some_and(|p| p.branca) {
-        c.paginas.pop();
+    let medida = |v: f32| v.is_finite() && v > 0.0;
+    if !paginas
+        .iter()
+        .all(|p| medida(p.largura) && medida(p.altura))
+    {
+        return Err(Error::Invalid("tamanho de folha inválido".into()));
     }
-    if c.paginas.len() < quantas {
-        let nova = Pagina {
-            papel: ultima.papel,
-            ..Pagina::em_branco(ultima.largura, ultima.altura)
-        };
-        c.paginas.resize(quantas, nova);
+    let arquivos: BTreeSet<u32> = paginas
+        .iter()
+        .filter(|p| !p.branca)
+        .map(|p| p.fonte.map_or(0, |f| f.arquivo))
+        .collect();
+    if !arquivos.iter().all(|a| caminho_pdf(store, id, *a).exists()) {
+        return Err(Error::Invalid("folha de um PDF que não existe".into()));
     }
+    let de_pdf = |l: &[Pagina]| l.iter().filter(|p| !p.branca).count();
+    if de_pdf(&c.paginas) != de_pdf(&paginas) {
+        c.alterado_em = agora_ms;
+    }
+    c.paginas = paginas;
     gravar_json(store, &c)?;
     Ok(c)
 }
@@ -675,24 +690,47 @@ mod tests {
     }
 
     #[test]
-    fn folhas_crescem_pela_ultima_e_so_encolhem_ate_o_pdf() {
+    fn a_lista_de_folhas_e_trocada_inteira() {
         let (_d, s) = store();
         let c = criar(&s, "", Tipo::Folhas, Papel::Pautado, 5).unwrap();
-        assert_eq!(c.paginas, [Pagina::em_branco(794.0, 1123.0)]);
-        assert_eq!(definir_folhas(&s, c.id, 3).unwrap().paginas.len(), 3);
-        assert_eq!(definir_folhas(&s, c.id, 1).unwrap().paginas.len(), 1);
-        for n in [0, FOLHAS_MAX + 1] {
-            assert!(definir_folhas(&s, c.id, n).is_err());
+        let folha = Pagina::em_branco(794.0, 1123.0);
+        assert_eq!(c.paginas, [folha]);
+        let c = definir_folhas(&s, c.id, vec![folha; 3], 9).unwrap();
+        assert_eq!((c.paginas.len(), c.alterado_em), (3, 5));
+        for ruim in [
+            vec![],
+            vec![folha; FOLHAS_MAX + 1],
+            vec![Pagina::em_branco(0.0, 10.0)],
+            vec![Pagina::em_branco(10.0, f32::NAN)],
+            vec![Pagina::nova(10.0, 10.0)], // não há PDF
+        ] {
+            assert!(definir_folhas(&s, c.id, ruim, 9).is_err());
         }
-
-        let pdf = vec![Pagina::nova(800.0, 1000.0), Pagina::nova(600.0, 500.0)];
-        let c = criar_com_pdf(&s, "", b"%PDF".to_vec(), pdf, 5).unwrap();
-        let p = definir_folhas(&s, c.id, 3).unwrap().paginas;
-        assert_eq!(p[2], Pagina::em_branco(600.0, 500.0));
-        assert_eq!(definir_folhas(&s, c.id, 1).unwrap().paginas.len(), 2);
+        assert_eq!(ler(&s, c.id).unwrap().paginas.len(), 3);
 
         let c = criar(&s, "", Tipo::Rolagem, Papel::Liso, 5).unwrap();
-        assert!(definir_folhas(&s, c.id, 2).is_err());
+        assert!(definir_folhas(&s, c.id, vec![folha], 9).is_err());
+    }
+
+    #[test]
+    fn excluir_pagina_de_pdf_guarda_de_qual_pagina_vem_cada_folha() {
+        let (_d, s) = store();
+        let pdf = vec![Pagina::nova(800.0, 1000.0), Pagina::nova(600.0, 500.0)];
+        let c = criar_com_pdf(&s, "", b"%PDF".to_vec(), pdf, 5).unwrap();
+        let fonte = |arquivo| Some(Fonte { arquivo, pagina: 1 });
+        let resta = Pagina {
+            fonte: fonte(0),
+            ..c.paginas[1]
+        };
+        let agora = c.alterado_em + 1_000_000_000_000;
+        definir_folhas(&s, c.id, vec![resta], agora).unwrap();
+        let c = ler(&s, c.id).unwrap();
+        assert_eq!((c.paginas[0], c.alterado_em), (resta, agora));
+        let outro = Pagina {
+            fonte: fonte(7),
+            ..resta
+        };
+        assert!(definir_folhas(&s, c.id, vec![outro], agora).is_err());
     }
 
     #[test]
