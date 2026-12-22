@@ -8,6 +8,8 @@ pub mod commands;
 pub mod dev;
 pub mod error;
 pub mod instancia_unica;
+pub mod janelas;
+pub mod janelas_item;
 pub mod lock;
 pub mod state;
 pub mod util;
@@ -29,6 +31,11 @@ pub fn run() {
     builder
         .manage(AppState::new(store))
         .manage(instancia_unica::OpenPaths::from_process_args())
+        .manage(janelas::JanelasState::default())
+        .setup(|app| {
+            janelas::restore_windows(app.handle())?;
+            Ok(())
+        })
         .invoke_handler(commands::handlers())
         .run(tauri::generate_context!())
         .expect("erro ao executar o aplicativo");

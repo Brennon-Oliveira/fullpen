@@ -5,6 +5,7 @@
 // Módulos e features acrescentam o seu `pub mod` e as suas linhas na lista.
 
 pub mod instancia_unica;
+pub mod janelas;
 pub mod system;
 // [PONTO DE EXTENSÃO] `pub mod <assunto>;` das features e módulos
 
@@ -15,6 +16,19 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         system::app_version,
         system::is_dev_build,
         instancia_unica::take_open_paths,
+        janelas::load_window,
+        janelas::save_window,
+        janelas::close_item,
+        janelas::list_windows,
+        janelas::move_tab,
+        janelas::new_window,
+        janelas::prewarm,
+        janelas::drag_start,
+        janelas::drag_move,
+        janelas::drag_cancel,
+        janelas::drop_tab,
+        janelas::drag_accept,
+        janelas::window_ready,
         // [PONTO DE EXTENSÃO] `assunto::comando,` das features e módulos
     ]
 }

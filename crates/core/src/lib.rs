@@ -6,9 +6,11 @@ pub mod error;
 pub mod migrate;
 pub mod model;
 pub mod store;
+pub mod windows;
 
 pub use atomic::write_atomic;
 pub use error::{Error, IoContext, Result};
 pub use migrate::migrate_session;
 pub use model::{CURRENT_VERSION, Session};
 pub use store::Store;
+pub use windows::{Geometry, Item, MAIN_WINDOW, WindowState, Workspace};

@@ -9,7 +9,10 @@ export const OPEN_PATHS_EVENT = "open-paths";
  * trabalha, a retirada é repetida ao fim (nada se perde, e dois lotes nunca rodam ao mesmo tempo).
  * Devolve quantos caminhos entregou.
  */
-export function createDrain(take: () => Promise<string[]>, handler: (paths: string[]) => void | Promise<void>): () => Promise<number> {
+export function createDrain(
+  take: () => Promise<string[]>,
+  handler: (paths: string[]) => void | Promise<void>,
+): () => Promise<number> {
   let running: Promise<number> | null = null;
   let again = false;
   const loop = async (): Promise<number> => {

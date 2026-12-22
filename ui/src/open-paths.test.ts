@@ -5,14 +5,20 @@ describe("retirada da fila de caminhos", () => {
   it("entrega o lote ao handler e conta os caminhos", async () => {
     const lotes = [["a", "b"]];
     const got: string[][] = [];
-    const drain = createDrain(async () => lotes.shift() ?? [], (p) => void got.push(p));
+    const drain = createDrain(
+      async () => lotes.shift() ?? [],
+      (p) => void got.push(p),
+    );
     expect(await drain()).toBe(2);
     expect(got).toEqual([["a", "b"]]);
   });
 
   it("fila vazia não chama o handler", async () => {
     let chamadas = 0;
-    const drain = createDrain(async () => [], () => void chamadas++);
+    const drain = createDrain(
+      async () => [],
+      () => void chamadas++,
+    );
     expect(await drain()).toBe(0);
     expect(chamadas).toBe(0);
   });

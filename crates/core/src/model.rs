@@ -3,6 +3,7 @@
 //! `store.rs` e `migrate.rs` usam `Session::empty()`, `Session::recent` e
 //! `Session::version`: se renomear um deles, ajuste os testes.
 
+use crate::windows::Workspace;
 use serde::{Deserialize, Serialize};
 
 /// Versão do formato da sessão. Some 1 ao mudar o formato e acrescente o passo
@@ -36,6 +37,9 @@ pub struct Session {
     pub last_opened: Option<String>,
     #[serde(default)]
     pub view: ViewMode,
+    /// Itens (abas) de todas as janelas; ver `windows.rs`.
+    #[serde(default, skip_serializing_if = "Workspace::is_empty")]
+    pub workspace: Workspace,
 }
 
 impl Session {
@@ -45,6 +49,7 @@ impl Session {
             recent: Vec::new(),
             last_opened: None,
             view: ViewMode::default(),
+            workspace: Workspace::default(),
         }
     }
 }

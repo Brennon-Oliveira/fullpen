@@ -6,12 +6,19 @@
       {
         "label": "main",
         "title": "Fullpen DEV",
-        "width": 960,
-        "height": 640
+        "width": 1180,
+        "height": 780,
+        "visible": false,
+        "minWidth": 420,
+        "minHeight": 320
       }
     ]
   },
   "bundle": {
-    "icon": ["icons-dev/32x32.png", "icons-dev/128x128.png", "icons-dev/icon.ico"]
+    "icon": [
+      "icons-dev/32x32.png",
+      "icons-dev/128x128.png",
+      "icons-dev/icon.ico"
+    ]
   }
 }

@@ -14,4 +14,4 @@ thiserror = { workspace = true }
 dirs = { workspace = true }
 # `write_atomic` usa tempfile em produção, não só em teste
 tempfile = { workspace = true }
-# a feature de exemplo acrescenta `uuid = { workspace = true }` aqui se a entidade tiver id
+uuid = { workspace = true }

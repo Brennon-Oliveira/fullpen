@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
 import { APP_NAME } from "./app-info";
 import { setCommandErrorHandler } from "./commands";
@@ -59,7 +60,12 @@ export async function boot(): Promise<void> {
   installKeyboard();
   installZoomWheel();
 
+  if (getCurrentWindow().label !== "main") document.body.classList.add("floating");
   void menubar; // sem tradução, nada mais usa o controle da barra
 
   // ponto de extensão: a primeira funcionalidade monta a sua tela em #app (ver feature-crud)
+
+  // a reserva (`spare-*`) se mostra só quando recebe um item
+  if (!getCurrentWindow().label.startsWith("spare-")) await api.windowReady();
+  if (getCurrentWindow().label === "main") setTimeout(() => void api.prewarm().catch(() => {}), 1500);
 }

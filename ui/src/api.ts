@@ -1,4 +1,5 @@
 import { call } from "./ipc-error";
+import type { TabState } from "./tab-state";
 
 /**
  * Ponte com o Rust: um método por comando, tipos escritos à mão (o contrato é este arquivo e o
@@ -7,11 +8,42 @@ import { call } from "./ipc-error";
  * sempre como `IpcError` (via `call`). Tipos de dados compartilhados ficam logo acima do objeto.
  */
 
+/** O que uma janela recebe ao abrir. O Rust omite `active` quando não há item ativo. */
+export interface WindowView {
+  workspace: { items: TabState[]; active?: string | null };
+  /** Grade de painéis (a interpretação é de `grid.ts`). */
+  layout: unknown;
+}
+
+/** Janela aberta, para o menu "mover para...". `number` 1 é a principal. O nome visível é montado na interface. */
+export interface WindowInfo {
+  label: string;
+  number: number;
+  title: string;
+}
+
 export const api = {
   /** Abre um endereço no navegador padrão (só esquemas permitidos pelo Rust). */
   openUrl: (url: string) => call<void>("open_url", { url }),
   /** Verdadeiro no build de desenvolvimento (ver `dev-mark.ts`). */
   isDevBuild: () => call<boolean>("is_dev_build"),
+
+  loadWindow: () => call<WindowView>("load_window"),
+  saveWindow: (tabs: TabState[], active: string | null, layout: unknown) =>
+    call<void>("save_window", { tabs, active, layout }),
+  closeItem: (id: string) => call<void>("close_item", { id }),
+  listWindows: () => call<WindowInfo[]>("list_windows"),
+  moveTab: (tab: TabState, to: string) => call<string>("move_tab", { tab, to }),
+  newWindow: () => call<string>("new_window"),
+  prewarm: () => call<void>("prewarm"),
+  dragStart: (title: string, x: number, y: number, gx: number, gy: number, selfDrag: boolean) =>
+    call<void>("drag_start", { title, x, y, gx, gy, selfDrag }),
+  dragMove: (title: string, x: number, y: number) => call<void>("drag_move", { title, x, y }),
+  dragCancel: () => call<void>("drag_cancel"),
+  dropTab: (tab: TabState, x: number, y: number, gx: number, gy: number) =>
+    call<string>("drop_tab", { tab, x, y, gx, gy }),
+  dragAccept: (accept: boolean) => call<void>("drag_accept", { accept }),
+  windowReady: () => call<void>("window_ready"),
 
   // um método por comando novo, na mesma ordem do `generate_handler!`:
   // tarefaListar: () => call<Tarefa[]>("tarefa_listar"),
