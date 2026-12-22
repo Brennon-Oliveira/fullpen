@@ -1,14 +1,14 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Núcleo do app: modelo, sessão e persistência. Sem dependência de UI nem de Tauri.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod app_info;
+pub mod atomic;
+pub mod error;
+pub mod migrate;
+pub mod model;
+pub mod store;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use atomic::write_atomic;
+pub use error::{Error, IoContext, Result};
+pub use migrate::migrate_session;
+pub use model::{CURRENT_VERSION, Session};
+pub use store::Store;

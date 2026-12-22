@@ -1,0 +1,16 @@
+{
+  "exe": "fullpen.exe",
+  "package": "fullpen",
+  "watch": [
+    "crates",
+    "ui/src",
+    "ui/index.html",
+    "ui/package.json",
+    "ui/vite.config.ts",
+    "Cargo.toml",
+    "Cargo.lock"
+  ],
+  "ignore": [
+    "ui/public/gerado"
+  ]
+}
