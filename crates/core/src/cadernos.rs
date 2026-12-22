@@ -319,11 +319,12 @@ pub fn criar(
     Ok(c)
 }
 
-/// O caderno que já veio deste mesmo arquivo, se houver.
+/// O caderno que já veio deste mesmo arquivo, se houver. Importar nunca dá em tela infinita: a que
+/// tem origem é de quando a nota perdia as folhas e a pauta, e não impede importar de novo.
 pub fn achar_por_origem(store: &Store, origem: Origem) -> Result<Option<Caderno>> {
     Ok(listar(store)?
         .into_iter()
-        .find(|c| c.origem == Some(origem)))
+        .find(|c| c.origem == Some(origem) && c.tipo != Tipo::Infinita))
 }
 
 pub fn origem_de(arquivo: &[u8]) -> Origem {

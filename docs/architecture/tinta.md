@@ -77,7 +77,7 @@ Ao criar, a pessoa escolhe (`novo-caderno.ts`), e o tipo fica em `Caderno.tipo`:
 
 `crates/app/src/pdf.rs` usa `Windows.Data.Pdf`, a API do sistema: nada a distribuir junto e atualizada pelo Windows. `camada-pdf.ts` mostra uma imagem de base por página e, por cima, blocos nítidos de 512 px só do que está à vista (até 3 pedidos em voo, 160 texturas guardadas). Pedido que saiu da tela antes de começar é descartado.
 
-O caderno guarda uma **cópia** do PDF; o original nunca é tocado. Abrir o mesmo arquivo de novo (mesmo conteúdo) reabre o caderno que já existe.
+O caderno guarda uma **cópia** do PDF; o original nunca é tocado. Abrir o mesmo arquivo de novo (mesmo conteúdo) reabre o caderno que já existe. A exceção é a nota importada antes de haver folhas, que ficou como tela infinita: ela é importada de novo, e o caderno antigo continua na biblioteca, porque pode ter escrita feita depois (`achar_por_origem`).
 
 ## Importar
 

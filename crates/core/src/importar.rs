@@ -518,6 +518,36 @@ mod tests {
     }
 
     #[test]
+    fn nota_importada_antes_das_folhas_pode_ser_importada_de_novo() {
+        let (_d, s) = store();
+        let b = nota(
+            &[P {
+                riscos: vec![Risco::em(0.0, 0.0)],
+                ..P::default()
+            }],
+            &[],
+        );
+        let origem = cadernos::origem_de(&b);
+        // como a versão 2 gravava: sem tipo nem páginas
+        let velho = uuid::Uuid::new_v4();
+        let pasta = s.root().join("cadernos").join(velho.to_string());
+        std::fs::create_dir_all(&pasta).unwrap();
+        let json = serde_json::json!({
+            "version": 2, "id": velho, "titulo": "", "criadoEm": 5, "alteradoEm": 6,
+            "papel": "liso", "origem": origem
+        });
+        std::fs::write(pasta.join("caderno.json"), json.to_string()).unwrap();
+        assert_eq!(cadernos::ler(&s, velho).unwrap().origem, Some(origem));
+        assert!(cadernos::achar_por_origem(&s, origem).unwrap().is_none());
+
+        let novo = importar_nota(&s, "", &b, |_| None, 7).unwrap().caderno;
+        let achado = cadernos::achar_por_origem(&s, origem).unwrap();
+        assert_eq!(achado.map(|c| c.id), Some(novo.id));
+        // o antigo pode ter escrita nova: fica onde estava
+        assert!(cadernos::ler(&s, velho).is_ok());
+    }
+
+    #[test]
     fn dois_pdfs_na_mesma_nota_e_um_que_nao_abre() {
         let (_d, s) = store();
         let folha = |id| P {
