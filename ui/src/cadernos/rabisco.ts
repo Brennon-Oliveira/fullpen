@@ -9,17 +9,22 @@ import { cruzam, POR_PONTO, type Traco } from "./traco";
 
 const DIRECOES = 12;
 const VOLTAS_MIN = 4;
+/** Distância entre as passadas, em relação ao comprimento delas. */
+const PASSO_MAX = 0.27;
 const CRUZAMENTOS_MIN = 3;
 /** Quanto do traço de baixo precisa estar sob o rabisco para sair. */
 const COBERTO_MIN = 0.5;
 
-/** Quantas vezes o movimento inverte, na direção em que mais inverte. */
-export function voltas(ps: readonly P[]): number {
-  let mais = 0;
+/**
+ * Vai e volta várias vezes no mesmo lugar? As passadas precisam estar juntas em relação ao tamanho
+ * delas: uma onda larga, ou uma palavra cursiva, também inverte muitas vezes, mas anda para o lado.
+ */
+export function vaiEVolta(ps: readonly P[]): boolean {
   for (let d = 0; d < DIRECOES; d++) {
     const [co, se] = [Math.cos((d * Math.PI) / DIRECOES), Math.sin((d * Math.PI) / DIRECOES)];
+    const extensao = (v: number[]) => Math.max(...v) - Math.min(...v);
     const v = ps.map(([x, y]) => x * co + y * se);
-    const amplitude = Math.max(...v) - Math.min(...v);
+    const amplitude = extensao(v);
     // só conta a volta que percorre boa parte da largura: tremor e laçada pequena não são volta
     const minimo = amplitude * 0.4;
     let [n, sentido, extremo] = [0, 0, v[0]];
@@ -29,9 +34,10 @@ export function voltas(ps: readonly P[]): number {
       } else if ((x - extremo) * sentido > 0) extremo = x;
       else if ((extremo - x) * sentido > minimo) [n, sentido, extremo] = [n + 1, -sentido, x];
     }
-    mais = Math.max(mais, n);
+    const passo = extensao(ps.map(([x, y]) => y * co - x * se)) / (n + 1);
+    if (n >= VOLTAS_MIN && passo < amplitude * PASSO_MAX) return true;
   }
-  return mais;
+  return false;
 }
 
 /** Contorno convexo (cadeia monótona de Andrew). */
@@ -90,7 +96,7 @@ export function apagadosPor(r: Traco, tracos: Iterable<Traco>, minimo: number): 
   if (r.caneta === "marca" || r.pts.length < 8 * POR_PONTO) return [];
   if (Math.hypot(r.caixa[2] - r.caixa[0], r.caixa[3] - r.caixa[1]) < minimo) return [];
   const ps = pontosDe(r);
-  if (voltas(ps) < VOLTAS_MIN) return [];
+  if (!vaiEVolta(ps)) return [];
   const area = casco(ps);
   const saem: Traco[] = [];
   let n = 0;
@@ -100,7 +106,8 @@ export function apagadosPor(r: Traco, tracos: Iterable<Traco>, minimo: number): 
     const qs = pontosDe(t).map(([x, y]) => [x + dx, y + dy] as const);
     if (coberto(qs, area) < COBERTO_MIN) continue;
     saem.push(t);
-    n += cruzamentos(ps, qs);
+    // escrever sobre o marca-texto é o uso normal dele: sozinho, não prova que é rabisco
+    if (t.caneta !== "marca") n += cruzamentos(ps, qs);
   }
   return n >= CRUZAMENTOS_MIN ? saem : [];
 }

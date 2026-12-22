@@ -127,6 +127,22 @@ describe("rabisco", () => {
     expect(ids).toEqual([1, 2, 3, 4]);
   });
 
+  it("escrever por cima do marca-texto ou de uma linha não apaga nada", () => {
+    const baixo = Array.from({ length: 150 }, (_, i): P => [i * 4, 8 * Math.sin(i / 8)]);
+    const marca = { ...traco(1, baixo), caneta: "marca" as const };
+    const linha = traco(2, baixo);
+    const onda = traco(
+      9,
+      Array.from({ length: 150 }, (_, i): P => [i * 4, 30 * Math.sin(i / 8)]),
+    );
+    const mmm = traco(
+      9,
+      Array.from({ length: 300 }, (_, i): P => [20 + i * 1.8, 20 * Math.sin(i / 5)]),
+    );
+    for (const r of [onda, mmm]) expect(apagadosPor(r, [marca, linha], 12)).toEqual([]);
+    expect(apagadosPor(traco(9, zigue), [{ ...traco(3, [[0, 15], [70, 15]]), caneta: "marca" }], 12)).toEqual([]); // biome-ignore format: linha
+  });
+
   it("escrita comum não apaga: riscar uma vez, cortar o t, escrever mmm no branco ou perto", () => {
     const risco = traco(
       9,

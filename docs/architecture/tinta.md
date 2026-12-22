@@ -51,7 +51,7 @@ Durante o gesto o traço original fica escondido e os pedaços são desenhados s
 
 ### Rabiscar apaga
 
-`rabisco.ts`: ao terminar, o traço é um rabisco se vai e volta pelo menos quatro vezes **e** cruza três ou mais vezes o que está embaixo. Sai todo traço com metade ou mais do comprimento sob o rabisco. O marca-texto nunca apaga.
+`rabisco.ts`: ao terminar, o traço é um rabisco se vai e volta pelo menos quatro vezes, com as passadas juntas, **e** cruza três ou mais vezes a tinta que está embaixo. As passadas juntas o separam da letra cursiva, que também inverte muito, mas anda para o lado. Cruzar só marca-texto não conta: escrever sobre ele é o uso normal. Sai todo traço com metade ou mais do comprimento sob o rabisco. O marca-texto nunca apaga.
 
 Rabisco e reta solta são decisões do app que a pessoa não viu antes. Por isso entram como uma **segunda** edição: um desfazer devolve o que a mão fez, com o rabisco junto.
 
