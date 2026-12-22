@@ -61,9 +61,28 @@ Rabisco e reta solta são decisões do app que a pessoa não viu antes. Por isso
 
 O caderno guarda uma **cópia** do PDF; o original nunca é tocado. Abrir o mesmo arquivo de novo (mesmo conteúdo) reabre o caderno que já existe.
 
+## Importar
+
+`caderno_importar` recebe um caminho e decide pelo conteúdo: `%PDF` abre um caderno sobre o PDF, `PK` é uma nota do Samsung Notes (`.sdocx`). Botão, menu, atalho, arrastar e "Abrir com" passam pelo mesmo lugar (`abrirArquivos` em `tela.ts`).
+
+O leitor é próprio (`crates/core/src/sdocx/`), feito a partir de documentação de licença MIT e conferido com notas reais. O crate `sdocx` do crates.io é GPL: não o use nem copie dele. O formato está descrito nos comentários de `pagina.rs` e `mod.rs`. O que mais engana nele:
+
+- Os campos de bandeiras têm tamanho variável, e a posição do bloco do traço vem escrita no objeto. Ler em posição fixa perde a cor.
+- Cor ausente é preto.
+- A caixa do traço é gravada à parte dos pontos e serve de prova: se não bate, o traço é recusado e contado, em vez de sair torto. Nas retas endireitadas a caixa fica deitada e o giro vem num campo próprio.
+- Com rolagem contínua, uma folha só carrega todas as páginas do PDF, e uma nota pode ter mais de um PDF.
+
+`importar.rs` converte. Sem PDF, as folhas viram uma sequência na folha infinita. Com PDF, cada página vira uma página do caderno (`fonte` diz de qual arquivo e página), e folha inserida entre elas fica `branca`. A tinta já é gravada no lugar final, por isso `dispor` existe igual em `cadernos.rs` e `paginas.ts`: mudou um, mude o outro (os dois testes usam os mesmos números).
+
+A espessura do tinteiro segue a curva medida contra as miniaturas do próprio Samsung Notes. Tinta clara de papel escuro tem a claridade invertida, para aparecer no papel claro.
+
+Não vêm: texto digitado, imagens e áudio. Objetos que não são tinta, traços ilegíveis, folhas ausentes e PDFs que não abrem são contados em `Fora`, e a interface avisa. O texto do corpo da nota não é detectado, portanto não gera aviso.
+
+Para conferir com notas de verdade (só mostra contagens): `FULLPEN_AMOSTRAS=<pasta com .sdocx> cargo test --release -p fullpen-core -- --ignored --nocapture amostras`.
+
 ## Em disco
 
-Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` e `miniatura`.
+Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` (e `documento-2.pdf`... se a nota importada tinha mais de um) e `miniatura`.
 
 **`tinta` é a exceção à regra de `write_atomic`.** É um diário só com acréscimos: regravar o caderno a cada traço custaria cada vez mais. Cada registro tem tamanho e CRC; uma queda no meio só perde a cauda, a leitura para no primeiro registro inválido, guarda o arquivo defeituoso como `.corrupt` e reescreve o limpo com `write_atomic`. O formato está descrito no topo de `tinta.rs` e tem o par em `traco.ts`: mudou um, mude o outro e a assinatura `FPTINTA1`.
 
@@ -85,7 +104,8 @@ O Samsung Notes para Windows (4.3) foi estudado como referência, por nomes de m
 |---|---|
 | `windows` | `Windows.Data.Pdf`; mesma versão que o Tauri já traz |
 | `crc32fast` | Integridade do diário |
-| `tauri-plugin-dialog` | Escolher PDFs; chamado só pelo Rust, sem permissão em `capabilities/` |
+| `zip` | Abrir o `.sdocx`; o atualizador do Tauri já o traz |
+| `tauri-plugin-dialog` | Escolher o que importar; chamado só pelo Rust, sem permissão em `capabilities/` |
 
 ## Ainda não existe
 

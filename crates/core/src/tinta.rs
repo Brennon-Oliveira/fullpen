@@ -102,6 +102,42 @@ fn registro(out: &mut Vec<u8>, tipo: u8, corpo: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// Acrescenta um traço codificado a `out`. Cada ponto: x, y, raio, opacidade e tempo.
+pub fn codificar_traco(
+    out: &mut Vec<u8>,
+    id: u32,
+    ferramenta: u8,
+    cor: u32,
+    largura: f32,
+    origem: (f64, f64),
+    pontos: &[[f32; 5]],
+) {
+    out.extend_from_slice(&id.to_le_bytes());
+    out.extend_from_slice(&[ferramenta, 0, 0, 0]);
+    out.extend_from_slice(&cor.to_le_bytes());
+    out.extend_from_slice(&largura.to_le_bytes());
+    out.extend_from_slice(&origem.0.to_le_bytes());
+    out.extend_from_slice(&origem.1.to_le_bytes());
+    out.extend_from_slice(
+        &u32::try_from(pontos.len())
+            .unwrap_or(u32::MAX)
+            .to_le_bytes(),
+    );
+    out.extend_from_slice(&[0; 4]);
+    for v in pontos.iter().flatten() {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+}
+
+/// Acrescenta a `lote` um registro que grava estes traços já codificados.
+pub fn lote_gravar(lote: &mut Vec<u8>, tracos: &[u8]) -> Result<()> {
+    let tam = u32::try_from(tracos.len()).map_err(|_| invalido("registro grande demais"))?;
+    lote.push(GRAVAR);
+    lote.extend_from_slice(&tam.to_le_bytes());
+    lote.extend_from_slice(tracos);
+    Ok(())
+}
+
 struct Leitura<'a> {
     vivos: BTreeMap<u32, &'a [u8]>,
     /// Falso se o arquivo terminou num registro inválido.

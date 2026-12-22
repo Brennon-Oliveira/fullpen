@@ -20,6 +20,8 @@ thiserror = "2"
 dirs = "7"
 tempfile = "3"
 crc32fast = "1"
+# lê o `.sdocx` do Samsung Notes; a mesma versão que o atualizador do Tauri já traz
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
 # casca Tauri

@@ -44,19 +44,22 @@ impl Recorte {
     }
 }
 
+/// O caderno e qual dos PDFs dele (`cadernos::Fonte::arquivo`).
+pub type Chave = (Uuid, u32);
+
 /// Documentos abertos, do usado por último ao mais antigo.
 #[derive(Default)]
 pub struct Pdfs {
-    abertos: Mutex<Vec<(Uuid, Documento)>>,
+    abertos: Mutex<Vec<(Chave, Documento)>>,
 }
 
 impl Pdfs {
     pub fn esquecer(&self, id: Uuid) -> IpcResult<()> {
-        lock(&self.abertos)?.retain(|(i, _)| *i != id);
+        lock(&self.abertos)?.retain(|((i, _), _)| *i != id);
         Ok(())
     }
 
-    fn documento(&self, id: Uuid, caminho: &Path) -> IpcResult<Documento> {
+    fn documento(&self, id: Chave, caminho: &Path) -> IpcResult<Documento> {
         {
             let mut abertos = lock(&self.abertos)?;
             if let Some(i) = abertos.iter().position(|(d, _)| *d == id) {
@@ -77,7 +80,7 @@ impl Pdfs {
 
     /// Desenha um pedaço da página e devolve a imagem em BMP (sem o custo de comprimir: ela só
     /// atravessa a ponte e vira textura).
-    pub fn bloco(&self, id: Uuid, caminho: &Path, pagina: u32, r: Recorte) -> IpcResult<Vec<u8>> {
+    pub fn bloco(&self, id: Chave, caminho: &Path, pagina: u32, r: Recorte) -> IpcResult<Vec<u8>> {
         r.conferir()?;
         self.documento(id, caminho)?.desenhar(pagina, r)
     }
@@ -126,10 +129,7 @@ mod sistema {
                 (0..self.0.PageCount()?)
                     .map(|i| {
                         let t = self.0.GetPage(i)?.Size()?;
-                        Ok(Pagina {
-                            largura: t.Width,
-                            altura: t.Height,
-                        })
+                        Ok(Pagina::nova(t.Width, t.Height))
                     })
                     .collect()
             };
@@ -282,7 +282,7 @@ mod tests {
             for i in 0..8u32 {
                 let (pdfs, caminho) = (&pdfs, &caminho);
                 s.spawn(move || {
-                    let b = pdfs.bloco(id, caminho, i % 4, recorte(0.0, 0.0, 50.0, 50.0));
+                    let b = pdfs.bloco((id, 0), caminho, i % 4, recorte(0.0, 0.0, 50.0, 50.0));
                     assert_eq!(&b.unwrap()[..2], b"BM");
                 });
             }
@@ -291,7 +291,7 @@ mod tests {
         std::fs::rename(&caminho, dir.path().join("b.pdf")).unwrap();
         pdfs.esquecer(id).unwrap();
         assert!(
-            pdfs.bloco(id, &caminho, 0, recorte(0.0, 0.0, 9.0, 9.0))
+            pdfs.bloco((id, 0), &caminho, 0, recorte(0.0, 0.0, 9.0, 9.0))
                 .is_err()
         );
     }

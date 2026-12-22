@@ -14,6 +14,7 @@ import { Barra } from "./barra";
 import { Biblioteca, nomeDe } from "./biblioteca";
 import { Editor } from "./editor";
 import { instalarEncerramento } from "./encerrar";
+import { importavel, nomeDoArquivo, oQueFicouDeFora } from "./importar";
 import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
 
 /** Aba de caderno. O Rust protege `caderno`: uma aba nunca troca de caderno. */
@@ -52,7 +53,7 @@ export class Tela {
     this.biblioteca = new Biblioteca({
       abrir: (c) => void this.abrir(c).catch(erro),
       novo: () => void this.novo().catch(erro),
-      abrirPdf: () => void this.escolherPdf().catch(erro),
+      importar: () => void this.escolherArquivos().catch(erro),
       renomear: (c) => this.renomear(c),
       excluir: (c) => void this.excluir(c).catch(erro),
     });
@@ -111,8 +112,8 @@ export class Tela {
       if (a) void this.ativar(a.id);
     });
     await getCurrentWebview().onDragDropEvent(({ payload }) => {
-      if (payload.type !== "leave") this.raiz.classList.toggle("soltar-pdf", payload.type !== "drop");
-      else this.raiz.classList.remove("soltar-pdf");
+      if (payload.type !== "leave") this.raiz.classList.toggle("soltar-arquivo", payload.type !== "drop");
+      else this.raiz.classList.remove("soltar-arquivo");
       if (payload.type === "drop") void this.abrirArquivos(payload.paths);
     });
     await instalarEncerramento(async () => {
@@ -256,18 +257,29 @@ export class Tela {
     await this.abrir(await api.cadernoCriar(""));
   }
 
-  async escolherPdf(): Promise<void> {
-    await this.abrirArquivos(await api.escolherPdfs());
+  async escolherArquivos(): Promise<void> {
+    await this.abrirArquivos(await api.escolherArquivos(t("cadernos.tiposImportar")));
   }
 
   private async abrirArquivos(caminhos: string[]): Promise<void> {
-    const pdfs = caminhos.filter((c) => /\.pdf$/i.test(c));
-    if (pdfs.length < caminhos.length) showToast(t("cadernos.soPdf"), "error");
-    for (const p of pdfs) {
+    const aceitos = caminhos.filter(importavel);
+    if (aceitos.length < caminhos.length) showToast(errorMessage({ code: "unsupported_file" }), "error");
+    for (const caminho of aceitos) {
+      // arquivo grande demora: o aviso só aparece se houver espera
+      let fechar = () => {};
+      const espera = setTimeout(() => {
+        fechar = showToast(t("cadernos.importando", { nome: nomeDoArquivo(caminho) }), "info", 600_000);
+      }, 400);
       try {
-        await this.abrir(await api.cadernoAbrirPdf(p));
+        const { caderno, fora } = await api.cadernoImportar(caminho);
+        await this.abrir(caderno);
+        const faltou = oQueFicouDeFora(fora);
+        if (faltou) showToast(t("cadernos.importadoSem", { nome: nomeDe(caderno), faltou }), "info", 12_000);
       } catch (err) {
         erro(err);
+      } finally {
+        clearTimeout(espera);
+        fechar();
       }
     }
   }

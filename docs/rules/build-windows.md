@@ -70,7 +70,7 @@ O ícone vem de uma imagem quadrada (de preferência 1024x1024, PNG) passada a `
 
 ## Instalador
 
-- `crates/app/windows/hooks.nsh` registra o app em "Abrir com" para `.pdf`, sem tomar o lugar do leitor padrão. Ao desinstalar, os dados ficam, salvo se a pessoa marcar que quer apagá-los.
+- `crates/app/windows/hooks.nsh` registra o app em "Abrir com" para `.pdf` e `.sdocx`, sem tomar o lugar do programa padrão. Ao desinstalar, os dados ficam, salvo se a pessoa marcar que quer apagá-los.
 - `THIRD_PARTY_LICENSES.md` vai junto (`docs/rules/licencas.md`).
 
 ## Chave das atualizações

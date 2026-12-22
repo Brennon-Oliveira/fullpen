@@ -14,7 +14,7 @@ export const topMenus: TopMenu[] = [
     label: () => t("menu.file.title"),
     items: [
       { command: "caderno.novo" },
-      { command: "caderno.pdf" },
+      { command: "caderno.importar" },
       { command: "janela.nova" },
       "sep",
       { command: "caderno.renomear" },

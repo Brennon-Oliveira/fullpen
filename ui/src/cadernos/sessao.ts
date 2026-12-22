@@ -23,8 +23,10 @@ export async function abrirSessao(id: string, aoFalhar: (err: unknown) => void):
     camera: null,
     gravador,
     miniaturaVelha: doc.tracos.size === 0,
-    buscarBloco: ({ pagina, x, y, largura, altura, larguraPx, alturaPx }) =>
-      api.pdfBloco(id, pagina, { x, y, largura, altura, larguraPx, alturaPx }),
+    buscarBloco: ({ pagina, x, y, largura, altura, larguraPx, alturaPx }) => {
+      const fonte = caderno.paginas?.[pagina]?.fonte ?? { arquivo: 0, pagina };
+      return api.pdfBloco(id, fonte.arquivo, fonte.pagina, { x, y, largura, altura, larguraPx, alturaPx });
+    },
     encerrar: registrarGravacao(() => gravador.gravar()),
   };
   doc.aoMudar((m) => {

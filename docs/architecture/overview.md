@@ -36,6 +36,7 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
 | Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
 | Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
+| Importar PDF e notas do Samsung Notes | `crates/core/src/{importar.rs,sdocx/}`, `commands/cadernos.rs`, `ui/src/cadernos/importar.ts` | leitor próprio; ver "Importar" em `tinta.md` |
 
 Funcionalidade nova entra aqui como uma linha, não como parágrafo em `docs/AGENTS.md`.
 

@@ -1,12 +1,14 @@
 import type { Camera } from "./camera";
 
-/** Disposição das páginas do PDF no mundo e escolha dos blocos a desenhar. Sem DOM e sem GL. */
+/** Disposição das páginas no mundo e escolha dos blocos a desenhar. Sem DOM e sem GL. */
 
 export interface Folha {
   x: number;
   y: number;
   largura: number;
   altura: number;
+  /** Sem PDF por baixo: só o papel. */
+  branca?: boolean;
 }
 
 export interface Bloco {
@@ -22,16 +24,18 @@ export interface Bloco {
 }
 
 export const LADO = 512;
+/** O mesmo de `VAO_PAGINAS` em `crates/core/src/cadernos.rs`: a tinta importada já vem no lugar. */
 const VAO = 28;
 /** Pixels do lado maior da imagem de base, que cobre a página inteira. */
 const BASE_PX = 640;
 const NIVEL_MAX = 16;
 
 /** Páginas em coluna, centradas em x = 0. */
-export function dispor(paginas: readonly { largura: number; altura: number }[]): Folha[] {
+export function dispor(paginas: readonly { largura: number; altura: number; branca?: boolean }[]): Folha[] {
   let y = 0;
   return paginas.map((p) => {
-    const f = { x: -p.largura / 2, y, largura: p.largura, altura: p.altura };
+    const f: Folha = { x: -p.largura / 2, y, largura: p.largura, altura: p.altura };
+    if (p.branca) f.branca = true;
     y += p.altura + VAO;
     return f;
   });

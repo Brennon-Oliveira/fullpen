@@ -217,6 +217,18 @@ describe("gravador", () => {
 });
 
 describe("páginas do PDF", () => {
+  it("dispor é o mesmo do Rust, que já grava a tinta importada no lugar", () => {
+    // os mesmos números estão no teste de crates/core/src/cadernos.rs
+    const p = dispor([
+      { largura: 800, altura: 1000 },
+      { largura: 600, altura: 400, branca: true },
+    ]);
+    expect(p.map((f) => [f.x, f.y, f.branca === true])).toEqual([
+      [-400, 0, false],
+      [-300, 1028, true],
+    ]);
+  });
+
   const folhas = dispor(Array.from({ length: 300 }, () => ({ largura: 800, altura: 1000 })));
 
   it("acha só as visíveis", () => {

@@ -34,6 +34,12 @@ pub enum IpcError {
     PdfInvalid {
         detail: String,
     },
+    /// O `.sdocx` não abre ou não tem folha legível.
+    NoteInvalid {
+        detail: String,
+    },
+    /// Arquivo que não é PDF nem nota do Samsung Notes.
+    UnsupportedFile,
     Internal {
         detail: String,
     },

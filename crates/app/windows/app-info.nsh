@@ -14,4 +14,5 @@
 
 !macro APP_EACH_OPENWITH M
   !insertmacro ${M} "pdf"
+  !insertmacro ${M} "sdocx"
 !macroend

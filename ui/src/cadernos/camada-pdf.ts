@@ -11,7 +11,7 @@ const PAPEL = [1, 1, 1] as const;
 const BORDA = [0.78, 0.79, 0.82] as const;
 
 /**
- * As páginas do PDF por baixo da tinta. Cada página tem uma imagem de base, leve, e blocos nítidos
+ * As páginas por baixo da tinta: as de PDF e as folhas em branco entre elas. Cada página tem uma imagem de base, leve, e blocos nítidos
  * só do que está na tela. A lista de pedidos é refeita a cada movimento: o que saiu da tela antes de
  * começar nunca é desenhado. Enquanto o bloco nítido não chega aparece o que já houver.
  */
@@ -47,6 +47,7 @@ export class CamadaPdf {
       const fio = 1 / c.escala;
       this.pintor.pintarRetangulo(c, dpr, [f.x - fio, f.y - fio, f.x + f.largura + fio, f.y + f.altura + fio], BORDA);
       this.pintor.pintarRetangulo(c, dpr, [f.x, f.y, f.x + f.largura, f.y + f.altura], PAPEL);
+      if (f.branca) continue;
       const base = blocoBase(i, f);
       const nitidos = blocosDe(i, f, c, w, h, dpr);
       const agora = new Set([base.chave, ...nitidos.map((b) => b.chave)]);
@@ -110,8 +111,9 @@ export class CamadaPdf {
     }
   }
 
+  /** A página já aparece com o conteúdo dela. */
   temBase(pagina: number): boolean {
-    return this.texturas.has(`${pagina}/base`);
+    return this.folhas[pagina]?.branca === true || this.texturas.has(`${pagina}/base`);
   }
 
   destruir(): void {

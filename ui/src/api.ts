@@ -42,6 +42,24 @@ export interface Vista {
   escala: number;
 }
 
+export interface PaginaDoCaderno {
+  largura: number;
+  altura: number;
+  /** Qual PDF do caderno e qual página dele. Ausente: a de mesmo número do primeiro. */
+  fonte?: { arquivo: number; pagina: number };
+  /** Folha sem PDF por baixo. */
+  branca?: boolean;
+}
+
+/** O que havia no arquivo importado e não veio. */
+export interface Fora {
+  /** Imagens, caixas de texto e outros objetos que não são tinta. */
+  objetos: number;
+  tracos: number;
+  folhas: number;
+  pdfs: number;
+}
+
 export interface Caderno {
   id: string;
   /** Vazio: sem título (quem mostra o texto é a interface). */
@@ -49,8 +67,8 @@ export interface Caderno {
   criadoEm: number;
   alteradoEm: number;
   papel: Papel;
-  /** Só em caderno feito sobre um PDF. */
-  paginas?: { largura: number; altura: number }[];
+  /** Só em caderno feito sobre um PDF. Vazio: folha infinita. */
+  paginas?: PaginaDoCaderno[];
   vista?: Vista;
 }
 
@@ -105,8 +123,10 @@ export const api = {
   /** Vai para a lixeira. */
   cadernoExcluir: (id: string) => call<void>("caderno_excluir", { id }),
   cadernoRestaurar: (id: string) => call<Caderno>("caderno_restaurar", { id }),
-  cadernoAbrirPdf: (caminho: string) => call<Caderno>("caderno_abrir_pdf", { caminho }),
-  escolherPdfs: () => call<string[]>("escolher_pdfs"),
+  /** PDF ou nota do Samsung Notes (`.sdocx`). */
+  cadernoImportar: (caminho: string) => call<{ caderno: Caderno; fora: Fora }>("caderno_importar", { caminho }),
+  /** `filtro`: o nome do tipo na janela do sistema. */
+  escolherArquivos: (filtro: string) => call<string[]>("escolher_arquivos", { filtro }),
   /** Traz à frente a outra janela que mostra o caderno. Falso se nenhuma mostra. */
   cadernoFocar: (id: string) => call<boolean>("caderno_focar", { id }),
   tintaLer: (id: string) => call<ArrayBuffer>("tinta_ler", { id }),
@@ -116,5 +136,6 @@ export const api = {
   miniaturaLer: (id: string) => call<ArrayBuffer>("miniatura_ler", { id }),
   /** A id do caderno em 16 bytes e a imagem. */
   miniaturaGravar: (corpo: Uint8Array) => callBytes("miniatura_gravar", corpo),
-  pdfBloco: (id: string, pagina: number, recorte: Recorte) => call<ArrayBuffer>("pdf_bloco", { id, pagina, recorte }),
+  pdfBloco: (id: string, arquivo: number, pagina: number, recorte: Recorte) =>
+    call<ArrayBuffer>("pdf_bloco", { id, arquivo, pagina, recorte }),
 };

@@ -8,7 +8,7 @@ Fullpen é distribuído com as bibliotecas abaixo. Cada uma continua sob a licen
 
 - Copyleft fraco em nível de arquivo, usado sem modificação, com o código-fonte no repositório indicado: `cssparser` (MPL-2.0), `cssparser-macros` (MPL-2.0), `dtoa-short` (MPL-2.0), `option-ext` (MPL-2.0), `selectors` (MPL-2.0).
 
-## Pacotes (262)
+## Pacotes (263)
 
 | Pacote | Versão | Origem | Licença | Repositório |
 |---|---|---|---|---|
@@ -272,6 +272,7 @@ Fullpen é distribuído com as bibliotecas abaixo. Cada uma continua sob a licen
 | `zerovec` | 0.11.9 | Rust | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zerovec-derive` | 0.11.7 | Rust | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | `zip` | 9.10.0 | Rust | MIT | https://github.com/zip-rs/zip2 |
+| `zlib-rs` | 0.6.10 | Rust | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | `zmij` | 1.0.23 | Rust | MIT | https://github.com/dtolnay/zmij |
 | `@tauri-apps/api` | 2.13.0 | npm | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri#readme |
 
@@ -9595,6 +9596,30 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+~~~~
+
+### Texto 153: zlib-rs 0.6.10
+
+~~~~text
+(C) 2024 Trifecta Tech Foundation 
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
 ~~~~
 
 ## Pacotes sem arquivo de licença no pacote publicado

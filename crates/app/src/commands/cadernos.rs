@@ -14,6 +14,8 @@ use crate::state::AppState;
 use crate::util::parse_id;
 use app_core::Store;
 use app_core::cadernos::{self as nucleo, Caderno, Papel, Vista};
+use app_core::importar::{importar_nota, titulo_de};
+use app_core::sdocx::Fora;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -119,52 +121,87 @@ pub async fn caderno_restaurar(app: AppHandle, id: String) -> IpcResult<Caderno>
     nos_arquivos(app, move |s| nucleo::restaurar(s, id)).await
 }
 
-/// Caderno que anota este PDF: o que já existe para o mesmo conteúdo, ou um novo com uma cópia.
-fn abrir_pdf_em(store: &Store, caminho: &Path) -> IpcResult<Caderno> {
+/// O caderno de um arquivo importado e o que não veio com ele.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Importado {
+    caderno: Caderno,
+    fora: Fora,
+}
+
+/// Importa um PDF ou uma nota do Samsung Notes. O tipo sai do conteúdo, não da extensão. O mesmo
+/// arquivo outra vez devolve o caderno que já existe.
+fn importar_em(store: &Store, caminho: &Path) -> IpcResult<Importado> {
     let bytes = std::fs::read(caminho).map_err(|e| IpcError::io(caminho, e))?;
     {
         let _guarda = lock(&ARQUIVOS)?;
-        if let Some(c) = nucleo::achar_por_origem(store, nucleo::origem_de(&bytes))? {
-            return Ok(c);
+        if let Some(caderno) = nucleo::achar_por_origem(store, nucleo::origem_de(&bytes))? {
+            return Ok(Importado {
+                caderno,
+                fora: Fora::default(),
+            });
         }
     }
-    let paginas = Documento::abrir(&bytes)?.paginas()?;
-    let titulo: String = caminho
+    let nome = caminho
         .file_stem()
-        .map(|t| {
-            t.to_string_lossy()
-                .chars()
-                .take(nucleo::TITULO_MAX)
-                .collect()
-        })
+        .map(|t| t.to_string_lossy())
         .unwrap_or_default();
+    if bytes.starts_with(b"PK") {
+        // o caderno só aparece na lista quando está completo: dispensa a trava
+        let r = importar_nota(
+            store,
+            &titulo_de(&nome),
+            &bytes,
+            |pdf| Documento::abrir(pdf).and_then(|d| d.paginas()).ok(),
+            agora_ms(),
+        )
+        .map_err(|e| match e {
+            app_core::Error::Invalid(detail) => IpcError::NoteInvalid { detail },
+            e => e.into(),
+        })?;
+        return Ok(Importado {
+            caderno: r.caderno,
+            fora: r.fora,
+        });
+    }
+    // o cabeçalho do PDF pode vir depois de algum lixo, e aí a extensão ajuda
+    let pdf = bytes.starts_with(b"%PDF")
+        || caminho
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if !pdf {
+        return Err(IpcError::UnsupportedFile);
+    }
+    let paginas = Documento::abrir(&bytes)?.paginas()?;
+    let titulo: String = nome.chars().take(nucleo::TITULO_MAX).collect();
     let _guarda = lock(&ARQUIVOS)?;
-    Ok(nucleo::criar_com_pdf(
-        store,
-        &titulo,
-        &bytes,
-        paginas,
-        agora_ms(),
-    )?)
+    Ok(Importado {
+        caderno: nucleo::criar_com_pdf(store, &titulo, bytes, paginas, agora_ms())?,
+        fora: Fora::default(),
+    })
 }
 
 #[tauri::command]
-pub async fn caderno_abrir_pdf(app: AppHandle, caminho: String) -> IpcResult<Caderno> {
+pub async fn caderno_importar(app: AppHandle, caminho: String) -> IpcResult<Importado> {
     em_segundo_plano(app, move |app| {
-        abrir_pdf_em(&app.state::<AppState>().store, &PathBuf::from(caminho))
+        importar_em(&app.state::<AppState>().store, &PathBuf::from(caminho))
     })
     .await
 }
 
-/// Janela do sistema para escolher PDFs. Cancelar devolve lista vazia.
+/// Janela do sistema para escolher o que importar. `filtro` é o nome do tipo, já no idioma da
+/// interface. Cancelar devolve lista vazia.
 #[tauri::command]
-pub async fn escolher_pdfs(app: AppHandle, window: WebviewWindow) -> IpcResult<Vec<String>> {
+pub async fn escolher_arquivos(
+    app: AppHandle,
+    window: WebviewWindow,
+    filtro: String,
+) -> IpcResult<Vec<String>> {
     em_segundo_plano(app, move |app| {
         let escolhidos = app
             .dialog()
             .file()
             .set_parent(&window)
-            .add_filter("PDF", &["pdf"])
+            .add_filter(filtro, &["pdf", "sdocx"])
             .blocking_pick_files()
             .unwrap_or_default();
         Ok(escolhidos
@@ -236,19 +273,20 @@ pub async fn miniatura_gravar(app: AppHandle, request: Request<'_>) -> IpcResult
     nos_arquivos(app, move |s| nucleo::gravar_miniatura(s, id, &imagem)).await
 }
 
-/// Um pedaço de uma página do PDF, em BMP.
+/// Um pedaço de uma página de um dos PDFs do caderno, em BMP.
 #[tauri::command]
 pub async fn pdf_bloco(
     app: AppHandle,
     id: String,
+    arquivo: u32,
     pagina: u32,
     recorte: Recorte,
 ) -> IpcResult<Response> {
     let id = parse_id(&id)?;
     em_segundo_plano(app, move |app| {
-        let caminho = nucleo::caminho_pdf(&app.state::<AppState>().store, id);
+        let caminho = nucleo::caminho_pdf(&app.state::<AppState>().store, id, arquivo);
         app.state::<Pdfs>()
-            .bloco(id, &caminho, pagina, recorte)
+            .bloco((id, arquivo), &caminho, pagina, recorte)
             .map(Response::new)
     })
     .await
@@ -273,12 +311,23 @@ mod tests {
     }
 
     #[test]
-    fn pdf_que_nao_abre_nao_deixa_caderno() {
+    fn arquivo_que_nao_abre_tem_codigo_proprio_e_nao_deixa_caderno() {
         let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("x.pdf");
-        std::fs::write(&p, "nada").unwrap();
         let store = Store::open(d.path().join("dados"));
-        assert!(abrir_pdf_em(&store, &p).is_err());
+        let falha = |nome: &str, conteudo: &[u8]| {
+            let p = d.path().join(nome);
+            std::fs::write(&p, conteudo).unwrap();
+            importar_em(&store, &p).unwrap_err()
+        };
+        assert!(matches!(
+            falha("x.pdf", b"nada"),
+            IpcError::PdfInvalid { .. }
+        ));
+        assert!(matches!(
+            falha("x.sdocx", b"PK nada"),
+            IpcError::NoteInvalid { .. }
+        ));
+        assert_eq!(falha("x.txt", b"nada"), IpcError::UnsupportedFile);
         assert!(nucleo::listar(&store).unwrap().is_empty());
     }
 }

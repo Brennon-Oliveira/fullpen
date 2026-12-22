@@ -41,7 +41,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   });
 
   def("caderno.novo", "novo", (x) => x.novo(), { shortcut: "Mod+N" });
-  def("caderno.pdf", "pdf", (x) => x.escolherPdf(), { shortcut: "Mod+O" });
+  def("caderno.importar", "importar", (x) => x.escolherArquivos(), { shortcut: "Mod+O" });
   def("caderno.renomear", "renomear", (x) => x.renomearAtual(), { shortcut: "F2", ...naFolha() });
   def("janela.nova", "novaJanela", () => api.newWindow(), { shortcut: "Mod+Shift+N" });
   def("aba.mover", "moverJanela", (x) => x.moverAtual(), naFolha());

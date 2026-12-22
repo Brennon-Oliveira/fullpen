@@ -779,7 +779,7 @@ body:has(.area-folha:not([hidden])) #status {
   border-radius: 50%;
   pointer-events: none;
 }
-.soltar-pdf::after {
+.soltar-arquivo::after {
   content: "";
   position: fixed;
   inset: 6px;

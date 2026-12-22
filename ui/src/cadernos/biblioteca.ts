@@ -6,7 +6,7 @@ import { botaoIcone, icone } from "./icones";
 export interface AcoesBiblioteca {
   abrir(c: Caderno): void;
   novo(): void;
-  abrirPdf(): void;
+  importar(): void;
   renomear(c: Caderno): void;
   excluir(c: Caderno): void;
 }
@@ -34,7 +34,7 @@ export class Biblioteca {
     const topo = document.createElement("header");
     const h = document.createElement("h1");
     h.textContent = t("cadernos.titulo");
-    const botao = (classe: string, ic: "adicionar" | "pdf", texto: string, fn: () => void) => {
+    const botao = (classe: string, ic: "adicionar" | "importar", texto: string, fn: () => void) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = classe;
@@ -44,7 +44,7 @@ export class Biblioteca {
     };
     topo.append(
       h,
-      botao("btn", "pdf", t("cadernos.abrirPdf"), () => acoes.abrirPdf()),
+      botao("btn", "importar", t("cadernos.importar"), () => acoes.importar()),
       botao("btn primary", "adicionar", t("cadernos.novo"), () => acoes.novo()),
     );
     this.grade.className = "cartoes";

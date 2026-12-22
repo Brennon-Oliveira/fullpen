@@ -14,6 +14,7 @@ const DESENHOS = {
   adicionar: "M10 4v12M4 10h12",
   fechar: "M5.5 5.5l9 9M14.5 5.5l-9 9",
   biblioteca: "M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z",
+  importar: "M10 3v9M6.5 8.5 10 12l3.5-3.5M3.5 12.5v3a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3",
   pdf: "M5 2.5h6.5L15.5 6.5v11H5zM11.5 2.5v4h4M7.5 11h5M7.5 14h5",
   duplicar: "M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7",
   lixeira: "M4 5.5h12M8 5.5v-2h4v2M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5",

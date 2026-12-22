@@ -3,7 +3,8 @@
 //! - `caderno.json`: título, datas, papel, páginas do PDF e a última vista (gravado inteiro, com
 //!   `write_atomic`);
 //! - `tinta`: o diário de traços (`tinta.rs`);
-//! - `documento.pdf`: cópia do PDF anotado, se houver. O original nunca é tocado;
+//! - `documento.pdf`: cópia do PDF anotado, se houver (`documento-2.pdf` em diante quando uma nota
+//!   importada usa mais de um). O original nunca é tocado;
 //! - `miniatura`: imagem da biblioteca, feita pela interface.
 //!
 //! Excluir move a pasta para `<raiz>/lixeira/<instante>-<id>`; `esvaziar_lixeira` apaga de vez o que
@@ -21,7 +22,8 @@ use std::time::UNIX_EPOCH;
 use uuid::Uuid;
 
 /// Versão do `caderno.json`. Some 1 ao mudar o formato e trate a antiga em `ler`.
-pub const VERSAO_ATUAL: u32 = 1;
+/// A 2 trouxe `fonte` e `branca` nas páginas; a 1 é lida como está (os dois ausentes).
+pub const VERSAO_ATUAL: u32 = 2;
 pub const TITULO_MAX: usize = 200;
 /// Quanto um caderno excluído espera na lixeira: 30 dias.
 pub const PRAZO_LIXEIRA_MS: u64 = 30 * 24 * 60 * 60 * 1000;
@@ -38,11 +40,52 @@ pub enum Papel {
     Liso,
 }
 
-/// Tamanho de uma página do PDF, em unidades do mundo (1/96 de polegada).
+/// De onde vem o fundo de uma página: qual PDF do caderno e qual página dele, a partir de 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fonte {
+    pub arquivo: u32,
+    pub pagina: u32,
+}
+
+/// Uma página, em unidades do mundo (1/96 de polegada).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Pagina {
     pub largura: f32,
     pub altura: f32,
+    /// Ausente: a página de mesmo número do primeiro PDF.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fonte: Option<Fonte>,
+    /// Folha sem PDF por baixo, no meio das outras.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub branca: bool,
+}
+
+impl Pagina {
+    pub fn nova(largura: f32, altura: f32) -> Self {
+        Self {
+            largura,
+            altura,
+            fonte: None,
+            branca: false,
+        }
+    }
+}
+
+/// Espaço entre as páginas. O mesmo valor está em `ui/src/cadernos/paginas.ts`: a tinta importada é
+/// gravada já no lugar em que a interface põe cada página.
+pub const VAO_PAGINAS: f64 = 28.0;
+
+/// Canto superior esquerdo de cada página no mundo: em coluna, centradas em x = 0.
+pub fn dispor(paginas: &[Pagina]) -> Vec<(f64, f64)> {
+    let mut y = 0.0;
+    paginas
+        .iter()
+        .map(|p| {
+            let canto = (-f64::from(p.largura) / 2.0, y);
+            y += f64::from(p.altura) + VAO_PAGINAS;
+            canto
+        })
+        .collect()
 }
 
 /// Canto superior esquerdo da tela no mundo e a escala.
@@ -53,7 +96,7 @@ pub struct Vista {
     pub escala: f64,
 }
 
-/// Identifica o PDF de origem, para reabrir o mesmo caderno em vez de criar outro.
+/// Identifica o arquivo de origem (PDF ou nota importada), para reabrir o mesmo caderno em vez de criar outro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origem {
     pub crc: u32,
@@ -93,8 +136,13 @@ pub fn pasta(store: &Store, id: Uuid) -> PathBuf {
     raiz(store).join(id.to_string())
 }
 
-pub fn caminho_pdf(store: &Store, id: Uuid) -> PathBuf {
-    pasta(store, id).join("documento.pdf")
+/// `arquivo`: ver `Fonte`.
+pub fn caminho_pdf(store: &Store, id: Uuid, arquivo: u32) -> PathBuf {
+    let nome = match arquivo {
+        0 => "documento.pdf".to_string(),
+        n => format!("documento-{}.pdf", u64::from(n) + 1),
+    };
+    pasta(store, id).join(nome)
 }
 
 fn limpar_titulo(titulo: &str) -> Result<String> {
@@ -194,45 +242,72 @@ pub fn criar(store: &Store, titulo: &str, agora_ms: u64) -> Result<Caderno> {
     Ok(c)
 }
 
-/// O caderno que já anota este mesmo PDF, se houver.
+/// O caderno que já veio deste mesmo arquivo, se houver.
 pub fn achar_por_origem(store: &Store, origem: Origem) -> Result<Option<Caderno>> {
     Ok(listar(store)?
         .into_iter()
         .find(|c| c.origem == Some(origem)))
 }
 
-pub fn origem_de(pdf: &[u8]) -> Origem {
+pub fn origem_de(arquivo: &[u8]) -> Origem {
     Origem {
-        crc: crc32fast::hash(pdf),
-        bytes: pdf.len() as u64,
+        crc: crc32fast::hash(arquivo),
+        bytes: arquivo.len() as u64,
     }
 }
 
-/// Cria um caderno sobre um PDF já lido e medido. Se algo falhar, não sobra pasta pela metade.
+/// O que um arquivo importado traz para o caderno novo.
+pub struct Conteudo<'a> {
+    pub origem: Origem,
+    /// Vazio: folha infinita.
+    pub paginas: Vec<Pagina>,
+    /// Na ordem de `Fonte::arquivo`.
+    pub pdfs: &'a [Vec<u8>],
+    /// Lote do diário (`tinta.rs`).
+    pub tinta: &'a [u8],
+}
+
+/// Cria um caderno já com conteúdo. Se algo falhar, não sobra pasta pela metade.
+pub fn criar_com(store: &Store, titulo: &str, de: Conteudo, agora_ms: u64) -> Result<Caderno> {
+    let mut c = novo(titulo, agora_ms)?;
+    c.papel = Papel::Liso;
+    c.paginas = de.paginas;
+    c.origem = Some(de.origem);
+    let dir = pasta(store, c.id);
+    std::fs::create_dir_all(&dir).at(&dir)?;
+    let gravar = || {
+        for (i, pdf) in (0u32..).zip(de.pdfs) {
+            write_atomic(&caminho_pdf(store, c.id, i), pdf)?;
+        }
+        tinta::acrescentar(&dir.join("tinta"), de.tinta)?;
+        // o JSON por último: sem ele a pasta não conta como caderno
+        gravar_json(store, &c)
+    };
+    if let Err(e) = gravar() {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(e);
+    }
+    Ok(c)
+}
+
+/// Cria um caderno sobre um PDF já lido e medido.
 pub fn criar_com_pdf(
     store: &Store,
     titulo: &str,
-    pdf: &[u8],
+    pdf: Vec<u8>,
     paginas: Vec<Pagina>,
     agora_ms: u64,
 ) -> Result<Caderno> {
     if paginas.is_empty() {
         return Err(Error::Invalid("PDF sem páginas".into()));
     }
-    let mut c = novo(titulo, agora_ms)?;
-    c.papel = Papel::Liso;
-    c.paginas = paginas;
-    c.origem = Some(origem_de(pdf));
-    let dir = pasta(store, c.id);
-    std::fs::create_dir_all(&dir).at(&dir)?;
-    // o JSON por último: sem ele a pasta não conta como caderno
-    if let Err(e) =
-        write_atomic(&caminho_pdf(store, c.id), pdf).and_then(|()| gravar_json(store, &c))
-    {
-        let _ = std::fs::remove_dir_all(&dir);
-        return Err(e);
-    }
-    Ok(c)
+    let conteudo = Conteudo {
+        origem: origem_de(&pdf),
+        paginas,
+        pdfs: &[pdf],
+        tinta: &[],
+    };
+    criar_com(store, titulo, conteudo, agora_ms)
 }
 
 pub fn renomear(store: &Store, id: Uuid, titulo: &str, agora_ms: u64) -> Result<Caderno> {
@@ -398,12 +473,9 @@ mod tests {
     #[test]
     fn pdf_e_copiado_e_reconhecido_de_novo() {
         let (_d, s) = store();
-        let pag = vec![Pagina {
-            largura: 800.0,
-            altura: 1000.0,
-        }];
-        let c = criar_com_pdf(&s, "Artigo", b"%PDF-x", pag, 5).unwrap();
-        assert_eq!(std::fs::read(caminho_pdf(&s, c.id)).unwrap(), b"%PDF-x");
+        let pag = vec![Pagina::nova(800.0, 1000.0)];
+        let c = criar_com_pdf(&s, "Artigo", b"%PDF-x".to_vec(), pag, 5).unwrap();
+        assert_eq!(std::fs::read(caminho_pdf(&s, c.id, 0)).unwrap(), b"%PDF-x");
         let achado = achar_por_origem(&s, origem_de(b"%PDF-x")).unwrap();
         assert_eq!(achado.map(|a| a.id), Some(c.id));
         assert!(
@@ -411,7 +483,31 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
-        assert!(criar_com_pdf(&s, "", b"", vec![], 5).is_err());
+        assert!(criar_com_pdf(&s, "", vec![], vec![], 5).is_err());
+    }
+
+    #[test]
+    fn caderno_da_versao_1_abre_igual() {
+        let (_d, s) = store();
+        let id = Uuid::new_v4();
+        std::fs::create_dir_all(pasta(&s, id)).unwrap();
+        let json = format!(
+            r#"{{"version":1,"id":"{id}","titulo":"Artigo","criadoEm":5,"alteradoEm":6,
+            "papel":"liso","paginas":[{{"largura":800.0,"altura":1000.0}}]}}"#
+        );
+        std::fs::write(pasta(&s, id).join("caderno.json"), json).unwrap();
+        let c = ler(&s, id).unwrap();
+        assert_eq!(c.paginas, [Pagina::nova(800.0, 1000.0)]);
+        // o que não se usa não vai para o arquivo
+        let v = serde_json::to_string(&c.paginas).unwrap();
+        assert_eq!(v, r#"[{"largura":800.0,"altura":1000.0}]"#);
+    }
+
+    #[test]
+    fn dispor_e_o_mesmo_da_interface() {
+        // os mesmos números estão em ui/src/cadernos/motor.test.ts
+        let p = [Pagina::nova(800.0, 1000.0), Pagina::nova(600.0, 400.0)];
+        assert_eq!(dispor(&p), [(-400.0, 0.0), (-300.0, 1028.0)]);
     }
 
     #[test]
