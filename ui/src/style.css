@@ -1,0 +1,424 @@
+/*
+  Tokens do app. Os blocos escuros aparecem DUAS vezes (escolha manual e seguir o sistema sem
+  JavaScript): mantenha os dois idênticos.
+*/
+:root {
+  color-scheme: light;
+  --bg: oklch(0.99 0.005 250);
+  --fg: oklch(0.22 0.015 250);
+  --muted: oklch(0.51 0.02 250);
+  --bar: oklch(0.965 0.005 250);
+  --tab: oklch(0.935 0.005 250);
+  --border: oklch(0.88 0.005 250);
+  --accent: oklch(0.526 0.199 268);
+  --accent-fg: oklch(0.98 0 0);
+  --code-bg: oklch(0.955 0.005 250);
+  --pop: oklch(0.99 0.005 250);
+  --err: oklch(0.55 0.2 27);
+  --warn: oklch(0.55 0.13 75);
+  --syn-comment: oklch(0.5 0.02 250);
+  --syn-keyword: oklch(0.49 0.14 168);
+  --syn-string: oklch(0.51 0.14 62);
+  --syn-number: oklch(0.51 0.14 318);
+  --syn-type: oklch(0.51 0.14 98);
+  --syn-def: oklch(0.51 0.14 268);
+  --syn-prop: oklch(0.51 0.14 238);
+  --syn-op: oklch(0.51 0.14 25);
+  --radius: 10px;
+  --font-sans: system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: oklch(0.16 0 0);
+  --fg: oklch(0.9 0.005 250);
+  --muted: oklch(0.68 0.01 250);
+  --bar: oklch(0.13 0 0);
+  --tab: oklch(0.2 0 0);
+  --border: oklch(0.28 0 0);
+  --accent: oklch(0.72 0.169 268);
+  --accent-fg: oklch(0.2 0.02 268);
+  --code-bg: oklch(0.195 0 0);
+  --pop: oklch(0.2 0 0);
+  --err: oklch(0.72 0.17 22);
+  --warn: oklch(0.8 0.14 80);
+  --syn-comment: oklch(0.65 0.02 250);
+  --syn-keyword: oklch(0.78 0.11 168);
+  --syn-string: oklch(0.78 0.11 62);
+  --syn-number: oklch(0.78 0.11 318);
+  --syn-type: oklch(0.78 0.11 98);
+  --syn-def: oklch(0.78 0.11 268);
+  --syn-prop: oklch(0.78 0.11 238);
+  --syn-op: oklch(0.78 0.11 25);
+}
+/* antes do JavaScript aplicar data-theme (e se ele falhar), vale o tema do sistema */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: oklch(0.16 0 0);
+    --fg: oklch(0.9 0.005 250);
+    --muted: oklch(0.68 0.01 250);
+    --bar: oklch(0.13 0 0);
+    --tab: oklch(0.2 0 0);
+    --border: oklch(0.28 0 0);
+    --accent: oklch(0.72 0.169 268);
+    --accent-fg: oklch(0.2 0.02 268);
+    --code-bg: oklch(0.195 0 0);
+    --pop: oklch(0.2 0 0);
+    --err: oklch(0.72 0.17 22);
+    --warn: oklch(0.8 0.14 80);
+    --syn-comment: oklch(0.65 0.02 250);
+    --syn-keyword: oklch(0.78 0.11 168);
+    --syn-string: oklch(0.78 0.11 62);
+    --syn-number: oklch(0.78 0.11 318);
+    --syn-type: oklch(0.78 0.11 98);
+    --syn-def: oklch(0.78 0.11 268);
+    --syn-prop: oklch(0.78 0.11 238);
+    --syn-op: oklch(0.78 0.11 25);
+  }
+}
+
+/* ---- base (fixo: não depende de cor nem de fonte escolhida) ---- */
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+body {
+  display: flex;
+  flex-direction: column;
+  font: 14px / 1.4 var(--font-sans);
+  overflow: hidden;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.muted {
+  color: var(--muted);
+}
+.error {
+  color: var(--err);
+}
+.warn {
+  color: var(--warn);
+}
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+  background: var(--code-bg);
+  border-radius: calc(var(--radius) / 2);
+}
+
+/* ---- moldura: barra de menus, área do app, barra de status ---- */
+#menubar {
+  display: flex;
+  flex: none;
+  background: var(--bar);
+  border-bottom: 1px solid var(--border);
+}
+#app {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+#status {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  flex: none;
+  font-size: 12px;
+  background: var(--bar);
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status-group {
+  display: flex;
+  align-items: stretch;
+}
+#status .seg {
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  border-left: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#status .status-group:first-child .seg:first-child {
+  border-left: 0;
+}
+#status button.seg {
+  cursor: pointer;
+}
+#status button.seg:hover {
+  background: var(--tab);
+}
+
+/* ---- menus (popup.ts, menubar.ts) ---- */
+.menubtn {
+  border: 0;
+  background: none;
+  padding: 4px 10px;
+  cursor: default;
+}
+.menubtn:hover,
+.menubtn.open {
+  background: var(--tab);
+}
+.menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 220px;
+  padding: 4px 0;
+  background: var(--pop);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  cursor: default;
+  white-space: nowrap;
+}
+.menu-item:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.menu-item.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.menu-check {
+  width: 16px;
+  text-align: center;
+}
+.menu-label {
+  flex: 1;
+}
+.menu-key {
+  color: var(--muted);
+  padding-left: 24px;
+}
+.menu-item:hover .menu-key {
+  color: inherit;
+  opacity: 0.8;
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+/* ---- paleta (palette.ts) ---- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.modal {
+  width: min(560px, 92vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--pop);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.modal-search {
+  margin: 10px 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  outline: none;
+}
+.modal-search:focus {
+  border-color: var(--accent);
+}
+.modal-list {
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}
+.modal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 10px;
+  border-radius: calc(var(--radius) / 1.5);
+  cursor: default;
+}
+.modal-row:hover,
+.modal-row.sel {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.modal-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal-meta {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  align-self: center;
+}
+.modal-empty {
+  padding: 18px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---- avisos (toast.ts) ---- */
+#toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(420px, 90vw);
+}
+.toast {
+  padding: 10px 14px;
+  background: var(--pop);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  cursor: default;
+}
+.toast.error {
+  color: var(--fg);
+  border-left-color: var(--err);
+}
+
+/* ---- controles e listas (formulários simples, telas de exemplo) ---- */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+label.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+input,
+select,
+textarea {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+button.btn {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--tab);
+  cursor: pointer;
+}
+button.btn:hover {
+  border-color: var(--accent);
+}
+button.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+button.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.list > li:first-child {
+  border-top: 0;
+}
+.empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---- build de desenvolvimento: vermelho fixo, de propósito fora dos tokens do tema ---- */
+body.devbuild::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: #e03131;
+  z-index: 99999;
+  pointer-events: none;
+}
+.devtag {
+  position: fixed;
+  top: 3px;
+  right: 0;
+  padding: 0 8px;
+  font: 700 10px / 16px var(--font-sans);
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: #e03131;
+  border-radius: 0 0 0 6px;
+  z-index: 99999;
+  pointer-events: none;
+}

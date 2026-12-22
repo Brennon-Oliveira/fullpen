@@ -1,0 +1,50 @@
+{
+  "menu": {
+    "file": { "title": "Arquivo" },
+    "view": { "title": "Exibir", "theme": "Tema" }
+  },
+  "commands": {
+    "exit": "Sair",
+    "palette": "Paleta de comandos",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "zoomReset": "Tamanho normal",
+    "theme": {
+      "system": "Seguir o sistema",
+      "light": "Claro",
+      "dark": "Escuro"
+    }
+  },
+  "palette": {
+    "placeholderItems": "Buscar… (> comandos, : linha, @ símbolo)",
+    "placeholderCommands": "Comando…",
+    "placeholderLine": "Número da linha (linha:coluna)",
+    "placeholderSymbols": "Símbolo deste arquivo…",
+    "nothingFound": "Nada encontrado.",
+    "nothingYet": "Nada para mostrar ainda.",
+    "searching": "Procurando…",
+    "noSymbols": "Aqui não há símbolos.",
+    "noSymbolsHere": "Nenhum símbolo.",
+    "noLines": "Aqui não há linhas.",
+    "lineHint": "Digite o número da linha (1 a {{total}})",
+    "lineGo": "Ir para a linha {{line}}",
+    "lineGoCol": "Ir para a linha {{line}}, coluna {{col}}",
+    "lineBeyond": "são {{total}} linhas"
+  },
+  "status": {
+    "zoomOut": "Diminuir o zoom",
+    "zoomIn": "Aumentar o zoom",
+    "zoomReset": "Zoom: clique para voltar a 100%"
+  },
+  "errors": {
+    "io": "Não foi possível acessar {{path}}.",
+    "json": "Os dados estão em um formato inválido.",
+    "invalid": "Valor inválido.",
+    "not_found": "Item não encontrado.",
+    "lock_poisoned": "O aplicativo ficou em um estado inconsistente. Reinicie-o.",
+    "unsupported_scheme": "Este tipo de endereço não pode ser aberto.",
+    "no_data_dir": "Não foi possível encontrar a pasta de dados do aplicativo.",
+    "internal": "Algo deu errado por dentro. Tente novamente.",
+    "unknown": "Algo deu errado."
+  }
+}
