@@ -55,6 +55,24 @@ Durante o gesto o traço original fica escondido e os pedaços são desenhados s
 
 Rabisco e reta solta são decisões do app que a pessoa não viu antes. Por isso entram como uma **segunda** edição: um desfazer devolve o que a mão fez, com o rabisco junto.
 
+## Três tipos de caderno
+
+Ao criar, a pessoa escolhe (`novo-caderno.ts`), e o tipo fica em `Caderno.tipo`:
+
+| Tipo | O que é | Como é guardado |
+|---|---|---|
+| `folhas` | Páginas (A4 ao criar; do tamanho da origem, num PDF ou nota) em coluna | `paginas`, uma entrada por folha |
+| `rolagem` | Uma folha de largura fixa que não acaba para baixo | sem `paginas`; a interface usa `FOLHA_SEM_FIM` |
+| `infinita` | Espaço livre para todos os lados | sem `paginas` |
+
+`navegacao.ts` diz até onde a câmera vai (o que cabe fica no centro, o que não cabe para na borda) e não conhece o DOM. A tela infinita não tem limite.
+
+**Folhas que nascem e somem.** Puxar 160 px além do fim cria uma folha; chegar ao fim ou a inércia, sozinhas, não. Depois de uma página de PDF nada nasce ao rolar: só pelo comando `folha.acrescentar`. Ao sair do caderno, as folhas vazias do fim são retiradas. A tinta nunca fica além da última folha: importar, desfazer e refazer acrescentam as que faltarem.
+
+**Uma folha por vez** (`Caderno.lateral`, comando `folha.lateral`). É só outro jeito de desenhar: a tinta continua gravada com as folhas em coluna. A câmera é a da folha da vez, e cada vizinha é pintada com a câmera deslocada por `vizinha`, recortada na folha dela. Trocar a folha da vez soma o mesmo deslocamento à câmera, e nada se mexe na tela. O traço é preso à folha em que começou; sem isso, passar da borda de baixo escreveria no alto da próxima. A roda junta o gesto até valer uma passada (`Roda`), porque um touchpad manda dezenas de eventos por gesto.
+
+**Papel.** `papel` e `cor` são do caderno; a folha guarda o próprio papel só quando é diferente (nota importada com folhas misturadas). Trocar o papel vale para todas. A pauta usa as medidas da folha pautada do Samsung Notes, em frações da largura (`linhasDaFolha` em `paginas.ts`), para que a letra importada caia sobre as linhas. `cor` é `branca`, `escura` ou `tema`; com PDF é sempre branca, porque a tinta não pode ser clareada sobre a página.
+
 ## PDF
 
 `crates/app/src/pdf.rs` usa `Windows.Data.Pdf`, a API do sistema: nada a distribuir junto e atualizada pelo Windows. `camada-pdf.ts` mostra uma imagem de base por página e, por cima, blocos nítidos de 512 px só do que está à vista (até 3 pedidos em voo, 160 texturas guardadas). Pedido que saiu da tela antes de começar é descartado.
@@ -72,9 +90,11 @@ O leitor é próprio (`crates/core/src/sdocx/`), feito a partir de documentaçã
 - A caixa do traço é gravada à parte dos pontos e serve de prova: se não bate, o traço é recusado e contado, em vez de sair torto. Nas retas endireitadas a caixa fica deitada e o giro vem num campo próprio.
 - Com rolagem contínua, uma folha só carrega todas as páginas do PDF, e uma nota pode ter mais de um PDF.
 
-`importar.rs` converte. Sem PDF, as folhas viram uma sequência na folha infinita. Com PDF, cada página vira uma página do caderno (`fonte` diz de qual arquivo e página), e folha inserida entre elas fica `branca`. A tinta já é gravada no lugar final, por isso `dispor` existe igual em `cadernos.rs` e `paginas.ts`: mudou um, mude o outro (os dois testes usam os mesmos números).
+`importar.rs` converte. Sem PDF, a nota vira um caderno de `folhas`, ou de `rolagem` se for uma folha só, com o dobro da largura ou mais de altura. Com PDF, cada página vira uma página do caderno (`fonte` diz de qual arquivo e página), e folha inserida entre elas fica `branca`. A tinta já é gravada no lugar final, por isso `dispor` existe igual em `cadernos.rs` e `paginas.ts`: mudou um, mude o outro (os dois testes usam os mesmos números).
 
 A espessura do tinteiro segue a curva medida contra as miniaturas do próprio Samsung Notes. Tinta clara de papel escuro tem a claridade invertida, para aparecer no papel claro.
+
+O papel vem junto: a folha pautada de fábrica (bit 9 das propriedades da folha) vira `pautado`, e papel claro vira branco, que é como o Samsung Notes o mostra, embora guarde um cinza. Folha com outro modelo entra lisa e é contada em `Fora.modelos`.
 
 Não vêm: texto digitado, imagens e áudio. Objetos que não são tinta, traços ilegíveis, folhas ausentes e PDFs que não abrem são contados em `Fora`, e a interface avisa. O texto do corpo da nota não é detectado, portanto não gera aviso.
 

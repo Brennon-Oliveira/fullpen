@@ -1,5 +1,6 @@
 import type { IpcError } from "../ipc-error";
 import type { Camera } from "./camera";
+import { type Folha, linhasDaFolha, PASSO_PAPEL } from "./paginas";
 import { type Caixa, cruzam, POR_PONTO, type Traco } from "./traco";
 
 /**
@@ -182,7 +183,6 @@ void main() { cor = u_chapada.a > 0.0 ? vec4(u_chapada.rgb, 1.0) : vec4(texture(
 export type Cor = readonly [number, number, number];
 export type TipoPapel = "liso" | "pautado" | "quadriculado" | "pontilhado";
 const PAPEIS: readonly TipoPapel[] = ["liso", "pautado", "quadriculado", "pontilhado"];
-export const PASSO_PAPEL: Record<TipoPapel, number> = { liso: 1, pautado: 32, quadriculado: 24, pontilhado: 24 };
 
 /** Camada de desenho: o marca-texto fica sempre por baixo da tinta. */
 type Grupo = "marca" | "tinta";
@@ -392,25 +392,62 @@ export class Pintor {
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, l.inicio * BYTES_PONTO, nada);
   }
 
-  pintarPapel(c: Camera, dpr: number, f: Fundo): void {
+  /** Prepara a tela inteira para uma cena, com a cor de fundo. */
+  comecarCena(cor: Cor): void {
+    const { gl } = this;
+    gl.viewport(0, 0, this.largura, this.altura);
+    gl.clearColor(cor[0], cor[1], cor[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /** Só o que cair dentro do retângulo do mundo é pintado, até a próxima chamada. `null`: tudo. */
+  recortar(c: Camera, dpr: number, r: Caixa | null): void {
+    const { gl } = this;
+    if (!r) {
+      gl.disable(gl.SCISSOR_TEST);
+      return;
+    }
+    const [x0, y0, x1, y1] = this.naTela(c, dpr, r);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(x0, this.altura - y1, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+  }
+
+  /** Cantos em pixel inteiro (blocos vizinhos não deixam fresta), sem passar muito da tela. */
+  private naTela(c: Camera, dpr: number, r: Caixa): [number, number, number, number] {
+    const e = c.escala * dpr;
+    const px = (v: number, max: number) => Math.round(Math.min(max + 8, Math.max(-8, v * e)));
+    return [
+      px(r[0] - c.x, this.largura),
+      px(r[1] - c.y, this.altura),
+      px(r[2] - c.x, this.largura),
+      px(r[3] - c.y, this.altura),
+    ];
+  }
+
+  /** O papel na tela inteira ou, com `folha`, só nela. */
+  pintarPapel(c: Camera, dpr: number, f: Fundo, folha?: Folha): void {
     const { gl, papel } = this;
-    const passo = PASSO_PAPEL[f.papel] * c.escala * dpr;
+    const linhas = folha ? linhasDaFolha(f.papel, folha) : { passo: PASSO_PAPEL[f.papel], x: 0, y: 0 };
+    const passo = linhas.passo * c.escala * dpr;
+    const [x0, y0, x1, y1] = folha
+      ? this.naTela(c, dpr, [folha.x, folha.y, folha.x + folha.largura, folha.y + folha.altura])
+      : [0, 0, this.largura, this.altura];
     // de longe as linhas virariam um borrão: somem aos poucos
     const forca = Math.max(0, Math.min(1, (passo / dpr - 5) / 7));
     const linha = f.linha.map((v, i) => f.fundo[i] + (v - f.fundo[i]) * forca);
-    const fase = (o: number) => ((-o * c.escala * dpr) % passo) + (o > 0 ? passo : 0);
+    const fase = (o: number) => (((o * c.escala * dpr) % passo) + passo) % passo;
     gl.viewport(0, 0, this.largura, this.altura);
     gl.blendFunc(gl.ONE, gl.ZERO);
     gl.blendEquation(gl.FUNC_ADD);
     gl.useProgram(papel.p);
     gl.bindVertexArray(this.vazio);
     gl.uniform2f(papel.em("u_tela"), this.largura, this.altura);
-    gl.uniform4f(papel.em("u_ret"), 0, 0, this.largura, this.altura);
+    gl.uniform4f(papel.em("u_ret"), x0, y0, x1 - x0, y1 - y0);
     gl.uniform3f(papel.em("u_fundo"), ...f.fundo);
     gl.uniform3f(papel.em("u_linha"), linha[0], linha[1], linha[2]);
     gl.uniform1i(papel.em("u_papel"), forca > 0 ? PAPEIS.indexOf(f.papel) : 0);
     gl.uniform1f(papel.em("u_passo"), passo);
-    gl.uniform2f(papel.em("u_fase"), fase(c.x), fase(c.y));
+    gl.uniform2f(papel.em("u_fase"), fase(linhas.x - c.x), fase(linhas.y - c.y));
     gl.uniform1f(papel.em("u_dpr"), dpr);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -419,8 +456,10 @@ export class Pintor {
   pintarRetangulo(c: Camera, dpr: number, r: Caixa, conteudo: WebGLTexture | Cor): void {
     const { gl, imagem } = this;
     const e = c.escala * dpr;
-    // cantos em pixel inteiro: blocos vizinhos não deixam fresta
-    const [x0, y0, x1, y1] = [(r[0] - c.x) * e, (r[1] - c.y) * e, (r[2] - c.x) * e, (r[3] - c.y) * e].map(Math.round);
+    // a imagem não pode ser aparada, senão estica
+    const [x0, y0, x1, y1] = Array.isArray(conteudo)
+      ? this.naTela(c, dpr, r)
+      : [(r[0] - c.x) * e, (r[1] - c.y) * e, (r[2] - c.x) * e, (r[3] - c.y) * e].map(Math.round);
     gl.blendFunc(gl.ONE, gl.ZERO);
     gl.blendEquation(gl.FUNC_ADD);
     gl.useProgram(imagem.p);

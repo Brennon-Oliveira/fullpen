@@ -1,4 +1,4 @@
-import type { Caderno } from "../api";
+import type { Caderno, CorPapel, PaginaDoCaderno } from "../api";
 import { isDark, onThemeChange } from "../theme";
 import { CamadaPdf } from "./camada-pdf";
 import { aproximar, arrastar, type Camera, enquadrar } from "./camera";
@@ -17,14 +17,15 @@ import {
   RAIO_BORRACHA,
 } from "./ferramentas";
 import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
-import { type Bloco, dispor, type Folha } from "./paginas";
+import { caixaDe, enquadrarFolha, folhaNoMeio, ladoAoSoltar, limitar, PUXAR, Roda, TOPO, vizinha } from "./navegacao";
+import { type Bloco, dispor, FOLHA_SEM_FIM, type Folha, VAO_PAGINAS } from "./paginas";
 import { type Amostra, Pena } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
 import { apagadosPor } from "./rabisco";
-import { dentroDoLaco, deslocar, type Traco, toca, unirCaixas } from "./traco";
+import { type Caixa, cruzam, dentroDoLaco, deslocar, type Traco, toca, unirCaixas } from "./traco";
 
 /**
- * A tela infinita. Duas camadas:
+ * A folha em que se escreve: infinita, de rolagem ou em páginas (`navegacao.ts`). Duas camadas:
  *
  * - a seca tem papel, PDF e tinta pronta, e só é redesenhada quando algo muda;
  * - a molhada tem só o traço em andamento, num canvas de baixa latência. Escrever custa o desenho de
@@ -43,6 +44,8 @@ export interface AvisosEditor {
   /** Escala, seleção ou histórico mudou: atualize botões e textos. */
   mudou(): void;
   falhou(err: unknown): void;
+  /** O caderno passou a ter estas folhas: grave. */
+  folhas(quantas: number): void;
 }
 
 interface RastroDoSistema {
@@ -68,6 +71,7 @@ interface FormaViva {
   solta: boolean;
 }
 
+const VIRAR_MS = 240;
 const MINIATURA = { largura: 480, altura: 320 };
 const deCor = (c: Cor) => hex(c.reduce((s, v) => (s << 8) | Math.round(v * 255), 0));
 const hex = (cor: number) => `#${cor.toString(16).padStart(6, "0")}`;
@@ -100,6 +104,8 @@ export class Editor {
   private h = 1;
   private fundo: Fundo = { papel: "liso", fundo: [1, 1, 1], linha: [0, 0, 0], escuro: false };
 
+  private mesa: Cor = [0, 0, 0];
+
   private quadro = 0;
   private secaSuja = false;
   private molhadaSuja = false;
@@ -118,6 +124,16 @@ export class Editor {
   private movendo: { x: number; y: number; dx: number; dy: number } | null = null;
   private selecao: Traco[] = [];
   private inercia: { vx: number; vy: number; t: number } | null = null;
+  /** A folha da vez, na vista lateral. */
+  private daVez = 0;
+  private virando: { de: Camera; para: Camera; t0: number } | null = null;
+  private readonly roda = new Roda();
+  /** Px puxados além do fim do caderno. */
+  private puxado = 0;
+  /** Na vista lateral, a ponta encostou fora da folha: não há onde escrever. */
+  private fora = false;
+  /** Até onde vai a tinta (`null`: a recalcular). */
+  private tinta: Caixa | null | undefined = null;
   private zoomPendente: { log: number; x: number; y: number } | null = null;
   private readonly desligar: (() => void)[] = [];
 
@@ -163,22 +179,18 @@ export class Editor {
         if (ferramenta() !== "laco") this.selecionar([]);
       }),
       ligarEntrada(this.el, {
-        paraMundo: (x, y) => ({ x: this.camera.x + x / this.camera.escala, y: this.camera.y + y / this.camera.escala }),
+        paraMundo: (x, y) => this.paraMundo(x, y),
+        pousar: (x, y) => this.pousar(x, y),
         comecar: (a, apagar) => this.comecar(a, apagar),
         continuar: (as) => this.continuar(as),
         prever: (as, e) => this.prever(as, e),
         terminar: () => this.terminar(),
         cancelar: () => this.cancelar(),
-        arrastar: (dx, dy) => this.irPara(arrastar(this.camera, dx, dy)),
+        arrastar: (dx, dy) => this.arrastar(dx, dy),
+        rolar: (dx, dy) => this.rolar(dx, dy),
         aproximar: (f, x, y, suave) => this.aproximar(f, x, y, suave),
-        soltar: (vx, vy) => {
-          if (Math.hypot(vx, vy) < 0.15) return;
-          this.inercia = { vx, vy, t: performance.now() };
-          this.pedir();
-        },
-        parar: () => {
-          this.inercia = null;
-        },
+        soltar: (vx, vy) => this.soltar(vx, vy),
+        parar: () => this.parar(),
         dedoEscreve,
       }),
     );
@@ -202,16 +214,29 @@ export class Editor {
     this.guardar();
     this.sessao = s;
     this.selecao = [];
-    this.folhas = dispor(s.caderno.paginas ?? []);
-    this.montarPdf();
+    this.tinta = null;
+    this.puxado = 0;
+    this.montarFolhas();
     this.lerTema();
     this.carregarTracos();
     this.pararDeOuvir = s.doc.aoMudar((m) => this.aplicar(m));
-    this.camera = s.camera ?? s.caderno.vista ?? this.vistaInicial();
+    this.cobrirTinta();
+    this.posicionar();
     this.atualizarCursor();
     this.desenharMoldura();
     this.sujar();
     this.avisos.mudou();
+  }
+
+  /** A câmera de um caderno que acabou de abrir. */
+  private posicionar(): void {
+    const s = this.sessao;
+    if (!s) return;
+    const vista = s.camera ?? s.caderno.vista;
+    this.camera = vista ?? this.vistaInicial();
+    this.daVez = folhaNoMeio(this.folhas, this.camera, this.h);
+    // a vista guardada pode ser de outra janela, ou de folhas que já saíram
+    if (vista) this.camera = this.lateral ? this.enquadrada() : this.nosLimites(vista);
   }
 
   /** Solta o caderno atual, lembrando a câmera na sessão. */
@@ -222,10 +247,16 @@ export class Editor {
     this.pararDeOuvir = null;
     this.pdf?.destruir();
     this.pdf = null;
-    this.inercia = null;
+    this.parar();
     this.zoomPendente = null;
     this.sessao = null;
     this.selecao = [];
+  }
+
+  private montarFolhas(): void {
+    const c = this.sessao?.caderno;
+    this.folhas = c?.tipo === "rolagem" ? [FOLHA_SEM_FIM] : dispor(c?.paginas ?? []);
+    this.montarPdf();
   }
 
   private montarPdf(): void {
@@ -259,6 +290,8 @@ export class Editor {
   private aplicar(m: Mudanca): void {
     for (const id of m.removidos) this.seca.esconder(id);
     for (const t of m.gravados) this.seca.por(t);
+    this.tinta = null;
+    this.cobrirTinta();
     if (this.selecao.length) {
       const doc = this.sessao?.doc;
       this.selecionar(this.selecao.flatMap((t) => doc?.tracos.get(t.id) ?? []));
@@ -270,35 +303,313 @@ export class Editor {
   private vistaInicial(): Camera {
     const f = this.folhas[0];
     if (!f) return { x: -this.w / 2, y: -this.h / 3, escala: 1 };
-    const largura = Math.min(1.5, Math.max(0.2, (this.w - 48) / f.largura));
-    return { x: -this.w / 2 / largura, y: -24 / largura, escala: largura };
+    if (this.lateral) return enquadrarFolha(f, this.w, this.h);
+    return this.naLargura(f);
   }
 
-  /** Enquadra tudo o que há no caderno (a página da vez, num PDF). */
+  /** O começo da folha, com a largura dela na tela. */
+  private naLargura(f: Folha): Camera {
+    const escala = Math.min(1.5, Math.max(0.2, (this.w - 48) / f.largura));
+    return { x: f.x + f.largura / 2 - this.w / 2 / escala, y: f.y - TOPO / escala, escala };
+  }
+
+  /** Enquadra tudo o que há na tela infinita; num caderno de folhas, a folha da vez. */
   verTudo(): void {
-    const doc = this.sessao?.doc;
-    if (!doc) return;
-    const caixa =
-      unirCaixas([
-        ...[...doc.tracos.values()].map((t) => t.caixa),
-        ...this.folhas.slice(0, 1).map((f) => [f.x, f.y, f.x + f.largura, f.y + f.altura] as const),
-      ]) ?? null;
+    if (!this.sessao) return;
+    const f = this.folhas[this.indice];
+    if (f && this.temFolhas) {
+      this.irPara(enquadrarFolha(f, this.w, this.h));
+      return;
+    }
+    const caixa = f ? null : this.caixaDaTinta();
     this.irPara(caixa ? enquadrar(caixa, this.w, this.h) : this.vistaInicial());
+  }
+
+  private caixaDaTinta(): Caixa | null {
+    if (this.tinta === null)
+      this.tinta = unirCaixas([...(this.sessao?.doc.tracos.values() ?? [])].map((t) => t.caixa)) ?? undefined;
+    return this.tinta ?? null;
   }
 
   definirPapel(papel: Fundo["papel"]): void {
     if (!this.sessao) return;
-    this.sessao.caderno = { ...this.sessao.caderno, papel };
+    const { caderno } = this.sessao;
+    // vale para todas as folhas, como em `definir_papel` no Rust
+    const paginas = caderno.paginas?.map(({ papel: _, ...p }) => p);
+    this.sessao.caderno = { ...caderno, papel, ...(paginas && { paginas }) };
+    if (this.temFolhas) this.trocarFolhas(paginas ?? []);
     this.lerTema();
+  }
+
+  definirCorDoPapel(cor: CorPapel): void {
+    if (!this.sessao) return;
+    this.sessao.caderno = { ...this.sessao.caderno, cor };
+    this.lerTema();
+    this.avisos.mudou();
+  }
+
+  // ---- folhas ----
+
+  /** Caderno de páginas (nem rolagem nem tela infinita). */
+  get temFolhas(): boolean {
+    return this.sessao?.caderno.tipo === "folhas" && this.folhas.length > 0;
+  }
+
+  get lateral(): boolean {
+    return this.temFolhas && this.sessao?.caderno.lateral === true;
+  }
+
+  private get temPdf(): boolean {
+    return this.temFolhas && this.folhas.some((f) => !f.branca);
+  }
+
+  private get indice(): number {
+    return this.lateral ? this.daVez : folhaNoMeio(this.folhas, this.camera, this.h);
+  }
+
+  /** Folha da vez (a partir de 1) e quantas há, para a barra. */
+  get posicao(): { folha: number; total: number } | null {
+    return this.temFolhas ? { folha: this.indice + 1, total: this.folhas.length } : null;
+  }
+
+  definirLateral(lateral: boolean): void {
+    if (!this.sessao || !this.temFolhas) return;
+    const i = this.indice;
+    this.parar();
+    this.selecionar([]);
+    this.sessao.caderno = { ...this.sessao.caderno, lateral };
+    this.daVez = i;
+    this.irPara(lateral ? enquadrarFolha(this.folhas[i], this.w, this.h) : this.naLargura(this.folhas[i]));
+  }
+
+  private trocarFolhas(paginas: readonly PaginaDoCaderno[]): void {
+    this.folhas = dispor(paginas);
+    if (this.pdf) this.pdf.folhas = this.folhas;
+  }
+
+  private definirFolhas(quantas: number): void {
+    const s = this.sessao;
+    const paginas = s?.caderno.paginas;
+    const ultima = paginas?.[paginas.length - 1];
+    if (!s || !paginas || !ultima || quantas === paginas.length) return;
+    const nova = { largura: ultima.largura, altura: ultima.altura, branca: true, papel: ultima.papel };
+    const mais = Array.from({ length: Math.max(0, quantas - paginas.length) }, () => ({ ...nova }));
+    s.caderno = { ...s.caderno, paginas: [...paginas.slice(0, quantas), ...mais] };
+    // as texturas do PDF continuam valendo: só o fim mudou
+    this.trocarFolhas(s.caderno.paginas ?? []);
+    this.avisos.folhas(quantas);
+    this.sujar();
+    this.avisos.mudou();
+  }
+
+  /** Rolar além do fim cria folha, menos depois de uma página de PDF: aí, só pelo comando. */
+  private get cresce(): boolean {
+    return this.temFolhas && this.folhas[this.folhas.length - 1].branca === true;
+  }
+
+  acrescentarFolha(): void {
+    if (!this.temFolhas) return;
+    this.definirFolhas(this.folhas.length + 1);
+    this.irParaFolha(this.folhas.length - 1);
+  }
+
+  /** Tinta desfeita, refeita ou importada nunca fica além da última folha. */
+  private cobrirTinta(): void {
+    if (!this.cresce) return;
+    const fim = this.caixaDaTinta()?.[3] ?? 0;
+    const f = this.folhas[this.folhas.length - 1];
+    const faltam = Math.ceil((fim - f.y - f.altura - VAO_PAGINAS) / (f.altura + VAO_PAGINAS));
+    if (faltam > 0) this.definirFolhas(this.folhas.length + faltam);
+  }
+
+  /** Tira as folhas vazias do fim. Chame ao sair do caderno. */
+  podarFolhas(): void {
+    if (!this.cresce) return;
+    const fim = this.caixaDaTinta()?.[3] ?? 0;
+    let n = this.folhas.length;
+    while (n > 1 && this.folhas[n - 1].branca && this.folhas[n - 1].y >= fim) n--;
+    this.definirFolhas(n);
+  }
+
+  /** `folha` a partir de 0. Além do fim nasce uma, se o caderno cresce. */
+  irParaFolha(folha: number): void {
+    if (!this.temFolhas || this.pena) return;
+    if (folha >= this.folhas.length && this.cresce) this.definirFolhas(this.folhas.length + 1);
+    const j = Math.max(0, Math.min(this.folhas.length - 1, folha));
+    this.parar();
+    if (!this.lateral) {
+      const { escala } = this.camera;
+      this.virar(this.nosLimites({ ...this.camera, y: this.folhas[j].y - TOPO / escala }));
+      return;
+    }
+    const i = this.daVez;
+    if (Math.abs(i - j) === 1) this.trocarDaVez(j);
+    else if (i !== j) {
+      this.selecionar([]);
+      this.daVez = j;
+      this.camera = { ...this.camera, y: this.folhas[j].y };
+    }
+    const f = this.folhas[j];
+    const topo = i === j ? this.camera.y : f.y - TOPO / this.camera.escala;
+    const x = i === j ? this.camera.x : f.x + f.largura / 2 - this.w / 2 / this.camera.escala;
+    this.virar(limitar({ x, y: topo, escala: this.camera.escala }, caixaDe(f), this.w, this.h));
+  }
+
+  passarFolha(lado: -1 | 1): void {
+    this.irParaFolha(this.indice + lado);
+  }
+
+  private virar(para: Camera): void {
+    this.virando = { de: this.camera, para, t0: performance.now() };
+    this.pedir();
+  }
+
+  /** A vizinha passa a ser a folha da vez. Nada se mexe na tela. */
+  private trocarDaVez(j: number): void {
+    const d = vizinha(this.folhas, this.daVez, j, this.w / this.camera.escala);
+    this.selecionar([]);
+    this.daVez = j;
+    this.camera = { ...this.camera, x: this.camera.x + d.x, y: this.camera.y + d.y };
+  }
+
+  private enquadrada(): Camera {
+    return enquadrarFolha(this.folhas[this.daVez], this.w, this.h);
+  }
+
+  /** O que a câmera pode mostrar. Na tela infinita, tudo. */
+  private nosLimites(c: Camera): Camera {
+    const f = this.folhas[0];
+    if (!f) return c;
+    if (this.lateral) return limitar(c, caixaDe(this.folhas[this.daVez]), this.w, this.h);
+    const tinta = this.caixaDaTinta();
+    let [x0, y0, x1, y1] = unirCaixas(this.folhas.map(caixaDe)) ?? caixaDe(f);
+    // rolagem: sempre uma tela livre depois do que foi escrito
+    if (!this.temFolhas) y1 = Math.max(0, tinta?.[3] ?? 0) + (1.5 * this.h) / c.escala;
+    // o que foi escrito ao lado da folha continua ao alcance
+    if (tinta) {
+      const solta = 40;
+      if (tinta[0] < x0 - solta) x0 = tinta[0];
+      if (tinta[2] > x1 + solta) x1 = tinta[2];
+      if (tinta[1] < y0 - solta) y0 = tinta[1];
+      if (tinta[3] > y1 + solta) y1 = tinta[3];
+    }
+    return limitar(c, [x0, y0, x1, y1], this.w, this.h);
+  }
+
+  private paraMundo(x: number, y: number): { x: number; y: number } {
+    const c = this.camera;
+    const p = { x: c.x + x / c.escala, y: c.y + y / c.escala };
+    if (!this.lateral) return p;
+    // abaixo desta folha, em coluna, está a próxima: o traço não pode vazar para ela
+    const [x0, y0, x1, y1] = caixaDe(this.folhas[this.daVez]);
+    return { x: Math.min(x1, Math.max(x0, p.x)), y: Math.min(y1, Math.max(y0, p.y)) };
+  }
+
+  private pousar(x: number, y: number): void {
+    this.fora = false;
+    if (!this.lateral) return;
+    const c = this.camera;
+    for (const j of [this.daVez, this.daVez - 1, this.daVez + 1]) {
+      const f = this.folhas[j];
+      if (!f) continue;
+      const d = j === this.daVez ? { x: 0, y: 0 } : vizinha(this.folhas, this.daVez, j, this.w / c.escala);
+      const [px, py] = [c.x + d.x + x / c.escala - f.x, c.y + d.y + y / c.escala - f.y];
+      if (px < 0 || py < 0 || px > f.largura || py > f.altura) continue;
+      if (j !== this.daVez) this.trocarDaVez(j);
+      return;
+    }
+    this.fora = true;
+  }
+
+  private parar(): void {
+    this.inercia = null;
+    if (this.virando) {
+      this.camera = this.virando.para;
+      this.virando = null;
+      this.sujar();
+    }
+  }
+
+  /** Conta o que foi puxado além do fim; com o bastante, nasce uma folha. */
+  private puxar(sobra: number): void {
+    if (sobra <= 0.5 || !this.cresce) {
+      this.puxado = 0;
+      return;
+    }
+    this.puxado += sobra;
+    if (this.puxado < PUXAR) return;
+    this.puxado = 0;
+    this.definirFolhas(this.folhas.length + 1);
+  }
+
+  private arrastar(dx: number, dy: number): void {
+    if (this.pena) return;
+    const quer = arrastar(this.camera, dx, dy);
+    const cabe = this.nosLimites(quer);
+    if (!this.lateral) {
+      this.puxar((quer.y - cabe.y) * quer.escala);
+      this.irPara(quer);
+      return;
+    }
+    // para os lados a folha segue o dedo; `soltar` decide em qual parar
+    this.camera = { ...quer, y: cabe.y };
+    const f = this.folhas[this.daVez];
+    const { escala } = this.camera;
+    const meio = (f.x + f.largura / 2 - this.camera.x) * escala;
+    const j = this.daVez + (meio < 0 ? 1 : meio > this.w ? -1 : 0);
+    if (j !== this.daVez && this.folhas[j]) this.trocarDaVez(j);
+    this.desenharMoldura();
+    this.sujar();
+    this.avisos.mudou();
+  }
+
+  private rolar(dx: number, dy: number): void {
+    if (!this.lateral) {
+      this.parar();
+      this.arrastar(dx, dy);
+      return;
+    }
+    if (this.pena) return;
+    const d = Math.abs(dx) > Math.abs(dy) ? -dx : -dy;
+    if (this.virando) {
+      this.roda.girar(0, performance.now());
+      return;
+    }
+    this.inercia = null;
+    const cabe = this.nosLimites(arrastar(this.camera, dx, dy));
+    const andou = Math.hypot(cabe.x - this.camera.x, cabe.y - this.camera.y) * cabe.escala;
+    if (andou > 0.5) {
+      this.irPara(cabe);
+      return;
+    }
+    const lado = this.roda.girar(d, performance.now());
+    if (lado) this.passarFolha(lado);
+  }
+
+  private soltar(vx: number, vy: number): void {
+    if (this.lateral) {
+      const fora = (this.camera.x - this.nosLimites(this.camera).x) * this.camera.escala;
+      if (Math.abs(fora) > 1) {
+        this.irParaFolha(this.daVez + ladoAoSoltar(fora, vx, this.w));
+        return;
+      }
+    }
+    if (Math.hypot(vx, vy) < 0.15) return;
+    this.inercia = { vx, vy, t: performance.now() };
+    this.pedir();
   }
 
   // ---- medidas e tema ----
 
   private medir(e: ResizeObserverEntry): void {
+    if (e.contentRect.width < 1 || e.contentRect.height < 1) return; // escondida: vale a medida anterior
     const px = e.devicePixelContentBoxSize?.[0];
+    // a folha que ocupava a tela continua ocupando
+    const inteira = this.lateral && Math.abs(this.enquadrada().escala / this.camera.escala - 1) < 0.01;
+    this.parar();
     this.w = Math.max(1, e.contentRect.width);
     this.h = Math.max(1, e.contentRect.height);
-    const antes = this.sessao && !this.sessao.camera && !this.sessao.caderno.vista && this.seca.largura <= 1;
+    const primeira = this.seca.largura <= 1;
     this.dpr = px ? px.inlineSize / this.w : devicePixelRatio;
     const [lw, lh] = px
       ? [px.inlineSize, px.blockSize]
@@ -307,7 +618,9 @@ export class Editor {
       this.seca.medir(lw, lh);
       this.molhada.medir(lw, lh);
     }
-    if (antes) this.camera = this.vistaInicial();
+    // um caderno aberto antes da primeira medida ainda não sabia o tamanho da tela
+    if (primeira) this.posicionar();
+    else if (this.sessao) this.camera = this.lateral && inteira ? this.enquadrada() : this.nosLimites(this.camera);
     this.desenharMoldura();
     // mudar o tamanho apaga o canvas: desenha já, sem um quadro em branco
     this.pintarSeca();
@@ -316,15 +629,17 @@ export class Editor {
   }
 
   private lerTema(): void {
-    const pdf = this.folhas.length > 0;
     // página de PDF é papel branco: a tinta sobre ela não pode ser clareada
-    const escuro = isDark() && !pdf;
+    const cor = this.temPdf ? "branca" : (this.sessao?.caderno.cor ?? "tema");
+    const escuro = cor === "escura" || (cor === "tema" && isDark());
+    const nome = escuro ? "--folha-escura" : "--folha-branca";
     this.fundo = {
-      papel: pdf ? "liso" : (this.sessao?.caderno.papel ?? "liso"),
-      fundo: corDoTema(pdf ? "--mesa" : "--papel"),
-      linha: corDoTema("--papel-linha"),
+      papel: this.sessao?.caderno.papel ?? "liso",
+      fundo: corDoTema(cor === "tema" ? "--papel" : nome),
+      linha: corDoTema(cor === "tema" ? "--papel-linha" : `${nome}-linha`),
       escuro,
     };
+    this.mesa = corDoTema("--mesa");
     this.atualizarCursor();
     this.sujar();
   }
@@ -367,8 +682,20 @@ export class Editor {
     } else if (this.molhadaSuja || this.pena) this.pintarMolhada();
   }
 
-  /** Inércia e zoom suave, no relógio do quadro. */
+  /** Inércia, zoom suave e troca de folha, no relógio do quadro. */
   private andarSozinha(t: number): void {
+    const v = this.virando;
+    if (v) {
+      const u = Math.min(1, Math.max(0, (t - v.t0) / VIRAR_MS));
+      const k = 1 - (1 - u) ** 3;
+      const entre = (a: number, b: number) => a + (b - a) * k;
+      if (u === 1) this.virando = null;
+      this.camera = { ...v.para, x: entre(v.de.x, v.para.x), y: entre(v.de.y, v.para.y) };
+      this.desenharMoldura();
+      this.secaSuja = true;
+      this.avisos.mudou();
+      if (this.virando) this.pedir();
+    }
     const i = this.inercia;
     if (i) {
       const dt = Math.min(50, Math.max(0, t - i.t));
@@ -388,15 +715,41 @@ export class Editor {
     }
   }
 
-  private cena(p: Pintor, c: Camera, dpr: number, w: number, h: number): void {
-    p.pintarPapel(c, dpr, this.fundo);
-    this.pdf?.pintar(c, dpr, w, h);
-    p.pintarTracos(c, dpr, this.fundo.escuro);
+  /** `lateral`: a folha da vez e as vizinhas, cada uma com a tinta dela. */
+  private cena(p: Pintor, c: Camera, dpr: number, w: number, h: number, lateral = false): void {
+    if (!this.pdf) {
+      p.comecarCena(this.fundo.fundo);
+      p.pintarPapel(c, dpr, this.fundo);
+      p.pintarTracos(c, dpr, this.fundo.escuro);
+      return;
+    }
+    p.comecarCena(this.mesa);
+    if (!lateral) {
+      this.pdf.pintar(c, dpr, w, h, this.fundo);
+      p.pintarTracos(c, dpr, this.fundo.escuro);
+      this.pdf.pedir();
+      return;
+    }
+    const janela: Caixa = [0, 0, w / c.escala, h / c.escala];
+    for (const j of [this.daVez - 1, this.daVez + 1, this.daVez]) {
+      const f = this.folhas[j];
+      if (!f) continue;
+      const d = j === this.daVez ? { x: 0, y: 0 } : vizinha(this.folhas, this.daVez, j, w / c.escala);
+      const cj = { x: c.x + d.x, y: c.y + d.y, escala: c.escala };
+      const [x0, y0, x1, y1] = caixaDe(f);
+      if (!cruzam([x0 - cj.x, y0 - cj.y, x1 - cj.x, y1 - cj.y], janela)) continue;
+      const fio = 1 / c.escala;
+      p.recortar(cj, dpr, [x0 - fio, y0 - fio, x1 + fio, y1 + fio]);
+      this.pdf.pintar(cj, dpr, w, h, this.fundo, j);
+      p.pintarTracos(cj, dpr, this.fundo.escuro);
+    }
+    p.recortar(c, dpr, null);
+    this.pdf.pedir();
   }
 
   private pintarSeca(): void {
     this.secaSuja = false;
-    this.cena(this.seca, this.camera, this.dpr, this.w, this.h);
+    this.cena(this.seca, this.camera, this.dpr, this.w, this.h, this.lateral);
     const { apagando, movendo, pena } = this;
     for (const t of apagando ? [...apagando.restos.values()].flat() : [])
       this.seca.pintarSolto(t, [t.pts], this.camera, this.dpr, this.fundo.escuro, false);
@@ -428,7 +781,7 @@ export class Editor {
 
   // ---- câmera ----
 
-  /** O papel é escuro (tema escuro, fora de um PDF). */
+  /** O papel é escuro: a tinta escura aparece clareada. */
   get escuro(): boolean {
     return this.fundo.escuro;
   }
@@ -443,6 +796,7 @@ export class Editor {
 
   private irPara(c: Camera): void {
     if (this.pena) return; // a tela não anda debaixo da caneta
+    c = this.nosLimites(c);
     if (c.escala !== this.camera.escala) {
       this.camera = c;
       this.atualizarCursor();
@@ -454,6 +808,7 @@ export class Editor {
   }
 
   private aproximar(fator: number, x: number, y: number, suave: boolean): void {
+    this.parar();
     if (suave) {
       this.zoomPendente = { log: (this.zoomPendente?.log ?? 0) + Math.log(fator), x, y };
       this.pedir();
@@ -475,7 +830,7 @@ export class Editor {
   // ---- escrita, borracha e laço ----
 
   private comecar(a: Amostra, apagar: boolean): void {
-    if (!this.sessao) return;
+    if (!this.sessao || this.fora) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const f = ferramenta();
     if (apagar || f === "borracha") {
@@ -709,7 +1064,10 @@ export class Editor {
   }
 
   selecionarTudo(): void {
-    this.selecionar([...(this.sessao?.doc.tracos.values() ?? [])]);
+    const todos = [...(this.sessao?.doc.tracos.values() ?? [])];
+    // na vista lateral só se vê uma folha: não se seleciona o que não aparece
+    const f = this.lateral ? caixaDe(this.folhas[this.daVez]) : null;
+    this.selecionar(f ? todos.filter((t) => cruzam(t.caixa, f)) : todos);
   }
 
   apagarSelecao(): void {

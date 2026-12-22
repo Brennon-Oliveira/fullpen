@@ -1,4 +1,4 @@
-import { api, type Papel } from "../api";
+import type { CorPapel, Papel } from "../api";
 import { type CommandDef, defineCommand } from "../commands";
 import { t } from "../texto";
 import {
@@ -15,6 +15,7 @@ import {
 import type { Tela } from "./tela";
 
 export const PAPEIS: readonly Papel[] = ["pontilhado", "pautado", "quadriculado", "liso"];
+export const CORES_PAPEL: readonly CorPapel[] = ["branca", "escura", "tema"];
 
 /** Num campo de texto, Ctrl + Z e companhia são do campo; com um diálogo aberto, a folha não reage. */
 const livre = () =>
@@ -43,7 +44,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   def("caderno.novo", "novo", (x) => x.novo(), { shortcut: "Mod+N" });
   def("caderno.importar", "importar", (x) => x.escolherArquivos(), { shortcut: "Mod+O" });
   def("caderno.renomear", "renomear", (x) => x.renomearAtual(), { shortcut: "F2", ...naFolha() });
-  def("janela.nova", "novaJanela", () => api.newWindow(), { shortcut: "Mod+Shift+N" });
+  def("janela.nova", "novaJanela", (x) => x.novoEmOutraJanela(), { shortcut: "Mod+Shift+N" });
   def("aba.mover", "moverJanela", (x) => x.moverAtual(), naFolha());
   def("aba.fechar", "fechar", (x) => x.fecharAtual(), { shortcut: "Mod+W", ...naFolha() });
   def("aba.proxima", "proxima", (x) => x.proxima(), { shortcut: "Mod+Tab" });
@@ -84,6 +85,20 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
       // sobre um PDF o papel é o da página
       ...naFolha((x) => x.papel !== null),
     });
+  for (const c of CORES_PAPEL)
+    def(`cor-papel.${c}`, `corPapel.${c}`, (x) => x.definirCorDoPapel(c), {
+      checked: () => tela()?.corDoPapel === c,
+      ...naFolha((x) => x.corDoPapel !== null),
+    });
+  const comFolhas = naFolha((x) => x.editor.temFolhas);
+  def("folha.lateral", "lateral", (x) => x.alternarLateral(), {
+    shortcut: "Mod+L",
+    checked: () => tela()?.editor.lateral === true,
+    ...comFolhas,
+  });
+  def("folha.anterior", "folhaAnterior", (x) => x.editor.passarFolha(-1), { shortcut: "PageUp", ...comFolhas });
+  def("folha.proxima", "folhaProxima", (x) => x.editor.passarFolha(1), { shortcut: "PageDown", ...comFolhas });
+  def("folha.acrescentar", "acrescentarFolha", (x) => x.editor.acrescentarFolha(), comFolhas);
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
   def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
   def("folha.formas", "formas", alternarFormas, { checked: ajeitaFormas });

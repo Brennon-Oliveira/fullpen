@@ -35,6 +35,10 @@ export interface Notes {
 }
 
 export type Papel = "liso" | "pautado" | "quadriculado" | "pontilhado";
+/** Páginas, coluna sem fim para baixo ou tela sem fim para todos os lados. */
+export type TipoCaderno = "folhas" | "rolagem" | "infinita";
+/** `tema`: clara ou escura conforme o tema do app. */
+export type CorPapel = "branca" | "escura" | "tema";
 
 export interface Vista {
   x: number;
@@ -49,6 +53,8 @@ export interface PaginaDoCaderno {
   fonte?: { arquivo: number; pagina: number };
   /** Folha sem PDF por baixo. */
   branca?: boolean;
+  /** Ausente: o papel do caderno. */
+  papel?: Papel;
 }
 
 /** O que havia no arquivo importado e não veio. */
@@ -58,6 +64,8 @@ export interface Fora {
   tracos: number;
   folhas: number;
   pdfs: number;
+  /** Folhas com um desenho de fundo que o Fullpen não tem. */
+  modelos: number;
 }
 
 export interface Caderno {
@@ -67,7 +75,11 @@ export interface Caderno {
   criadoEm: number;
   alteradoEm: number;
   papel: Papel;
-  /** Só em caderno feito sobre um PDF. Vazio: folha infinita. */
+  tipo: TipoCaderno;
+  cor: CorPapel;
+  /** Uma folha por vez, passando para o lado. */
+  lateral?: boolean;
+  /** Só em caderno de folhas. */
   paginas?: PaginaDoCaderno[];
   vista?: Vista;
 }
@@ -115,10 +127,15 @@ export const api = {
   openChangelog: () => call<Notes>("open_changelog"),
 
   cadernosListar: () => call<Caderno[]>("cadernos_listar"),
-  cadernoCriar: (titulo: string) => call<Caderno>("caderno_criar", { titulo }),
+  cadernoCriar: (titulo: string, tipo: TipoCaderno, papel: Papel) =>
+    call<Caderno>("caderno_criar", { titulo, tipo, papel }),
   cadernoLer: (id: string) => call<Caderno>("caderno_ler", { id }),
   cadernoRenomear: (id: string, titulo: string) => call<Caderno>("caderno_renomear", { id, titulo }),
   cadernoPapel: (id: string, papel: Papel) => call<void>("caderno_papel", { id, papel }),
+  cadernoCor: (id: string, cor: CorPapel) => call<void>("caderno_cor", { id, cor }),
+  cadernoLateral: (id: string, lateral: boolean) => call<void>("caderno_lateral", { id, lateral }),
+  /** Acrescenta folhas em branco no fim, ou tira as que sobram dele. */
+  cadernoFolhas: (id: string, quantas: number) => call<Caderno>("caderno_folhas", { id, quantas }),
   cadernoVista: (id: string, vista: Vista) => call<void>("caderno_vista", { id, vista }),
   /** Vai para a lixeira. */
   cadernoExcluir: (id: string) => call<void>("caderno_excluir", { id }),

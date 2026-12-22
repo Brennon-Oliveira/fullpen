@@ -24,6 +24,9 @@ export interface EstadoFolha {
   readonly escala: number;
   readonly escuro: boolean;
   readonly temSelecao: boolean;
+  /** Folha da vez e total; `null` fora de um caderno de folhas. */
+  readonly posicao: { folha: number; total: number } | null;
+  readonly lateral: boolean;
   pintarSelecao(cor: number): void;
 }
 
@@ -46,6 +49,13 @@ export const MENU_MAIS: MenuSpec[] = [
     label: () => t("menu.view.papel"),
     items: ["pontilhado", "pautado", "quadriculado", "liso"].map((p) => ({ command: `papel.${p}` })),
   },
+  {
+    label: () => t("menu.view.corPapel"),
+    items: ["branca", "escura", "tema"].map((c) => ({ command: `cor-papel.${c}` })),
+  },
+  { command: "folha.lateral" },
+  { command: "folha.acrescentar" },
+  "sep",
   { command: "folha.dedo" },
   { command: "folha.apaga-inteiro" },
   "sep",
@@ -62,6 +72,9 @@ export class Barra {
   private readonly larguras = document.createElement("div");
   private readonly selecao = document.createElement("div");
   private readonly porcento: HTMLButtonElement;
+  private readonly paginas = document.createElement("div");
+  private readonly posicao = document.createElement("span");
+  private readonly lado = deComando("lateral", "folha.lateral");
   private readonly formas = deComando("formas", "folha.formas");
   private ultimoEscuro: boolean | null = null;
 
@@ -99,7 +112,17 @@ export class Barra {
       return b;
     };
     this.porcento = botao("100%", "folha.zoom-real");
-    this.zoom.append(botao("−", "folha.zoom-menos"), this.porcento, botao("+", "folha.zoom-mais"));
+    this.porcento.className = "porcento";
+    this.paginas.className = "paginas";
+    this.posicao.className = "posicao";
+    this.paginas.append(
+      this.lado,
+      botao("‹", "folha.anterior"),
+      this.posicao,
+      botao("›", "folha.proxima"),
+      separador(),
+    );
+    this.zoom.append(this.paginas, botao("−", "folha.zoom-menos"), this.porcento, botao("+", "folha.zoom-mais"));
     aoMudarFerramenta(() => this.redesenhar());
     this.redesenhar();
   }
@@ -108,6 +131,15 @@ export class Barra {
   atualizar(): void {
     const texto = `${Math.round(this.folha.escala * 100)}%`;
     if (this.porcento.textContent !== texto) this.porcento.textContent = texto;
+    const p = this.folha.posicao;
+    if (this.paginas.hidden !== (p === null)) this.paginas.hidden = p === null;
+    const onde = p ? `${p.folha} / ${p.total}` : "";
+    if (this.posicao.textContent !== onde) this.posicao.textContent = onde;
+    const { lateral } = this.folha;
+    if (this.lado.classList.contains("ativo") !== lateral) {
+      this.lado.classList.toggle("ativo", lateral);
+      this.lado.setAttribute("aria-pressed", String(lateral));
+    }
     for (const b of this.el.querySelectorAll<HTMLButtonElement>("[data-comando]")) {
       const desligado = !isEnabled(b.dataset.comando ?? "");
       if (b.disabled !== desligado) b.disabled = desligado;

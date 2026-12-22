@@ -15,6 +15,7 @@ export function oQueFicouDeFora(f: Fora): string {
     ["foraTracos", f.tracos],
     ["foraFolhas", f.folhas],
     ["foraPdfs", f.pdfs],
+    ["foraModelos", f.modelos],
   ];
   return lista.format(partes.filter(([, n]) => n > 0).map(([chave, n]) => t(`cadernos.${chave}`, { n })));
 }

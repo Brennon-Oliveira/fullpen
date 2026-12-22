@@ -1,4 +1,4 @@
-import { PAPEIS } from "./cadernos/comandos";
+import { CORES_PAPEL, PAPEIS } from "./cadernos/comandos";
 import { FERRAMENTAS } from "./cadernos/ferramentas";
 import type { TopMenu } from "./menubar";
 import { t } from "./texto";
@@ -55,7 +55,13 @@ export const topMenus: TopMenu[] = [
       { command: "folha.zoom-menos" },
       { command: "folha.zoom-real" },
       { command: "folha.tudo" },
+      "sep",
+      { command: "folha.lateral" },
+      { command: "folha.proxima" },
+      { command: "folha.anterior" },
+      { command: "folha.acrescentar" },
       { label: () => t("menu.view.papel"), items: PAPEIS.map((p) => ({ command: `papel.${p}` })) },
+      { label: () => t("menu.view.corPapel"), items: CORES_PAPEL.map((c) => ({ command: `cor-papel.${c}` })) },
       "sep",
       { command: "view.zoom-in" },
       { command: "view.zoom-out" },

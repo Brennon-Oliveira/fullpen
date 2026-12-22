@@ -110,7 +110,7 @@ export class Biblioteca {
     abrir.className = "cartao-abrir";
     const folha = document.createElement("span");
     folha.className = "cartao-folha";
-    if (c.paginas?.length) folha.append(icone("pdf"));
+    if (c.paginas?.some((p) => !p.branca)) folha.append(icone("pdf"));
     const titulo = document.createElement("span");
     titulo.className = "cartao-nome";
     titulo.textContent = nome;

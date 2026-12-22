@@ -8,6 +8,7 @@ use crate::commands::cadernos::agora_ms;
 use crate::error::IpcResult;
 use crate::state::AppState;
 use app_core::Item;
+use app_core::cadernos::{Papel, Tipo};
 
 /// A janela principal nunca fica sem item: ao abrir vazia, `load_window` cria um com `new_item`.
 /// Aqui é `false`: sem abas, a principal mostra a biblioteca.
@@ -15,7 +16,13 @@ pub const MAIN_ALWAYS_HAS_ITEM: bool = false;
 
 /// Aba nova, com um caderno novo e sem título.
 pub fn new_item(state: &AppState) -> IpcResult<Item> {
-    let caderno = app_core::cadernos::criar(&state.store, "", agora_ms())?;
+    let caderno = app_core::cadernos::criar(
+        &state.store,
+        "",
+        Tipo::default(),
+        Papel::default(),
+        agora_ms(),
+    )?;
     let mut item = Item::fresh();
     item.extra
         .insert("caderno".into(), caderno.id.to_string().into());

@@ -1,6 +1,6 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, type Caderno, type Papel } from "../api";
+import { api, type Caderno, type CorPapel, type Papel } from "../api";
 import { abrirDialogo } from "../dialogo";
 import { listenHere } from "../events";
 import { registrarGravacao } from "../gravacoes";
@@ -15,6 +15,7 @@ import { Biblioteca, nomeDe } from "./biblioteca";
 import { Editor } from "./editor";
 import { instalarEncerramento } from "./encerrar";
 import { importavel, nomeDoArquivo, oQueFicouDeFora } from "./importar";
+import { perguntarCaderno } from "./novo-caderno";
 import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
 
 /** Aba de caderno. O Rust protege `caderno`: uma aba nunca troca de caderno. */
@@ -48,6 +49,7 @@ export class Tela {
         this.agendarVista();
       },
       falhou: erro,
+      folhas: (n) => void this.atual?.gravarFolhas(n).catch(erro),
     });
     this.barra = new Barra(this.editor);
     this.biblioteca = new Biblioteca({
@@ -145,9 +147,16 @@ export class Tela {
     return this.atual !== undefined && !this.folha.hidden;
   }
 
+  /** `null`: não há onde escolher papel (todas as páginas são de PDF). */
   get papel(): Papel | null {
     const c = this.atual?.caderno;
-    return c && !c.paginas?.length ? c.papel : null;
+    return c && (c.tipo !== "folhas" || c.paginas?.some((p) => p.branca)) ? c.papel : null;
+  }
+
+  /** `null`: com PDF, o papel é sempre branco. */
+  get corDoPapel(): CorPapel | null {
+    const c = this.atual?.caderno;
+    return c && (c.tipo !== "folhas" || c.paginas?.every((p) => p.branca)) ? c.cor : null;
   }
 
   get doc() {
@@ -212,6 +221,7 @@ export class Tela {
 
   /** Tira o caderno da folha, guardando onde a pessoa estava e a miniatura. */
   private deixarAtual(): void {
+    if (this.atual && this.aberto) this.editor.podarFolhas();
     void this.guardarAtual().catch(() => {});
     this.editor.guardar();
   }
@@ -253,8 +263,19 @@ export class Tela {
     await this.ativar(a.id);
   }
 
-  async novo(): Promise<void> {
-    await this.abrir(await api.cadernoCriar(""));
+  /** Pergunta o tipo e cria. Falso se a pessoa desistiu. */
+  async novo(): Promise<boolean> {
+    if (document.querySelector("dialog[open]")) return false;
+    const e = await perguntarCaderno();
+    if (!e) return false;
+    await this.abrir(await api.cadernoCriar("", e.tipo, e.papel));
+    return true;
+  }
+
+  async novoEmOutraJanela(): Promise<void> {
+    if (!(await this.novo())) return;
+    const a = this.aba(this.ativa);
+    if (a) await this.levar(a, "new");
   }
 
   async escolherArquivos(): Promise<void> {
@@ -355,13 +376,16 @@ export class Tela {
     await this.sessoes.get(id)?.gravador.gravar();
   }
 
+  /** `destino`: o rótulo de uma janela, ou `new`. */
+  private async levar(a: Aba, destino: string): Promise<void> {
+    await this.prepararSaida(a.id);
+    if ((await api.moveTab(a, destino)) !== this.rotulo) await this.tirar(a.id, false);
+  }
+
   async mover(ancora: HTMLElement): Promise<void> {
     const a = this.aba(this.ativa);
     if (!a) return;
-    const para = async (destino: string) => {
-      await this.prepararSaida(a.id);
-      if ((await api.moveTab(a, destino)) !== this.rotulo) await this.tirar(a.id, false);
-    };
+    const para = (destino: string) => this.levar(a, destino);
     const itens: MenuItem[] = (await api.listWindows())
       .filter((w) => w.label !== this.rotulo)
       .map((w) => {
@@ -390,6 +414,22 @@ export class Tela {
     this.editor.definirPapel(papel);
     s.miniaturaVelha = true;
     void api.cadernoPapel(s.caderno.id, papel).catch(erro);
+  }
+
+  definirCorDoPapel(cor: CorPapel): void {
+    const s = this.atual;
+    if (!s) return;
+    this.editor.definirCorDoPapel(cor);
+    s.miniaturaVelha = true;
+    void api.cadernoCor(s.caderno.id, cor).catch(erro);
+  }
+
+  alternarLateral(): void {
+    const s = this.atual;
+    if (!s) return;
+    const lateral = !this.editor.lateral;
+    this.editor.definirLateral(lateral);
+    void api.cadernoLateral(s.caderno.id, lateral).catch(erro);
   }
 
   private renomearAba(id: string): void {

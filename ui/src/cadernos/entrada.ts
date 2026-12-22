@@ -14,6 +14,8 @@ import type { Amostra } from "./pena";
 export interface Alvo {
   /** Posição da tela (px, relativa ao canvas) para o mundo. */
   paraMundo(x: number, y: number): { x: number; y: number };
+  /** A ponta vai encostar aqui: vem antes da primeira amostra, que já depende da folha tocada. */
+  pousar(x: number, y: number): void;
   comecar(a: Amostra, apagar: boolean): void;
   continuar(as: readonly Amostra[]): void;
   /** `movimento`: o evento do ponteiro já processado, para o sistema desenhar o rastro à frente. */
@@ -21,8 +23,10 @@ export interface Alvo {
   terminar(): void;
   cancelar(): void;
   arrastar(dx: number, dy: number): void;
+  /** O mesmo, pela roda ou pelo touchpad: não há um "soltar" depois. */
+  rolar(dx: number, dy: number): void;
   aproximar(fator: number, x: number, y: number, suave: boolean): void;
-  /** A tela foi solta com esta velocidade (px/ms). */
+  /** A tela foi solta com esta velocidade (px/ms); zero, se parou antes. */
   soltar(vx: number, vy: number): void;
   /** Um gesto novo começou: pare a inércia. */
   parar(): void;
@@ -73,7 +77,10 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     const t = performance.now();
     const r = rastro.filter((q) => t - q.t < 80);
     rastro = [];
-    if (r.length < 2) return;
+    if (r.length < 2) {
+      alvo.soltar(0, 0);
+      return;
+    }
     const ms = Math.max(8, t - r[0].t);
     const soma = r.reduce((s, q) => [s[0] + q.dx, s[1] + q.dy], [0, 0]);
     alvo.soltar(soma[0] / ms, soma[1] / ms);
@@ -93,6 +100,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
       if (alvo.dedoEscreve() && dedos.size === 0 && !ativo) {
         ativo = { id: e.pointerId, acao: "escrever", dedo: true, ...p };
         dedos.set(e.pointerId, p);
+        alvo.pousar(p.x, p.y);
         alvo.comecar(amostra(e), false);
         return;
       }
@@ -112,7 +120,10 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     el.setPointerCapture(e.pointerId);
     ativo = { id: e.pointerId, acao: mover ? "mover" : "escrever", dedo: false, ...p };
     rastro = [];
-    if (!mover) alvo.comecar(amostra(e), apaga(e));
+    if (!mover) {
+      alvo.pousar(p.x, p.y);
+      alvo.comecar(amostra(e), apaga(e));
+    }
     marcar();
   }
 
@@ -193,17 +204,17 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   function roda(e: WheelEvent): void {
     e.preventDefault();
     e.stopImmediatePropagation(); // Ctrl + roda aqui é zoom da tela, não da janela (`installZoomWheel`)
-    alvo.parar();
     const unidade = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? el.clientHeight : 1;
     const [dx, dy] = [e.deltaX * unidade, e.deltaY * unidade];
     if (e.ctrlKey) {
+      alvo.parar();
       caixa = el.getBoundingClientRect();
       const p = local(e);
       // a pinça do touchpad chega como Ctrl + roda, em passos miúdos; o clique da roda vale 100
       const clique = Math.abs(dy) >= 50;
       alvo.aproximar(Math.exp(-dy * (clique ? 0.0022 : 0.01)), p.x, p.y, clique);
-    } else if (e.shiftKey && dx === 0) alvo.arrastar(-dy, 0);
-    else alvo.arrastar(-dx, -dy);
+    } else if (e.shiftKey && dx === 0) alvo.rolar(-dy, 0);
+    else alvo.rolar(-dx, -dy);
   }
 
   const digitando = () =>

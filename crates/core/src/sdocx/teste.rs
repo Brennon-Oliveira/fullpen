@@ -35,7 +35,10 @@ impl Risco {
 pub struct Pagina {
     pub tamanho: (u32, u32),
     pub escura: bool,
+    /// Imagem escolhida pela pessoa.
     pub modelo: Option<&'static str>,
+    /// Modelo de fábrica: 1 é a folha pautada.
+    pub fabrica: Option<u32>,
     /// Id da mídia, página e área.
     pub partes: Vec<(u32, u32, [i32; 4])>,
     pub riscos: Vec<Risco>,
@@ -49,6 +52,7 @@ impl Default for Pagina {
             tamanho: (1080, 1527),
             escura: false,
             modelo: None,
+            fabrica: None,
             partes: Vec::new(),
             riscos: Vec::new(),
             outros: 0,
@@ -135,6 +139,9 @@ fn folha(p: &Pagina) -> Vec<u8> {
     if !p.partes.is_empty() {
         tem |= 0x100;
     }
+    if p.fabrica.is_some() {
+        tem |= 0x200;
+    }
     b.push(4);
     b.extend(tem.to_le_bytes());
     b.extend([0; 4]);
@@ -159,6 +166,9 @@ fn folha(p: &Pagina) -> Vec<u8> {
             b.extend(pagina.to_le_bytes());
             b.extend(area.iter().flat_map(|v| v.to_le_bytes()));
         }
+    }
+    if let Some(m) = p.fabrica {
+        b.extend(m.to_le_bytes());
     }
     let camadas = b.len() as u32;
     b[..4].copy_from_slice(&camadas.to_le_bytes());
@@ -261,8 +271,31 @@ fn le_cor_caneta_e_pressao_nos_dois_tamanhos_de_bandeira() {
         assert_eq!(t[1].opacidade, 1.0);
         assert_eq!(t[0].pontos.len(), 11);
         assert_eq!(t[0].pontos[10], [25.0, 40.0, 0.5, 20.0]);
-        assert_eq!(n.fora, Fora::default());
+        // a imagem de fundo não vem, e a pessoa fica sabendo
+        assert_eq!(n.folhas[0].modelo, Modelo::Outro);
+        let fora = Fora {
+            modelos: 1,
+            ..Fora::default()
+        };
+        assert_eq!(n.fora, fora);
     }
+}
+
+#[test]
+fn modelo_de_fabrica_vem_depois_dos_pdfs() {
+    let com = |fabrica| Pagina {
+        fabrica,
+        partes: vec![(0, 0, [0, 0, 10, 10])],
+        ..Pagina::default()
+    };
+    let paginas = [com(None), com(Some(0)), com(Some(1)), com(Some(12))];
+    let n = ler(&nota(&paginas, &[(0, b"%PDF")])).unwrap();
+    let m: Vec<_> = n.folhas.iter().map(|f| f.modelo).collect();
+    assert_eq!(
+        m,
+        [Modelo::Liso, Modelo::Liso, Modelo::Pautado, Modelo::Outro]
+    );
+    assert_eq!(n.fora.modelos, 1);
 }
 
 #[test]
@@ -302,6 +335,7 @@ fn o_que_nao_vem_e_contado() {
         tracos: 1,
         folhas: 0,
         pdfs: 1,
+        modelos: 0,
     };
     assert_eq!(n.fora, fora);
 }

@@ -1,6 +1,6 @@
 import type { Camera } from "./camera";
 import { type Bloco, blocoBase, blocosDe, type Folha, visiveis } from "./paginas";
-import type { Pintor } from "./pintor";
+import type { Fundo, Pintor } from "./pintor";
 
 type Buscar = (b: Bloco) => Promise<ArrayBuffer>;
 
@@ -11,29 +11,31 @@ const PAPEL = [1, 1, 1] as const;
 const BORDA = [0.78, 0.79, 0.82] as const;
 
 /**
- * As páginas por baixo da tinta: as de PDF e as folhas em branco entre elas. Cada página tem uma imagem de base, leve, e blocos nítidos
- * só do que está na tela. A lista de pedidos é refeita a cada movimento: o que saiu da tela antes de
+ * As folhas por baixo da tinta: as de PDF e as em branco, com o papel delas. Cada página de PDF tem
+ * uma imagem de base, leve, e blocos nítidos só do que está na tela. A lista de pedidos é refeita a cada movimento: o que saiu da tela antes de
  * começar nunca é desenhado. Enquanto o bloco nítido não chega aparece o que já houver.
  */
 export class CamadaPdf {
   /** Ordem de inserção = do usado há mais tempo ao mais recente. */
   private readonly texturas = new Map<string, { tex: WebGLTexture; bloco: Bloco }>();
   private fila: Bloco[] = [];
+  private quer: Bloco[] = [];
   private readonly emVoo = new Set<string>();
   private readonly falhas = new Set<string>();
   private viva = true;
 
   constructor(
     private readonly pintor: Pintor,
-    readonly folhas: readonly Folha[],
+    public folhas: readonly Folha[],
     private readonly buscar: Buscar,
     private readonly aoChegar: () => void,
     private readonly aoFalhar: (err: unknown) => void,
   ) {}
 
-  pintar(c: Camera, dpr: number, w: number, h: number): void {
-    const paginas = visiveis(this.folhas, c, w, h);
-    const quer: Bloco[] = [];
+  /** `so`: apenas esta folha. No fim da cena, chame `pedir`. */
+  pintar(c: Camera, dpr: number, w: number, h: number, fundo: Fundo, so?: number): void {
+    const paginas = so === undefined ? visiveis(this.folhas, c, w, h) : [so];
+    const { quer } = this;
     const aVista = new Set(paginas);
     const porPagina = new Map<number, { tex: WebGLTexture; bloco: Bloco }[]>();
     for (const item of this.texturas.values()) {
@@ -45,9 +47,13 @@ export class CamadaPdf {
     for (const i of paginas) {
       const f = this.folhas[i];
       const fio = 1 / c.escala;
-      this.pintor.pintarRetangulo(c, dpr, [f.x - fio, f.y - fio, f.x + f.largura + fio, f.y + f.altura + fio], BORDA);
+      const borda = f.branca ? fundo.linha : BORDA;
+      this.pintor.pintarRetangulo(c, dpr, [f.x - fio, f.y - fio, f.x + f.largura + fio, f.y + f.altura + fio], borda);
+      if (f.branca) {
+        this.pintor.pintarPapel(c, dpr, { ...fundo, papel: f.papel ?? fundo.papel }, f);
+        continue;
+      }
       this.pintor.pintarRetangulo(c, dpr, [f.x, f.y, f.x + f.largura, f.y + f.altura], PAPEL);
-      if (f.branca) continue;
       const base = blocoBase(i, f);
       const nitidos = blocosDe(i, f, c, w, h, dpr);
       const agora = new Set([base.chave, ...nitidos.map((b) => b.chave)]);
@@ -60,6 +66,12 @@ export class CamadaPdf {
         this.pintor.pintarRetangulo(c, dpr, [x, y, x + b.largura, y + b.altura], tex);
       }
     }
+  }
+
+  /** Busca o que faltou na cena que acabou de ser pintada. */
+  pedir(): void {
+    const quer = this.quer;
+    this.quer = [];
     for (const b of quer) this.tocar(b.chave);
     // as bases primeiro: a página aparece inteira antes de ficar nítida
     this.fila = quer

@@ -8,12 +8,14 @@ function montar(dedo = false) {
   document.body.replaceChildren(el);
   const alvo = {
     paraMundo: (x: number, y: number) => ({ x, y }),
+    pousar: vi.fn(),
     comecar: vi.fn(),
     continuar: vi.fn(),
     prever: vi.fn(),
     terminar: vi.fn(),
     cancelar: vi.fn(),
     arrastar: vi.fn(),
+    rolar: vi.fn(),
     aproximar: vi.fn(),
     soltar: vi.fn(),
     parar: vi.fn(),
@@ -119,7 +121,7 @@ describe("entrada", () => {
     el.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true }));
     window.removeEventListener("wheel", janela, true);
     expect(alvo.aproximar.mock.calls[0][0]).toBeGreaterThan(1);
-    expect(alvo.arrastar.mock.lastCall?.[1]).toBe(-40);
+    expect(alvo.rolar.mock.lastCall?.[1]).toBe(-40);
     expect(janela).not.toHaveBeenCalled();
   });
 });

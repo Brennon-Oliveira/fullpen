@@ -1,16 +1,19 @@
 //! Da nota do Samsung Notes para um caderno: escala, lugar de cada folha, canetas e espessura.
 //!
-//! Nota com PDF vira caderno de páginas, com as folhas sem PDF em branco no meio. Nota só de tinta
-//! vira folha infinita, com as folhas uma embaixo da outra.
+//! A nota vira caderno de folhas, com as páginas de PDF e as em branco na ordem em que estavam. A
+//! nota de rolagem contínua e sem PDF é uma folha comprida só, e vira caderno de rolagem. O papel
+//! (pauta e cor) vem junto.
 
-use crate::cadernos::{self, Caderno, Conteudo, Fonte, Pagina, TITULO_MAX};
+use crate::cadernos::{
+    self, Caderno, Conteudo, Cor, Fonte, LARGURA_FOLHA, Pagina, Papel, TITULO_MAX, Tipo,
+};
 use crate::error::Result;
-use crate::sdocx::{self, Caneta, Folha, Fora, Traco, luz};
+use crate::sdocx::{self, Caneta, Folha, Fora, Modelo, Traco, luz};
 use crate::store::Store;
 use crate::tinta;
 
-/// Largura de uma folha A4 em 1/96 de polegada: a da nota sem PDF.
-const LARGURA_FOLHA: f64 = 794.0;
+/// Altura sobre largura a partir da qual a folha é uma rolagem contínua. A A4 em pé tem 1,41.
+const ROLAGEM_MIN: f64 = 2.0;
 /// Ponto cujo desvio é menor que isto não muda o desenho nem de perto.
 const TOLERANCIA: f32 = 0.03;
 /// Tinta por registro do diário: um defeito no disco não leva a nota inteira.
@@ -48,13 +51,40 @@ pub fn importar_nota(
     let mut nota = sdocx::ler(bytes)?;
     let medidas: Vec<_> = nota.pdfs.iter().map(|p| medir(p)).collect();
     nota.fora.pdfs += u32::try_from(medidas.iter().filter(|m| m.is_none()).count()).unwrap_or(0);
-    let (paginas, tracos) = if nota.pdfs.is_empty() {
-        (Vec::new(), em_folha_infinita(&nota.folhas))
+    let folhas = usadas(&nota.folhas);
+    let rolagem = match folhas {
+        [f] if f.partes.is_empty() && f.altura >= f.largura * ROLAGEM_MIN => Some(f),
+        _ => None,
+    };
+    let (tipo, mut paginas, tracos) = match rolagem {
+        Some(f) => (Tipo::Rolagem, Vec::new(), em_rolagem(f)),
+        None => {
+            let (paginas, tracos) = em_paginas(folhas, &medidas);
+            (Tipo::Folhas, paginas, tracos)
+        }
+    };
+    // o papel mais comum é o do caderno; só as folhas diferentes guardam o próprio
+    let pautadas = folhas.iter().filter(|f| papel_de(f) == Papel::Pautado);
+    let papel = if pautadas.count() * 2 > folhas.len() {
+        Papel::Pautado
     } else {
-        em_paginas(&nota.folhas, &medidas)
+        Papel::Liso
+    };
+    for p in &mut paginas {
+        p.papel = p.papel.filter(|q| *q != papel);
+    }
+    // com PDF o papel é branco. Papel claro também vira branco: o cinza e o creme quase brancos do
+    // Samsung Notes (252 e 230) são o "branco" dele
+    let cor = if nota.pdfs.is_empty() && folhas.iter().all(|f| f.escura) {
+        Cor::Escura
+    } else {
+        Cor::Branca
     };
     let conteudo = Conteudo {
         origem: cadernos::origem_de(bytes),
+        tipo,
+        papel,
+        cor,
         paginas,
         pdfs: &nota.pdfs,
         tinta: &codificar(&tracos)?,
@@ -82,24 +112,37 @@ struct Posto<'a> {
     escura: bool,
 }
 
-fn em_folha_infinita(folhas: &[Folha]) -> Vec<Posto<'_>> {
-    let mut y = 0.0;
-    let mut out = Vec::new();
-    for f in folhas {
-        let escala = LARGURA_FOLHA / f.largura;
-        let lugar = Lugar {
-            origem: (0.0, 0.0),
-            destino: (-LARGURA_FOLHA / 2.0, y),
-            escala,
-        };
-        y += f.altura * escala;
-        out.extend(f.tracos.iter().map(|traco| Posto {
+fn papel_de(f: &Folha) -> Papel {
+    match f.modelo {
+        Modelo::Pautado => Papel::Pautado,
+        Modelo::Liso | Modelo::Outro => Papel::Liso,
+    }
+}
+
+/// Sem as folhas vazias do fim: o Samsung Notes mantém uma à espera de escrita.
+fn usadas(folhas: &[Folha]) -> &[Folha] {
+    let ultima = folhas
+        .iter()
+        .rposition(|f| !f.tracos.is_empty() || !f.partes.is_empty())
+        .map_or(1, |i| i + 1);
+    &folhas[..ultima.min(folhas.len())]
+}
+
+fn em_rolagem(f: &Folha) -> Vec<Posto<'_>> {
+    let largura = f64::from(LARGURA_FOLHA);
+    let lugar = Lugar {
+        origem: (0.0, 0.0),
+        destino: (-largura / 2.0, 0.0),
+        escala: largura / f.largura,
+    };
+    f.tracos
+        .iter()
+        .map(|traco| Posto {
             traco,
             lugar,
             escura: f.escura,
-        }));
-    }
-    out
+        })
+        .collect()
 }
 
 fn em_paginas<'a>(
@@ -123,14 +166,7 @@ fn em_paginas<'a>(
                 pagina: p.pagina,
             })
         })
-        .map_or(LARGURA_FOLHA, |p| f64::from(p.largura));
-
-    // o Samsung Notes mantém uma folha vazia no fim, à espera de escrita
-    let ultima = folhas
-        .iter()
-        .rposition(|f| !f.tracos.is_empty() || !f.partes.is_empty())
-        .map_or(1, |i| i + 1);
-    let folhas = &folhas[..ultima.min(folhas.len())];
+        .map_or(f64::from(LARGURA_FOLHA), |p| f64::from(p.largura));
 
     let mut paginas = Vec::new();
     // de cada folha: a primeira página dela e, por página, a área que ocupa na folha e a escala
@@ -146,8 +182,8 @@ fn em_paginas<'a>(
                     ..Pagina::nova(m.largura, m.altura)
                 },
                 None => Pagina {
-                    branca: true,
-                    ..Pagina::nova(largura as f32, (h * largura / w) as f32)
+                    papel: Some(papel_de(f)),
+                    ..Pagina::em_branco(largura as f32, (h * largura / w) as f32)
                 },
             };
             destas.push((area, f64::from(pagina.largura) / w));
@@ -380,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn nota_de_tinta_vira_folha_infinita_com_as_folhas_em_sequencia() {
+    fn nota_de_tinta_vira_caderno_de_folhas() {
         let (_d, s) = store();
         let folha = |risco| P {
             tamanho: (1588, 2000),
@@ -399,11 +435,12 @@ mod tests {
         );
         let r = importar_nota(&s, "Aula", &b, |_| None, 7).unwrap();
         assert_eq!(r.fora, Fora::default());
-        assert!(r.caderno.paginas.is_empty());
+        assert_eq!((r.caderno.tipo, r.caderno.cor), (Tipo::Folhas, Cor::Branca));
+        assert_eq!(r.caderno.paginas, vec![Pagina::em_branco(794.0, 1000.0); 2]);
         let t = tinta_de(&s, &r.caderno);
         // 1588 de largura para 794: metade
         assert_eq!(t[0].origem, (-397.0 + 50.0, 100.0));
-        assert_eq!(t[1].origem, (-397.0 + 50.0, 1100.0));
+        assert_eq!(t[1].origem, (-397.0 + 50.0, 1128.0));
         assert_eq!((t[0].cor, t[1].cor), (0, 0xFF_0000));
         assert_eq!((t[0].ferramenta, t[0].largura), (0, 3.0));
         // reta de pressão constante: bastam as pontas
@@ -450,6 +487,37 @@ mod tests {
     }
 
     #[test]
+    fn a_pauta_vem_junto_e_so_a_folha_diferente_guarda_o_papel() {
+        let (_d, s) = store();
+        let folha = |fabrica| P {
+            fabrica,
+            riscos: vec![Risco::em(0.0, 0.0)],
+            ..P::default()
+        };
+        let b = nota(&[folha(Some(1)), folha(None), folha(Some(1))], &[]);
+        let c = importar_nota(&s, "", &b, |_| None, 7).unwrap().caderno;
+        assert_eq!(c.papel, Papel::Pautado);
+        let p: Vec<_> = c.paginas.iter().map(|p| p.papel).collect();
+        assert_eq!(p, [None, Some(Papel::Liso), None]);
+    }
+
+    #[test]
+    fn rolagem_continua_sem_pdf_vira_caderno_de_rolagem() {
+        let (_d, s) = store();
+        let folha = P {
+            tamanho: (1588, 6000),
+            fabrica: Some(1),
+            riscos: vec![Risco::em(100.0, 5000.0)],
+            ..P::default()
+        };
+        let b = nota(&[folha, P::default()], &[]);
+        let c = importar_nota(&s, "", &b, |_| None, 7).unwrap().caderno;
+        assert_eq!((c.tipo, c.papel), (Tipo::Rolagem, Papel::Pautado));
+        assert!(c.paginas.is_empty());
+        assert_eq!(tinta_de(&s, &c)[0].origem, (-347.0, 2500.0));
+    }
+
+    #[test]
     fn dois_pdfs_na_mesma_nota_e_um_que_nao_abre() {
         let (_d, s) = store();
         let folha = |id| P {
@@ -492,6 +560,7 @@ mod tests {
         let r = importar_nota(&s, "", &nota(&[folha], &[]), |_| None, 7).unwrap();
         let c: Vec<_> = tinta_de(&s, &r.caderno).iter().map(|t| t.cor).collect();
         assert_eq!(c, [0, 0xC8_0000, 0x00_1E41]);
+        assert_eq!(r.caderno.cor, Cor::Escura);
     }
 
     #[test]
@@ -528,6 +597,7 @@ mod tests {
         let (_d, s) = store();
         let (mut notas, mut tracos, mut bytes, mut falhas) = (0, 0, 0, 0);
         let mut fora = Fora::default();
+        let mut tipos = std::collections::BTreeMap::<String, u32>::new();
         let mut pior = std::time::Duration::ZERO;
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             let b = std::fs::read(e.path()).unwrap();
@@ -551,9 +621,16 @@ mod tests {
             fora.tracos += r.fora.tracos;
             fora.folhas += r.fora.folhas;
             fora.pdfs += r.fora.pdfs;
+            fora.modelos += r.fora.modelos;
+            *tipos
+                .entry(format!(
+                    "{:?} {:?} {:?}",
+                    r.caderno.tipo, r.caderno.papel, r.caderno.cor
+                ))
+                .or_insert(0) += 1;
         }
         println!(
-            "{notas} notas, {falhas} falhas, {tracos} traços, {bytes} bytes, pior {pior:?}, {fora:?}"
+            "{notas} notas, {falhas} falhas, {tracos} traços, {bytes} bytes, pior {pior:?}, {fora:?}, {tipos:#?}"
         );
     }
 }

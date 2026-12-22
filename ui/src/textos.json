@@ -6,7 +6,8 @@
     "view": {
       "title": "Exibir",
       "theme": "Tema",
-      "papel": "Papel"
+      "papel": "Papel",
+      "corPapel": "Cor do papel"
     },
     "help": {
       "title": "Ajuda"
@@ -32,13 +33,13 @@
     "atualizar": "Verificar atualizações",
     "historico": "Histórico de versões",
     "cadernos": {
-      "novo": "Novo caderno",
+      "novo": "Novo caderno…",
       "importar": "Importar…",
       "fechar": "Fechar aba",
       "proxima": "Próxima aba",
       "biblioteca": "Biblioteca",
       "renomear": "Renomear caderno…",
-      "novaJanela": "Novo caderno em outra janela",
+      "novaJanela": "Novo caderno em outra janela…",
       "moverJanela": "Mover para outra janela…",
       "desfazer": "Desfazer",
       "refazer": "Refazer",
@@ -66,7 +67,16 @@
         "pautado": "Pautado",
         "quadriculado": "Quadriculado",
         "pontilhado": "Pontilhado"
-      }
+      },
+      "corPapel": {
+        "branca": "Branco",
+        "escura": "Escuro",
+        "tema": "Seguir o tema"
+      },
+      "lateral": "Uma folha por vez",
+      "folhaAnterior": "Folha anterior",
+      "folhaProxima": "Próxima folha",
+      "acrescentarFolha": "Acrescentar folha"
     }
   },
   "palette": {
@@ -157,6 +167,15 @@
     "janela": "Janela {{n}}",
     "janelaCom": "{{janela}}: {{titulo}}",
     "novaJanela": "Nova janela",
-    "mover": "Mover para…"
+    "mover": "Mover para…",
+    "foraModelos": "desenho de fundo de folhas ({{n}})",
+    "tipo": {
+      "folhas": "Folhas",
+      "folhasDica": "Páginas A4. Role até o fim para criar outra, ou passe de lado, uma por vez.",
+      "rolagem": "Rolagem infinita",
+      "rolagemDica": "Uma folha só, que continua para baixo sem acabar.",
+      "infinita": "Tela infinita",
+      "infinitaDica": "Espaço livre para todos os lados."
+    }
   }
 }

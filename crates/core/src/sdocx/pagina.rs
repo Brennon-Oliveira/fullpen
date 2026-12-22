@@ -1,7 +1,7 @@
 //! Um arquivo `.page`: o cabeçalho da folha e os objetos das camadas.
 
 use super::leitor::Leitor;
-use super::{Caneta, Fora, Parte, Traco};
+use super::{Caneta, Fora, Modelo, Parte, Traco};
 use std::collections::HashMap;
 
 pub type Nomes = HashMap<u32, String>;
@@ -16,6 +16,7 @@ pub struct Cabecalho {
     pub altura: f64,
     /// Papel escuro: a tinta clara precisa virar escura no papel claro.
     pub escura: bool,
+    pub modelo: Modelo,
     /// O id da mídia em `Parte::pdf` ainda é o do arquivo.
     pub partes: Vec<Parte>,
 }
@@ -25,7 +26,9 @@ pub struct Cabecalho {
 /// u32 orientação | u32 largura | u32 altura | ...
 /// ```
 /// As propriedades vêm na ordem dos bits: 0 caixa do desenho, 2 modelo da folha, 3, 4, 5 cor do
-/// papel, 6, 8 lista de páginas de PDF.
+/// papel, 6, 8 lista de páginas de PDF, 9 modelo de fábrica (1 é a folha pautada, medida em
+/// `PAUTA` de `ui/src/cadernos/paginas.ts`; 7 e 12 existem e não foram identificados), 10 cache da imagem.
+/// O modelo do bit 2 é um arquivo de imagem que a pessoa escolheu.
 pub fn cabecalho(b: &[u8]) -> Option<Cabecalho> {
     let mut l = Leitor::em(b, 4);
     let propriedades = l.tamanho()?;
@@ -40,6 +43,7 @@ pub fn cabecalho(b: &[u8]) -> Option<Cabecalho> {
         largura: f64::from(largura),
         altura: f64::from(altura),
         escura: false,
+        modelo: Modelo::Liso,
         partes: Vec::new(),
     };
     let bit = |n: u32| tem >> n & 1 == 1;
@@ -50,8 +54,8 @@ pub fn cabecalho(b: &[u8]) -> Option<Cabecalho> {
     if bit(1) {
         return None; // nunca visto: o que vem depois não teria posição conhecida
     }
-    if bit(2) {
-        l.texto()?;
+    if bit(2) && !l.texto()?.is_empty() {
+        c.modelo = Modelo::Outro;
     }
     if bit(3) {
         l.u32()?;
@@ -84,6 +88,14 @@ pub fn cabecalho(b: &[u8]) -> Option<Cabecalho> {
                 });
             }
         }
+    }
+    // sem ele a folha continua boa: só perde as linhas
+    if bit(9) {
+        c.modelo = match l.u32() {
+            None | Some(0) => c.modelo,
+            Some(1) => Modelo::Pautado,
+            Some(_) => Modelo::Outro,
+        };
     }
     Some(c)
 }

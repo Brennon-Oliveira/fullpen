@@ -13,7 +13,7 @@ use crate::pdf::{Documento, Pdfs, Recorte};
 use crate::state::AppState;
 use crate::util::parse_id;
 use app_core::Store;
-use app_core::cadernos::{self as nucleo, Caderno, Papel, Vista};
+use app_core::cadernos::{self as nucleo, Caderno, Cor, Papel, Tipo, Vista};
 use app_core::importar::{importar_nota, titulo_de};
 use app_core::sdocx::Fora;
 use std::path::{Path, PathBuf};
@@ -76,8 +76,16 @@ pub async fn cadernos_listar(app: AppHandle) -> IpcResult<Vec<Caderno>> {
 }
 
 #[tauri::command]
-pub async fn caderno_criar(app: AppHandle, titulo: String) -> IpcResult<Caderno> {
-    nos_arquivos(app, move |s| nucleo::criar(s, &titulo, agora_ms())).await
+pub async fn caderno_criar(
+    app: AppHandle,
+    titulo: String,
+    tipo: Tipo,
+    papel: Papel,
+) -> IpcResult<Caderno> {
+    nos_arquivos(app, move |s| {
+        nucleo::criar(s, &titulo, tipo, papel, agora_ms())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -99,6 +107,25 @@ pub async fn caderno_papel(app: AppHandle, id: String, papel: Papel) -> IpcResul
         nucleo::definir_papel(s, id, papel, agora_ms())
     })
     .await
+}
+
+#[tauri::command]
+pub async fn caderno_cor(app: AppHandle, id: String, cor: Cor) -> IpcResult<()> {
+    let id = parse_id(&id)?;
+    nos_arquivos(app, move |s| nucleo::definir_cor(s, id, cor, agora_ms())).await
+}
+
+#[tauri::command]
+pub async fn caderno_lateral(app: AppHandle, id: String, lateral: bool) -> IpcResult<()> {
+    let id = parse_id(&id)?;
+    nos_arquivos(app, move |s| nucleo::definir_lateral(s, id, lateral)).await
+}
+
+/// Acrescenta folhas em branco no fim, ou tira as que sobram dele.
+#[tauri::command]
+pub async fn caderno_folhas(app: AppHandle, id: String, quantas: usize) -> IpcResult<Caderno> {
+    let id = parse_id(&id)?;
+    nos_arquivos(app, move |s| nucleo::definir_folhas(s, id, quantas)).await
 }
 
 #[tauri::command]

@@ -22,8 +22,9 @@ use std::time::UNIX_EPOCH;
 use uuid::Uuid;
 
 /// Versão do `caderno.json`. Some 1 ao mudar o formato e trate a antiga em `ler`.
-/// A 2 trouxe `fonte` e `branca` nas páginas; a 1 é lida como está (os dois ausentes).
-pub const VERSAO_ATUAL: u32 = 2;
+/// A 2 trouxe `fonte` e `branca` nas páginas; a 1 é lida como está (os dois ausentes). A 3 trouxe
+/// `tipo`, `cor`, `lateral` e o `papel` de cada página (`migrar`).
+pub const VERSAO_ATUAL: u32 = 3;
 pub const TITULO_MAX: usize = 200;
 /// Quanto um caderno excluído espera na lixeira: 30 dias.
 pub const PRAZO_LIXEIRA_MS: u64 = 30 * 24 * 60 * 60 * 1000;
@@ -38,6 +39,32 @@ pub enum Papel {
     /// Também o destino de um papel que esta versão não conhece.
     #[serde(other)]
     Liso,
+}
+
+/// Como o caderno se estende.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Tipo {
+    /// Páginas (`Caderno::paginas`), em branco ou de PDF.
+    Folhas,
+    /// Largura fixa (`LARGURA_FOLHA`, centrada em x = 0), a partir de y = 0 e sem fim para baixo.
+    Rolagem,
+    /// Para todos os lados. Também o destino de um tipo que esta versão não conhece: mostra tudo.
+    #[default]
+    #[serde(other)]
+    Infinita,
+}
+
+/// Cor do papel. Página de PDF é sempre branca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Cor {
+    Branca,
+    Escura,
+    /// Clara ou escura conforme o tema do app.
+    #[default]
+    #[serde(other)]
+    Tema,
 }
 
 /// De onde vem o fundo de uma página: qual PDF do caderno e qual página dele, a partir de 0.
@@ -58,6 +85,9 @@ pub struct Pagina {
     /// Folha sem PDF por baixo, no meio das outras.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub branca: bool,
+    /// Ausente: o papel do caderno.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub papel: Option<Papel>,
 }
 
 impl Pagina {
@@ -67,9 +97,23 @@ impl Pagina {
             altura,
             fonte: None,
             branca: false,
+            papel: None,
+        }
+    }
+
+    pub fn em_branco(largura: f32, altura: f32) -> Self {
+        Self {
+            branca: true,
+            ..Self::nova(largura, altura)
         }
     }
 }
+
+/// Folha A4 em 1/96 de polegada.
+pub const LARGURA_FOLHA: f32 = 794.0;
+pub const ALTURA_FOLHA: f32 = 1123.0;
+/// Teto de folhas de um caderno: o que a interface pede é entrada, e não pode encher o disco.
+pub const FOLHAS_MAX: usize = 20_000;
 
 /// Espaço entre as páginas. O mesmo valor está em `ui/src/cadernos/paginas.ts`: a tinta importada é
 /// gravada já no lugar em que a interface põe cada página.
@@ -115,6 +159,13 @@ pub struct Caderno {
     pub alterado_em: u64,
     #[serde(default)]
     pub papel: Papel,
+    #[serde(default)]
+    pub tipo: Tipo,
+    #[serde(default)]
+    pub cor: Cor,
+    /// Uma folha por vez, passando para o lado, em vez de uma embaixo da outra.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lateral: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paginas: Vec<Pagina>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -155,6 +206,16 @@ fn limpar_titulo(titulo: &str) -> Result<String> {
     Ok(titulo.to_string())
 }
 
+/// Até a versão 2 o tipo não era gravado: com páginas eram folhas (sempre de PDF, em papel branco);
+/// sem elas, a tela infinita na cor do tema.
+fn migrar(c: &mut Caderno) {
+    if c.version < 3 && !c.paginas.is_empty() {
+        c.tipo = Tipo::Folhas;
+        c.cor = Cor::Branca;
+    }
+    c.version = VERSAO_ATUAL;
+}
+
 fn ler_json(pasta: &Path) -> Result<Caderno> {
     let path = pasta.join("caderno.json");
     let bytes = match std::fs::read(&path) {
@@ -171,6 +232,7 @@ fn ler_json(pasta: &Path) -> Result<Caderno> {
             c.version
         )));
     }
+    migrar(&mut c);
     // o diário é gravado sem tocar no JSON: a edição mais recente é a que valer
     if let Some(ms) = std::fs::metadata(pasta.join("tinta"))
         .and_then(|m| m.modified())
@@ -228,14 +290,29 @@ fn novo(titulo: &str, agora_ms: u64) -> Result<Caderno> {
         criado_em: agora_ms,
         alterado_em: agora_ms,
         papel: Papel::default(),
+        tipo: Tipo::default(),
+        cor: Cor::default(),
+        lateral: false,
         paginas: Vec::new(),
         vista: None,
         origem: None,
     })
 }
 
-pub fn criar(store: &Store, titulo: &str, agora_ms: u64) -> Result<Caderno> {
-    let c = novo(titulo, agora_ms)?;
+pub fn criar(
+    store: &Store,
+    titulo: &str,
+    tipo: Tipo,
+    papel: Papel,
+    agora_ms: u64,
+) -> Result<Caderno> {
+    let mut c = novo(titulo, agora_ms)?;
+    c.tipo = tipo;
+    c.papel = papel;
+    if tipo == Tipo::Folhas {
+        c.cor = Cor::Branca;
+        c.paginas = vec![Pagina::em_branco(LARGURA_FOLHA, ALTURA_FOLHA)];
+    }
     let dir = pasta(store, c.id);
     std::fs::create_dir_all(&dir).at(&dir)?;
     gravar_json(store, &c)?;
@@ -259,7 +336,10 @@ pub fn origem_de(arquivo: &[u8]) -> Origem {
 /// O que um arquivo importado traz para o caderno novo.
 pub struct Conteudo<'a> {
     pub origem: Origem,
-    /// Vazio: folha infinita.
+    pub tipo: Tipo,
+    pub papel: Papel,
+    pub cor: Cor,
+    /// Só em `Tipo::Folhas`.
     pub paginas: Vec<Pagina>,
     /// Na ordem de `Fonte::arquivo`.
     pub pdfs: &'a [Vec<u8>],
@@ -270,7 +350,9 @@ pub struct Conteudo<'a> {
 /// Cria um caderno já com conteúdo. Se algo falhar, não sobra pasta pela metade.
 pub fn criar_com(store: &Store, titulo: &str, de: Conteudo, agora_ms: u64) -> Result<Caderno> {
     let mut c = novo(titulo, agora_ms)?;
-    c.papel = Papel::Liso;
+    c.tipo = de.tipo;
+    c.papel = de.papel;
+    c.cor = de.cor;
     c.paginas = de.paginas;
     c.origem = Some(de.origem);
     let dir = pasta(store, c.id);
@@ -303,6 +385,9 @@ pub fn criar_com_pdf(
     }
     let conteudo = Conteudo {
         origem: origem_de(&pdf),
+        tipo: Tipo::Folhas,
+        papel: Papel::Liso,
+        cor: Cor::Branca,
         paginas,
         pdfs: &[pdf],
         tinta: &[],
@@ -321,8 +406,51 @@ pub fn renomear(store: &Store, id: Uuid, titulo: &str, agora_ms: u64) -> Result<
 pub fn definir_papel(store: &Store, id: Uuid, papel: Papel, agora_ms: u64) -> Result<()> {
     let mut c = ler(store, id)?;
     c.papel = papel;
+    // a escolha vale para o caderno todo, inclusive as folhas que vieram com papel próprio
+    for p in &mut c.paginas {
+        p.papel = None;
+    }
     c.alterado_em = agora_ms;
     gravar_json(store, &c)
+}
+
+pub fn definir_cor(store: &Store, id: Uuid, cor: Cor, agora_ms: u64) -> Result<()> {
+    let mut c = ler(store, id)?;
+    c.cor = cor;
+    c.alterado_em = agora_ms;
+    gravar_json(store, &c)
+}
+
+/// Como a `vista`, é só o jeito de olhar: `alterado_em` não muda.
+pub fn definir_lateral(store: &Store, id: Uuid, lateral: bool) -> Result<()> {
+    let mut c = ler(store, id)?;
+    c.lateral = lateral;
+    gravar_json(store, &c)
+}
+
+/// Deixa o caderno com `quantas` folhas. As novas entram no fim, em branco, do tamanho e com o papel
+/// da última. Para menos, só saem folhas em branco do fim: página de PDF nunca sai. Quem chama
+/// garante que não há tinta nas que saem. Folha vazia não é edição: `alterado_em` não muda.
+pub fn definir_folhas(store: &Store, id: Uuid, quantas: usize) -> Result<Caderno> {
+    let mut c = ler(store, id)?;
+    let (Tipo::Folhas, Some(ultima)) = (c.tipo, c.paginas.last().cloned()) else {
+        return Err(Error::Invalid("o caderno não tem folhas".into()));
+    };
+    if !(1..=FOLHAS_MAX).contains(&quantas) {
+        return Err(Error::Invalid("número de folhas fora do limite".into()));
+    }
+    while c.paginas.len() > quantas && c.paginas.last().is_some_and(|p| p.branca) {
+        c.paginas.pop();
+    }
+    if c.paginas.len() < quantas {
+        let nova = Pagina {
+            papel: ultima.papel,
+            ..Pagina::em_branco(ultima.largura, ultima.altura)
+        };
+        c.paginas.resize(quantas, nova);
+    }
+    gravar_json(store, &c)?;
+    Ok(c)
 }
 
 /// Guarda onde a pessoa estava olhando. Olhar não é editar: `alterado_em` não muda.
@@ -426,12 +554,16 @@ mod tests {
         (d, s)
     }
 
+    fn criar_infinita(s: &Store, titulo: &str, agora: u64) -> Result<Caderno> {
+        criar(s, titulo, Tipo::Infinita, Papel::Pontilhado, agora)
+    }
+
     #[test]
     fn cria_lista_e_renomeia() {
         let (_d, s) = store();
         assert!(listar(&s).unwrap().is_empty());
-        let a = criar(&s, " Aula ", 10).unwrap();
-        let b = criar(&s, "", 20).unwrap();
+        let a = criar_infinita(&s, " Aula ", 10).unwrap();
+        let b = criar_infinita(&s, "", 20).unwrap();
         assert_eq!(a.titulo, "Aula");
         let ids = |s: &Store| listar(s).unwrap().iter().map(|c| c.id).collect::<Vec<_>>();
         assert_eq!(ids(&s), [b.id, a.id]);
@@ -447,7 +579,7 @@ mod tests {
     #[test]
     fn olhar_nao_muda_a_data_e_vista_invalida_e_recusada() {
         let (_d, s) = store();
-        let c = criar(&s, "a", 10).unwrap();
+        let c = criar_infinita(&s, "a", 10).unwrap();
         let v = Vista {
             x: 1.5,
             y: -2.0,
@@ -498,9 +630,83 @@ mod tests {
         std::fs::write(pasta(&s, id).join("caderno.json"), json).unwrap();
         let c = ler(&s, id).unwrap();
         assert_eq!(c.paginas, [Pagina::nova(800.0, 1000.0)]);
+        assert_eq!((c.tipo, c.cor), (Tipo::Folhas, Cor::Branca));
         // o que não se usa não vai para o arquivo
         let v = serde_json::to_string(&c.paginas).unwrap();
         assert_eq!(v, r#"[{"largura":800.0,"altura":1000.0}]"#);
+    }
+
+    #[test]
+    fn caderno_da_versao_2_ganha_o_tipo_uma_vez_so() {
+        let (_d, s) = store();
+        let grava = |paginas: &str| {
+            let id = Uuid::new_v4();
+            std::fs::create_dir_all(pasta(&s, id)).unwrap();
+            let json = format!(
+                r#"{{"version":2,"id":"{id}","titulo":"","criadoEm":5,"alteradoEm":6,
+                "papel":"pautado"{paginas}}}"#
+            );
+            std::fs::write(pasta(&s, id).join("caderno.json"), json).unwrap();
+            id
+        };
+        let infinita = ler(&s, grava("")).unwrap();
+        assert_eq!(
+            (infinita.tipo, infinita.cor, infinita.papel),
+            (Tipo::Infinita, Cor::Tema, Papel::Pautado)
+        );
+        let id = grava(r#","paginas":[{"largura":800.0,"altura":1000.0,"branca":true}]"#);
+        assert_eq!(ler(&s, id).unwrap().cor, Cor::Branca);
+        // depois de gravado na versão nova, a escolha da pessoa não é desfeita ao reler
+        definir_cor(&s, id, Cor::Escura, 9).unwrap();
+        let c = ler(&s, id).unwrap();
+        assert_eq!((c.version, c.cor), (VERSAO_ATUAL, Cor::Escura));
+    }
+
+    #[test]
+    fn tipo_e_cor_desconhecidos_mostram_tudo() {
+        let de = |s| serde_json::from_str::<Tipo>(s).unwrap();
+        assert_eq!(de("\"espiral\""), Tipo::Infinita);
+        assert_eq!(de("\"rolagem\""), Tipo::Rolagem);
+        assert_eq!(serde_json::from_str::<Cor>("\"anil\"").unwrap(), Cor::Tema);
+        assert_eq!(serde_json::to_string(&Tipo::Folhas).unwrap(), "\"folhas\"");
+        assert_eq!(serde_json::to_string(&Cor::Branca).unwrap(), "\"branca\"");
+    }
+
+    #[test]
+    fn folhas_crescem_pela_ultima_e_so_encolhem_ate_o_pdf() {
+        let (_d, s) = store();
+        let c = criar(&s, "", Tipo::Folhas, Papel::Pautado, 5).unwrap();
+        assert_eq!(c.paginas, [Pagina::em_branco(794.0, 1123.0)]);
+        assert_eq!(definir_folhas(&s, c.id, 3).unwrap().paginas.len(), 3);
+        assert_eq!(definir_folhas(&s, c.id, 1).unwrap().paginas.len(), 1);
+        for n in [0, FOLHAS_MAX + 1] {
+            assert!(definir_folhas(&s, c.id, n).is_err());
+        }
+
+        let pdf = vec![Pagina::nova(800.0, 1000.0), Pagina::nova(600.0, 500.0)];
+        let c = criar_com_pdf(&s, "", b"%PDF".to_vec(), pdf, 5).unwrap();
+        let p = definir_folhas(&s, c.id, 3).unwrap().paginas;
+        assert_eq!(p[2], Pagina::em_branco(600.0, 500.0));
+        assert_eq!(definir_folhas(&s, c.id, 1).unwrap().paginas.len(), 2);
+
+        let c = criar(&s, "", Tipo::Rolagem, Papel::Liso, 5).unwrap();
+        assert!(definir_folhas(&s, c.id, 2).is_err());
+    }
+
+    #[test]
+    fn mudar_o_papel_vale_para_todas_as_folhas() {
+        let (_d, s) = store();
+        let c = criar(&s, "", Tipo::Folhas, Papel::Liso, 5).unwrap();
+        let mut com = c.clone();
+        com.paginas[0].papel = Some(Papel::Pautado);
+        gravar_json(&s, &com).unwrap();
+        assert_eq!(
+            ler(&s, c.id).unwrap().paginas[0].papel,
+            Some(Papel::Pautado)
+        );
+        definir_papel(&s, c.id, Papel::Quadriculado, 9).unwrap();
+        let c = ler(&s, c.id).unwrap();
+        assert_eq!((c.papel, c.paginas[0].papel), (Papel::Quadriculado, None));
     }
 
     #[test]
@@ -513,8 +719,8 @@ mod tests {
     #[test]
     fn lixeira_restaura_e_so_apaga_o_vencido() {
         let (d, s) = store();
-        let a = criar(&s, "a", 1).unwrap();
-        let b = criar(&s, "b", 1).unwrap();
+        let a = criar_infinita(&s, "a", 1).unwrap();
+        let b = criar_infinita(&s, "b", 1).unwrap();
         excluir(&s, a.id, 100).unwrap();
         assert_eq!(listar(&s).unwrap().len(), 1);
         assert_eq!(restaurar(&s, a.id).unwrap().titulo, "a");
@@ -530,9 +736,9 @@ mod tests {
     #[test]
     fn json_ilegivel_ou_do_futuro_nao_derruba_a_lista() {
         let (_d, s) = store();
-        let a = criar(&s, "a", 1).unwrap();
-        let b = criar(&s, "b", 1).unwrap();
-        criar(&s, "c", 1).unwrap();
+        let a = criar_infinita(&s, "a", 1).unwrap();
+        let b = criar_infinita(&s, "b", 1).unwrap();
+        criar_infinita(&s, "c", 1).unwrap();
         std::fs::write(pasta(&s, a.id).join("caderno.json"), "{").unwrap();
         let futuro = Caderno {
             version: VERSAO_ATUAL + 1,

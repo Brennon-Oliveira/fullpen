@@ -77,10 +77,20 @@ pub struct Parte {
     pub area: [f64; 4],
 }
 
+/// O desenho impresso na folha.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Modelo {
+    Liso,
+    Pautado,
+    /// Existe, mas não sabemos desenhar.
+    Outro,
+}
+
 pub struct Folha {
     pub largura: f64,
     pub altura: f64,
     pub escura: bool,
+    pub modelo: Modelo,
     pub partes: Vec<Parte>,
     pub tracos: Vec<Traco>,
 }
@@ -93,6 +103,8 @@ pub struct Fora {
     pub tracos: u32,
     pub folhas: u32,
     pub pdfs: u32,
+    /// Folhas com um modelo que o Fullpen não tem: vieram lisas.
+    pub modelos: u32,
 }
 
 pub struct Nota {
@@ -245,10 +257,14 @@ pub fn ler(bytes: &[u8]) -> Result<Nota> {
         if pagina::tracos(&b, &nomes, &mut tracos, &mut fora).is_none() {
             fora.folhas += 1; // veio pela metade
         }
+        if c.modelo == Modelo::Outro {
+            fora.modelos += 1;
+        }
         folhas.push(Folha {
             largura: c.largura,
             altura: c.altura,
             escura: c.escura,
+            modelo: c.modelo,
             partes: c.partes,
             tracos,
         });
