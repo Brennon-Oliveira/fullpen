@@ -25,4 +25,8 @@ export const topMenus: TopMenu[] = [
       { label: () => t("menu.view.theme"), items: THEME_PREFERENCES.map((p) => ({ command: `view.theme.${p}` })) },
     ],
   },
+  {
+    label: () => t("menu.help.title"),
+    items: [{ command: "app.update" }, { command: "app.changelog" }],
+  },
 ];

@@ -12,5 +12,10 @@
   ],
   "ignore": [
     "ui/public/gerado"
-  ]
+  ],
+  "release": {
+    "repo": "Brennon-Oliveira/fullpen-releases",
+    "keyPath": "~/.tauri/fullpen.key",
+    "keyHasPassword": true
+  }
 }

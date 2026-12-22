@@ -6,6 +6,7 @@
 // gera aviso de código morto.
 pub mod commands;
 pub mod dev;
+pub mod embedded_notes;
 pub mod error;
 pub mod instancia_unica;
 pub mod janelas;
@@ -18,20 +19,29 @@ use state::AppState;
 
 pub fn run() {
     let store = dev::open_store().expect("diretório de dados indisponível");
-    if let Err(err) = store.note_running_version(env!("CARGO_PKG_VERSION")) {
-        eprintln!("não foi possível registrar a versão em execução: {err}");
-    }
+    let previous_version = store.previous_version();
+    let just_updated = store
+        .note_running_version(env!("CARGO_PKG_VERSION"))
+        .unwrap_or_else(|err| {
+            eprintln!("não foi possível registrar a versão em execução: {err}");
+            false
+        });
 
     let builder = tauri::Builder::default();
     // a instância única precisa vir antes de qualquer outro plugin
     let builder = builder.plugin(instancia_unica::plugin());
     let builder = builder.plugin(tauri_plugin_opener::init());
-    // [PONTO DE EXTENSÃO] demais plugins (updater, os...).
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    // [PONTO DE EXTENSÃO] demais plugins (os...).
 
     builder
         .manage(AppState::new(store))
         .manage(instancia_unica::OpenPaths::from_process_args())
         .manage(janelas::JanelasState::default())
+        .manage(commands::updater::UpdaterState::new(
+            previous_version,
+            just_updated,
+        ))
         .setup(|app| {
             janelas::restore_windows(app.handle())?;
             Ok(())

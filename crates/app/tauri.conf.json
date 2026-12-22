@@ -50,6 +50,18 @@
         "displayLanguageSelector": false,
         "installerHooks": "windows/hooks.nsh"
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PENDENTE: cole aqui o conteúdo de fullpen.key.pub",
+      "endpoints": [
+        "https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

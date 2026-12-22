@@ -2,6 +2,7 @@
 
 pub mod app_info;
 pub mod atomic;
+pub mod changelog;
 pub mod error;
 pub mod migrate;
 pub mod model;

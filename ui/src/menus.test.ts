@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close: () => Promise.resolve() }) }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom: () => Promise.resolve() }) }));
 
+import { registerAtualizacaoCommands } from "./atualizacao";
 import { findShortcutConflicts, getCommand } from "./commands";
 import { registerBaseCommands } from "./commands-base";
 import { type MenuSpec, referencedCommands, resolveMenu } from "./menubar";
@@ -15,6 +16,7 @@ const viewItems = (): MenuItem[] => resolveMenu((topMenus[1]?.items ?? []) as Me
 describe("menus e comandos base", () => {
   beforeAll(() => {
     registerBaseCommands();
+    registerAtualizacaoCommands();
   });
 
   it("todo comando citado nos menus existe no registro", () => {

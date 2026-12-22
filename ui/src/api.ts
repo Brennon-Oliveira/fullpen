@@ -22,6 +22,18 @@ export interface WindowInfo {
   title: string;
 }
 
+/** Versão nova encontrada. `notes` é texto puro. */
+export interface UpdateInfo {
+  version: string;
+  current: string;
+  notes: string | null;
+}
+
+export interface Notes {
+  version: string;
+  markdown: string;
+}
+
 export const api = {
   /** Abre um endereço no navegador padrão (só esquemas permitidos pelo Rust). */
   openUrl: (url: string) => call<void>("open_url", { url }),
@@ -44,6 +56,12 @@ export const api = {
     call<string>("drop_tab", { tab, x, y, gx, gy }),
   dragAccept: (accept: boolean) => call<void>("drag_accept", { accept }),
   windowReady: () => call<void>("window_ready"),
+
+  checkUpdate: () => call<UpdateInfo | null>("check_update"),
+  downloadUpdate: () => call<void>("download_update"),
+  installUpdate: () => call<void>("install_update"),
+  startupReleaseNotes: () => call<Notes | null>("startup_release_notes"),
+  openChangelog: () => call<Notes>("open_changelog"),
 
   // um método por comando novo, na mesma ordem do `generate_handler!`:
   // tarefaListar: () => call<Tarefa[]>("tarefa_listar"),

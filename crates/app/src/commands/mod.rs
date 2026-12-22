@@ -7,6 +7,7 @@
 pub mod instancia_unica;
 pub mod janelas;
 pub mod system;
+pub mod updater;
 // [PONTO DE EXTENSÃO] `pub mod <assunto>;` das features e módulos
 
 /// Lista de comandos entregue a `invoke_handler`.
@@ -29,6 +30,12 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         janelas::drop_tab,
         janelas::drag_accept,
         janelas::window_ready,
+        updater::check_update,
+        updater::download_update,
+        updater::install_update,
+        updater::release_notes,
+        updater::startup_release_notes,
+        updater::open_changelog,
         // [PONTO DE EXTENSÃO] `assunto::comando,` das features e módulos
     ]
 }

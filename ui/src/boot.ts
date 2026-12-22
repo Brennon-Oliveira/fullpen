@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
 import { APP_NAME } from "./app-info";
+import { iniciarAtualizacao, registerAtualizacaoCommands } from "./atualizacao";
 import { setCommandErrorHandler } from "./commands";
 import { registerBaseCommands } from "./commands-base";
 import { markDevBuild } from "./dev-mark";
@@ -36,6 +37,7 @@ export async function boot(): Promise<void> {
     .catch(() => {});
 
   registerBaseCommands();
+  registerAtualizacaoCommands();
   // registerTarefasCommands(); // a primeira funcionalidade registra os seus comandos aqui
   setCommandErrorHandler((_id, err) => showToast(errorMessage(err), "error"));
 
@@ -67,5 +69,8 @@ export async function boot(): Promise<void> {
 
   // a reserva (`spare-*`) se mostra só quando recebe um item
   if (!getCurrentWindow().label.startsWith("spare-")) await api.windowReady();
-  if (getCurrentWindow().label === "main") setTimeout(() => void api.prewarm().catch(() => {}), 1500);
+  if (getCurrentWindow().label === "main") {
+    setTimeout(() => void api.prewarm().catch(() => {}), 1500);
+    iniciarAtualizacao();
+  }
 }

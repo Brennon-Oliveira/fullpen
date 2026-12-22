@@ -1,7 +1,15 @@
 {
   "menu": {
-    "file": { "title": "Arquivo" },
-    "view": { "title": "Exibir", "theme": "Tema" }
+    "file": {
+      "title": "Arquivo"
+    },
+    "view": {
+      "title": "Exibir",
+      "theme": "Tema"
+    },
+    "help": {
+      "title": "Ajuda"
+    }
   },
   "commands": {
     "exit": "Sair",
@@ -13,7 +21,9 @@
       "system": "Seguir o sistema",
       "light": "Claro",
       "dark": "Escuro"
-    }
+    },
+    "atualizar": "Verificar atualizações",
+    "historico": "Histórico de versões"
   },
   "palette": {
     "placeholderItems": "Buscar… (> comandos, : linha, @ símbolo)",
@@ -46,5 +56,14 @@
     "no_data_dir": "Não foi possível encontrar a pasta de dados do aplicativo.",
     "internal": "Algo deu errado por dentro. Tente novamente.",
     "unknown": "Algo deu errado."
+  },
+  "atualizacao": {
+    "emDia": "Você já tem a versão mais recente.",
+    "disponivel": "Versão {{versao}} disponível",
+    "instalar": "Atualizar agora",
+    "depois": "Depois",
+    "baixando": "Baixando a atualização…",
+    "novidades": "Novidades da versão {{versao}}",
+    "fechar": "Fechar"
   }
 }
