@@ -5,6 +5,7 @@
 // Módulos e features acrescentam o seu `pub mod` e as suas linhas na lista.
 
 pub mod cadernos;
+pub mod escrita;
 pub mod instancia_unica;
 pub mod janelas;
 pub mod system;
@@ -56,6 +57,8 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         cadernos::miniatura_ler,
         cadernos::miniatura_gravar,
         cadernos::pdf_bloco,
+        escrita::escrita_procurar,
+        escrita::escrita_converter,
         // [PONTO DE EXTENSÃO] `assunto::comando,` das features e módulos
     ]
 }

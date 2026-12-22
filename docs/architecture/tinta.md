@@ -100,9 +100,28 @@ Não vêm: texto digitado, imagens e áudio. Objetos que não são tinta, traço
 
 Para conferir com notas de verdade (só mostra contagens): `FULLPEN_AMOSTRAS=<pasta com .sdocx> cargo test --release -p fullpen-core -- --ignored --nocapture amostras`.
 
+## Ler a escrita: pesquisar e converter
+
+Quem reconhece é o próprio Windows (`Windows.UI.Input.Inking.Analysis.InkAnalyzer`): sem rede e sem nada a distribuir junto. Sem um reconhecedor instalado, só os títulos são pesquisados e a interface avisa.
+
+**Em segundo plano** (`crates/app/src/escrita.rs`): um fio só passa pelos cadernos atrasados ao abrir o app e pelos que mudam depois. Ele espera 2,5 s sem traço novo, inclusive entre um bloco e outro, porque reconhecer ocupa o processador. Ao terminar um caderno, emite `escrita-lida`.
+
+**Em blocos** (`crates/core/src/escrita.rs`): a tinta é cortada numa grade fixa de 400 unidades de altura, sem partir linha, e cada bloco guarda a marca dos traços que tinha. Numa edição só o bloco mexido é relido. Medido com uma nota de 3.480 traços: 9 s para ler tudo, menos de 1 s por bloco, com a mesma qualidade de ler de uma vez.
+
+O que o reconhecedor exige, descoberto medindo:
+
+- Os traços vão na **ordem em que foram escritos**. Ordenados por posição, a leitura piora muito e demora mais.
+- O tamanho da letra importa: a 1/10 ou 12 vezes o comum, a leitura se perde. `escala_de_leitura` traz a letra para o tamanho comum.
+- O **idioma é o do teclado ativo no fio** que cria o analisador. Por isso cada leitura roda num fio novo, que nasce no idioma padrão do Windows: com um teclado russo ligado na janela, a nota inteira sairia em cirílico.
+- O marca-texto fica de fora.
+
+**A pesquisa** ignora maiúsculas, acentos e pontuação, e aceita pedaço de palavra. Como a leitura erra, valem também as outras leituras que o Windows sugere para cada palavra e, em termos de 5 letras ou mais, uma ou duas letras diferentes (`parecido`). Número só casa exato: trocar um algarismo é outro valor.
+
+**Na tela**: `pesquisa.ts` (biblioteca), `localizar.ts` (dentro do caderno, com o trecho realçado na `.moldura`) e `converter.ts` (laço, conferir e copiar). A conversão não muda a página.
+
 ## Em disco
 
-Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` (e `documento-2.pdf`... se a nota importada tinha mais de um) e `miniatura`.
+Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` (e `documento-2.pdf`... se a nota importada tinha mais de um) e `miniatura`. Há também `escrita`, o texto lido da tinta: é derivado, e pode ser apagado que o app o refaz.
 
 **`tinta` é a exceção à regra de `write_atomic`.** É um diário só com acréscimos: regravar o caderno a cada traço custaria cada vez mais. Cada registro tem tamanho e CRC; uma queda no meio só perde a cauda, a leitura para no primeiro registro inválido, guarda o arquivo defeituoso como `.corrupt` e reescreve o limpo com `write_atomic`. O formato está descrito no topo de `tinta.rs` e tem o par em `traco.ts`: mudou um, mude o outro e a assinatura `FPTINTA1`.
 
@@ -122,11 +141,12 @@ O Samsung Notes para Windows (4.3) foi estudado como referência, por nomes de m
 
 | Crate | Uso |
 |---|---|
-| `windows` | `Windows.Data.Pdf`; mesma versão que o Tauri já traz |
+| `windows` | `Windows.Data.Pdf` e o reconhecedor de escrita; mesma versão que o Tauri já traz |
+| `windows-collections` | As listas que essa API recebe; já vinha com `windows` |
 | `crc32fast` | Integridade do diário |
 | `zip` | Abrir o `.sdocx`; o atualizador do Tauri já o traz |
 | `tauri-plugin-dialog` | Escolher o que importar; chamado só pelo Rust, sem permissão em `capabilities/` |
 
 ## Ainda não existe
 
-Reconhecimento de escrita, exportar o PDF anotado e nível de detalhe para cadernos muito maiores que os já medidos.
+Contas e fórmulas escritas à mão, trocar a letra por texto na própria página, exportar o PDF anotado e nível de detalhe para cadernos muito maiores que os já medidos.

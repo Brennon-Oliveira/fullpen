@@ -53,6 +53,7 @@ export const MENU_MAIS: MenuSpec[] = [
     label: () => t("menu.view.corPapel"),
     items: ["branca", "escura", "tema"].map((c) => ({ command: `cor-papel.${c}` })),
   },
+  { command: "caderno.procurar" },
   { command: "folha.lateral" },
   { command: "folha.acrescentar" },
   "sep",
@@ -82,7 +83,12 @@ export class Barra {
     this.el.className = "barra";
     this.cores.className = this.larguras.className = "grupo";
     this.selecao.className = "grupo";
-    this.selecao.append(deComando("duplicar", "folha.duplicar"), deComando("lixeira", "folha.apagar"), separador());
+    this.selecao.append(
+      deComando("texto", "folha.converter"),
+      deComando("duplicar", "folha.duplicar"),
+      deComando("lixeira", "folha.apagar"),
+      separador(),
+    );
     this.el.append(
       ...FERRAMENTAS.map((f) => {
         const b = deComando(f, `ferramenta.${f}`);

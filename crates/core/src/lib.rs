@@ -5,6 +5,7 @@ pub mod atomic;
 pub mod cadernos;
 pub mod changelog;
 pub mod error;
+pub mod escrita;
 pub mod importar;
 pub mod migrate;
 pub mod model;

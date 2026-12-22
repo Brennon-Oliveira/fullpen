@@ -1,4 +1,4 @@
-import type { Camera } from "./camera";
+import { type Camera, limitarEscala } from "./camera";
 import type { Folha } from "./paginas";
 import type { Caixa } from "./traco";
 
@@ -75,6 +75,28 @@ export function chegarRolando(de: Folha, para: Folha, c: Camera, lado: -1 | 1, w
   const x = c.x + para.x + para.largura / 2 - (de.x + de.largura / 2);
   const y = lado < 0 ? para.y + para.altura : para.y - h / c.escala;
   return limitar({ x, y, escala: c.escala }, caixaDe(para), w, h);
+}
+
+/**
+ * A câmera que mostra um trecho escrito no meio da tela, na escala em que se está, a não ser que
+ * nela a letra ficasse ilegível ou maior que a tela. `c` de volta se ele já está bem à vista.
+ */
+export function mostrarTrecho(c: Camera, caixa: Caixa, w: number, h: number): Camera {
+  const [x0, y0, x1, y1] = caixa;
+  const altura = Math.max(1, y1 - y0);
+  const largura = Math.max(1, x1 - x0);
+  const px = altura * c.escala;
+  let escala = c.escala;
+  if (px < 12) escala = 28 / altura;
+  if (px > h / 2 || largura * c.escala > w * 0.9) escala = Math.min(h / 4 / altura, (w * 0.6) / largura);
+  escala = limitarEscala(escala);
+  const dentro =
+    (x0 - c.x) * escala > MARGEM &&
+    (x1 - c.x) * escala < w - MARGEM &&
+    (y0 - c.y) * escala > TOPO + 48 &&
+    (y1 - c.y) * escala < h - 60;
+  if (escala === c.escala && dentro) return c;
+  return { x: (x0 + x1) / 2 - w / 2 / escala, y: (y0 + y1) / 2 - h / 2 / escala, escala };
 }
 
 /** Para que lado passar ao soltar: `fora` são os px além da borda da folha (positivo, para a próxima). */

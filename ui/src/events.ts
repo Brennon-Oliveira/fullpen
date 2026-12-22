@@ -1,6 +1,9 @@
 import type { EventCallback, UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
+/** Para todas as janelas: a escrita de um caderno acabou de ser lida. O dado é a id dele. */
+export const ESCRITA_LIDA = "escrita-lida";
+
 /**
  * Ouve um evento endereçado a ESTA janela (`emit_to`/`emitTo`). O `listen` global do Tauri recebe
  * também os eventos endereçados a outras janelas: usá-lo para `tab-incoming`, `drag-over`, `pv-text`

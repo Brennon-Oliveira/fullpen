@@ -40,6 +40,8 @@ pub enum IpcError {
     },
     /// Arquivo que não é PDF nem nota do Samsung Notes.
     UnsupportedFile,
+    /// O Windows não tem o reconhecimento de escrita à mão de nenhum idioma.
+    HandwritingUnavailable,
     Internal {
         detail: String,
     },

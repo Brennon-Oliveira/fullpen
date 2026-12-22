@@ -5,7 +5,8 @@
 //! - `tinta`: o diário de traços (`tinta.rs`);
 //! - `documento.pdf`: cópia do PDF anotado, se houver (`documento-2.pdf` em diante quando uma nota
 //!   importada usa mais de um). O original nunca é tocado;
-//! - `miniatura`: imagem da biblioteca, feita pela interface.
+//! - `miniatura`: imagem da biblioteca, feita pela interface;
+//! - `escrita`: o texto lido da tinta (`escrita.rs`), que pode ser refeito a qualquer hora.
 //!
 //! Excluir move a pasta para `<raiz>/lixeira/<instante>-<id>`; `esvaziar_lixeira` apaga de vez o que
 //! passou do prazo. O relógio nunca é lido aqui: quem chama passa `agora_ms`.

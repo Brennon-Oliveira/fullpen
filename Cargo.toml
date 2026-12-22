@@ -32,8 +32,10 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 
-# PDF pela API do sistema; a mesma versão que o Tauri já usa (docs/architecture/tinta.md)
-windows = { version = "0.62", features = ["Data_Pdf", "Foundation", "Graphics_Imaging", "Storage_Streams"] }
+# PDF e reconhecimento de escrita pela API do sistema; a mesma versão que o Tauri já usa (docs/architecture/tinta.md)
+windows = { version = "0.62", features = ["Data_Pdf", "Foundation", "Foundation_Collections", "Graphics_Imaging", "Storage_Streams", "UI_Input_Inking", "UI_Input_Inking_Analysis"] }
+# as listas que essa API recebe; é a versão que o próprio `windows` usa
+windows-collections = "0.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

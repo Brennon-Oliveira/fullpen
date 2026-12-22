@@ -20,6 +20,8 @@ export const CORES_PAPEL: readonly CorPapel[] = ["branca", "escura", "tema"];
 /** Num campo de texto, Ctrl + Z e companhia são do campo; com um diálogo aberto, a folha não reage. */
 const livre = () =>
   !document.querySelector("dialog[open]") && !document.activeElement?.matches("input:not([type=color]), textarea");
+/** O campo da procura convive com a folha: as ferramentas seguem ligadas enquanto ele tem o foco. */
+const naProcura = () => document.activeElement?.closest(".localizar") != null;
 
 /** `tela` é função: os comandos são registrados antes de a tela existir. */
 export function registerCadernosCommands(tela: () => Tela | null): void {
@@ -34,10 +36,11 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
         if (x) await run(x);
       },
     });
-  const naFolha = (cond: (x: Tela) => boolean = () => true) => ({
+  /** `doCampo`: o atalho também serve ao campo de texto, e nele o campo tem a vez. */
+  const naFolha = (cond: (x: Tela) => boolean = () => true, doCampo = false) => ({
     when: () => {
       const x = tela();
-      return x?.aberto === true && livre() && cond(x);
+      return x?.aberto === true && (livre() || (!doCampo && naProcura())) && cond(x);
     },
   });
 
@@ -50,13 +53,22 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   def("aba.proxima", "proxima", (x) => x.proxima(), { shortcut: "Mod+Tab" });
   def("aba.biblioteca", "biblioteca", (x) => x.ativar(null), { shortcut: "Mod+B" });
 
+  // com um campo em foco também vale: Ctrl + F volta para o da procura
+  def("caderno.procurar", "procurar", (x) => x.procurar(), {
+    shortcut: "Mod+F",
+    when: () => tela() !== null && !document.querySelector("dialog[open]"),
+  });
+  const procurando = { when: () => tela()?.localizar.aberto === true };
+  def("folha.achar-proximo", "acharProximo", (x) => x.localizar.andar(1), { shortcut: "F3", ...procurando });
+  def("folha.achar-anterior", "acharAnterior", (x) => x.localizar.andar(-1), { shortcut: "Shift+F3", ...procurando });
+
   def("folha.desfazer", "desfazer", (x) => x.doc?.desfazer(), {
     shortcut: "Mod+Z",
-    ...naFolha((x) => x.doc?.podeDesfazer === true),
+    ...naFolha((x) => x.doc?.podeDesfazer === true, true),
   });
   def("folha.refazer", "refazer", (x) => x.doc?.refazer(), {
     shortcut: "Mod+Y",
-    ...naFolha((x) => x.doc?.podeRefazer === true),
+    ...naFolha((x) => x.doc?.podeRefazer === true, true),
   });
   const comSelecao = naFolha((x) => x.editor.temSelecao);
   def(
@@ -66,9 +78,10 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
       escolher("laco");
       x.editor.selecionarTudo();
     },
-    { shortcut: "Mod+A", ...naFolha() },
+    { shortcut: "Mod+A", ...naFolha(undefined, true) },
   );
   def("folha.duplicar", "duplicar", (x) => x.editor.duplicarSelecao(), { shortcut: "Mod+D", ...comSelecao });
+  def("folha.converter", "converter", (x) => x.converterSelecao(), { shortcut: "Mod+T", ...comSelecao });
   def("folha.apagar", "apagar", (x) => x.editor.apagarSelecao(), { shortcut: "Delete", ...comSelecao });
   def("folha.desselecionar", "desselecionar", (x) => x.editor.selecionar([]), { shortcut: "Escape", ...comSelecao });
 

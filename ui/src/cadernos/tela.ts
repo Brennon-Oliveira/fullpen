@@ -2,7 +2,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Caderno, type CorPapel, type Papel } from "../api";
 import { abrirDialogo } from "../dialogo";
-import { listenHere } from "../events";
+import { ESCRITA_LIDA, listenHere } from "../events";
 import { registrarGravacao } from "../gravacoes";
 import { watchOpenPaths } from "../open-paths";
 import { type MenuItem, showMenu } from "../popup";
@@ -11,10 +11,13 @@ import { errorMessage, t } from "../texto";
 import { showToast } from "../toast";
 import { BarraAbas } from "./abas";
 import { Barra } from "./barra";
-import { Biblioteca, nomeDe } from "./biblioteca";
+import { Biblioteca } from "./biblioteca";
+import { mostrarTexto } from "./converter";
 import { Editor } from "./editor";
 import { instalarEncerramento } from "./encerrar";
 import { importavel, nomeDoArquivo, oQueFicouDeFora } from "./importar";
+import { Localizar } from "./localizar";
+import { nomeDe } from "./nomes";
 import { perguntarCaderno } from "./novo-caderno";
 import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
 
@@ -28,6 +31,7 @@ const erro = (err: unknown) => void showToast(errorMessage(err), "error");
 /** A janela de cadernos: abas, biblioteca e folha. Uma por janela do app. */
 export class Tela {
   readonly editor: Editor;
+  readonly localizar: Localizar;
   private readonly barra: Barra;
   private readonly abasEl: BarraAbas;
   private readonly biblioteca: Biblioteca;
@@ -52,7 +56,23 @@ export class Tela {
       folhas: (n) => void this.atual?.gravarFolhas(n).catch(erro),
     });
     this.barra = new Barra(this.editor);
+    this.localizar = new Localizar({
+      procurar: async (consulta) => {
+        const id = this.atual?.caderno.id;
+        return id ? api.escritaProcurar(consulta, id) : null;
+      },
+      realcar: (caixas, atual, ir) => this.editor.realcar(caixas, atual, ir),
+      falhou: erro,
+    });
     this.biblioteca = new Biblioteca({
+      irPara: (c, consulta, lugar) =>
+        void this.abrir(c)
+          .then(() => {
+            // aberto noutra janela, é ela que veio à frente
+            if (this.atual?.caderno.id === c.id) this.localizar.abrir(consulta, lugar);
+          })
+          .catch(erro),
+      falhou: erro,
       abrir: (c) => void this.abrir(c).catch(erro),
       novo: () => void this.novo().catch(erro),
       importar: () => void this.escolherArquivos().catch(erro),
@@ -82,7 +102,10 @@ export class Tela {
       },
     });
     this.folha.className = "area-folha";
-    this.folha.append(this.editor.el, this.barra.el, this.barra.zoom);
+    this.folha.append(this.editor.el, this.barra.el, this.barra.zoom, this.localizar.el);
+    for (const ev of ["focusin", "focusout"]) this.localizar.el.addEventListener(ev, () => this.barra.atualizar());
+    // escrever tira o foco do campo da procura: Ctrl + Z e as teclas voltam a ser da folha
+    this.editor.el.addEventListener("pointerdown", () => (document.activeElement as HTMLElement | null)?.blur(), true);
     raiz.classList.add("cadernos");
     raiz.replaceChildren(this.abasEl.el, this.biblioteca.el, this.folha);
     registrarGravacao(() => this.guardarAtual());
@@ -112,6 +135,10 @@ export class Tela {
     await listenHere<string>("caderno-ativar", ({ payload }) => {
       const a = this.abas.find((x) => x.caderno === payload);
       if (a) void this.ativar(a.id);
+    });
+    await listenHere<string>(ESCRITA_LIDA, ({ payload }) => {
+      if (this.ativa === null) this.biblioteca.pesquisa.refazer();
+      else if (this.atual?.caderno.id === payload) this.localizar.refazer();
     });
     await getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (payload.type !== "leave") this.raiz.classList.toggle("soltar-arquivo", payload.type !== "drop");
@@ -178,6 +205,7 @@ export class Tela {
   async ativar(id: string | null): Promise<void> {
     if (id !== null && id === this.ativa && this.aberto) return;
     this.deixarAtual();
+    this.localizar.fechar();
     this.ativa = id;
     this.mostrar();
     const a = this.aba(id);
@@ -302,6 +330,35 @@ export class Tela {
         clearTimeout(espera);
         fechar();
       }
+    }
+  }
+
+  // ---- escrita ----
+
+  procurar(): void {
+    if (this.aberto) this.localizar.abrir();
+    else this.biblioteca.pesquisa.focar();
+  }
+
+  /** Lê o que está no laço e mostra o texto para conferir e copiar. */
+  async converterSelecao(): Promise<void> {
+    const s = this.atual;
+    const ids = this.editor.idsDaSelecao;
+    if (!s || ids.length === 0) return;
+    let fechar = () => {};
+    const espera = setTimeout(() => {
+      fechar = showToast(t("cadernos.lendo"), "info", 600_000);
+    }, 400);
+    try {
+      await s.gravador.gravar(); // o Rust lê os traços do disco
+      const texto = await api.escritaConverter(s.caderno.id, ids);
+      if (texto.trim()) mostrarTexto(texto);
+      else showToast(t("cadernos.semEscrita"));
+    } catch (err) {
+      erro(err);
+    } finally {
+      clearTimeout(espera);
+      fechar();
     }
   }
 

@@ -8,6 +8,7 @@
 // Tinta, miniatura e blocos de PDF atravessam a ponte em binário (`Request` e `Response`), sem JSON.
 
 use crate::error::{IpcError, IpcResult};
+use crate::escrita::Leitor;
 use crate::lock::lock;
 use crate::pdf::{Documento, Pdfs, Recorte};
 use crate::state::AppState;
@@ -24,7 +25,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
 
-static ARQUIVOS: Mutex<()> = Mutex::new(());
+pub(crate) static ARQUIVOS: Mutex<()> = Mutex::new(());
 
 /// Evento para a janela que já mostra um caderno: ative a aba dele (o dado é a id do caderno).
 pub const EVENTO_ATIVAR: &str = "caderno-ativar";
@@ -36,7 +37,7 @@ pub fn agora_ms() -> u64 {
         .unwrap_or(0)
 }
 
-async fn em_segundo_plano<T: Send + 'static>(
+pub(crate) async fn em_segundo_plano<T: Send + 'static>(
     app: AppHandle,
     f: impl FnOnce(&AppHandle) -> IpcResult<T> + Send + 'static,
 ) -> IpcResult<T> {
@@ -145,7 +146,9 @@ pub async fn caderno_excluir(app: AppHandle, pdfs: State<'_, Pdfs>, id: String) 
 #[tauri::command]
 pub async fn caderno_restaurar(app: AppHandle, id: String) -> IpcResult<Caderno> {
     let id = parse_id(&id)?;
-    nos_arquivos(app, move |s| nucleo::restaurar(s, id)).await
+    let c = nos_arquivos(app.clone(), move |s| nucleo::restaurar(s, id)).await?;
+    app.state::<Leitor>().mexeu(id)?;
+    Ok(c)
 }
 
 /// O caderno de um arquivo importado e o que não veio com ele.
@@ -210,7 +213,9 @@ fn importar_em(store: &Store, caminho: &Path) -> IpcResult<Importado> {
 #[tauri::command]
 pub async fn caderno_importar(app: AppHandle, caminho: String) -> IpcResult<Importado> {
     em_segundo_plano(app, move |app| {
-        importar_em(&app.state::<AppState>().store, &PathBuf::from(caminho))
+        let r = importar_em(&app.state::<AppState>().store, &PathBuf::from(caminho))?;
+        app.state::<Leitor>().mexeu(r.caderno.id)?;
+        Ok(r)
     })
     .await
 }
@@ -282,7 +287,11 @@ pub async fn tinta_ler(app: AppHandle, id: String) -> IpcResult<Response> {
 #[tauri::command]
 pub async fn tinta_gravar(app: AppHandle, request: Request<'_>) -> IpcResult<()> {
     let (id, lote) = id_e_corpo(request.body())?;
-    nos_arquivos(app, move |s| nucleo::acrescentar_tinta(s, id, &lote)).await
+    nos_arquivos(app.clone(), move |s| {
+        nucleo::acrescentar_tinta(s, id, &lote)
+    })
+    .await?;
+    app.state::<Leitor>().mexeu(id)
 }
 
 #[tauri::command]

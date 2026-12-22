@@ -7,6 +7,7 @@ import {
   ladoAoSoltar,
   limitar,
   MARGEM,
+  mostrarTrecho,
   Roda,
   TOPO,
   vizinha,
@@ -100,5 +101,21 @@ describe("linhas da folha", () => {
     expect(b.y - folhas[1].y).toBe(a.y - folhas[0].y);
     expect(a.x).toBe(0);
     expect(caixaDe(folhas[0])).toEqual([-397, 0, 397, 1123]);
+  });
+});
+
+describe("mostrar um trecho achado", () => {
+  const c = { x: 0, y: 0, escala: 1 };
+  it("não mexe na folha se ele já está à vista", () => {
+    expect(mostrarTrecho(c, [300, 300, 380, 330], 1000, 800)).toBe(c);
+  });
+  it("leva ao meio da tela, na mesma escala", () => {
+    expect(mostrarTrecho(c, [300, 5000, 380, 5030], 1000, 800)).toEqual({ x: -160, y: 4615, escala: 1 });
+  });
+  it("amplia o que estava ilegível e afasta o que não cabe", () => {
+    const longe = mostrarTrecho({ ...c, escala: 0.1 }, [300, 300, 380, 330], 1000, 800);
+    expect(30 * longe.escala).toBeCloseTo(28);
+    const perto = mostrarTrecho({ ...c, escala: 20 }, [300, 300, 380, 330], 1000, 800);
+    expect(80 * perto.escala).toBeLessThanOrEqual(600);
   });
 });

@@ -76,7 +76,11 @@
       "lateral": "Uma folha por vez",
       "folhaAnterior": "Folha anterior",
       "folhaProxima": "Próxima folha",
-      "acrescentarFolha": "Acrescentar folha"
+      "acrescentarFolha": "Acrescentar folha",
+      "procurar": "Procurar…",
+      "acharProximo": "Próximo resultado",
+      "acharAnterior": "Resultado anterior",
+      "converter": "Converter em texto…"
     }
   },
   "palette": {
@@ -114,7 +118,8 @@
     "pdf_invalid": "Não foi possível ler este PDF. O arquivo pode estar danificado.",
     "note_invalid": "Não foi possível ler esta nota. Ela pode estar bloqueada com senha ou danificada. Exporte-a de novo pelo Samsung Notes, no formato do próprio app (.sdocx).",
     "unsupported_file": "Só é possível importar PDF e notas do Samsung Notes (.sdocx).",
-    "no_webgl": "Este computador não oferece a aceleração gráfica (WebGL 2) de que a folha precisa. Atualize o driver de vídeo."
+    "no_webgl": "Este computador não oferece a aceleração gráfica (WebGL 2) de que a folha precisa. Atualize o driver de vídeo.",
+    "handwriting_unavailable": "Este Windows não tem o reconhecimento de escrita à mão instalado. Em Configurações, Hora e idioma, abra as opções do seu idioma e instale a escrita à mão."
   },
   "atualizacao": {
     "emDia": "Você já tem a versão mais recente.",
@@ -176,6 +181,23 @@
       "rolagemDica": "Uma folha só, que continua para baixo sem acabar.",
       "infinita": "Tela infinita",
       "infinitaDica": "Espaço livre para todos os lados."
-    }
+    },
+    "procurar": "Procurar nos cadernos",
+    "procurarAqui": "Procurar neste caderno",
+    "nadaEncontrado": "Nada encontrado",
+    "noTitulo": "no título",
+    "maisLugares": "e mais {{n}}",
+    "resultado": "{{i}} de {{n}}",
+    "lendo": "Lendo a escrita…",
+    "faltaLer": "Ainda lendo a escrita de {{n}} cadernos. Os resultados podem aumentar.",
+    "faltaLerUm": "Ainda lendo a escrita de um caderno. Os resultados podem aumentar.",
+    "soTitulos": "Só os títulos foram pesquisados: este Windows não tem o reconhecimento de escrita à mão instalado.",
+    "fecharProcura": "Fechar a procura",
+    "converter": "Converter em texto",
+    "converterDica": "Confira antes de copiar: a leitura pode errar algumas letras.",
+    "copiar": "Copiar",
+    "copiado": "Texto copiado.",
+    "naoCopiou": "Não foi possível copiar. Selecione o texto e use Ctrl + C.",
+    "semEscrita": "Não encontrei escrita nesta seleção."
   }
 }

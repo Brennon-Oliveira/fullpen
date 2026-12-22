@@ -8,6 +8,7 @@ pub mod commands;
 pub mod dev;
 pub mod embedded_notes;
 pub mod error;
+pub mod escrita;
 pub mod instancia_unica;
 pub mod janelas;
 pub mod janelas_item;
@@ -43,12 +44,14 @@ pub fn run() {
         .manage(instancia_unica::OpenPaths::from_process_args())
         .manage(janelas::JanelasState::default())
         .manage(pdf::Pdfs::default())
+        .manage(escrita::Leitor::default())
         .manage(commands::updater::UpdaterState::new(
             previous_version,
             just_updated,
         ))
         .setup(|app| {
             janelas::restore_windows(app.handle())?;
+            escrita::comecar(app.handle().clone())?;
             let app = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 let agora = commands::cadernos::agora_ms();

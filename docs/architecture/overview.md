@@ -37,6 +37,7 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
 | Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
 | Tipos de caderno, folhas e vista lateral | `crates/core/src/cadernos.rs`, `ui/src/cadernos/{navegacao,paginas,novo-caderno}.ts`, ligados em `editor.ts` | ver "Três tipos de caderno" em `tinta.md` |
+| Pesquisar na escrita e convertê-la em texto | `crates/core/src/escrita.rs`, `crates/app/src/escrita.rs`, `commands/escrita.rs`, `ui/src/cadernos/{pesquisa,localizar,converter}.ts` | ver "Ler a escrita" em `tinta.md` |
 | Importar PDF e notas do Samsung Notes | `crates/core/src/{importar.rs,sdocx/}`, `commands/cadernos.rs`, `ui/src/cadernos/importar.ts` | leitor próprio; ver "Importar" em `tinta.md` |
 
 Funcionalidade nova entra aqui como uma linha, não como parágrafo em `docs/AGENTS.md`.
@@ -73,6 +74,7 @@ Pasta de dados por `Store::open_default()` (variável `FULLPEN_DATA_DIR` sobrep�
 | `ghost-title` | Rust, `ghost` | título |
 | `open-paths` | Rust, `main` | nenhum: a interface esvazia a fila |
 | `caderno-ativar` | Rust, janela que já mostra o caderno | id do caderno |
+| `escrita-lida` | Rust, todas | id do caderno cuja escrita acabou de ser lida |
 | `app-saindo` | `main`, flutuantes | nenhum: gravem e fechem |
 | `update-progress` | Rust, todas | bytes baixados e total |
 

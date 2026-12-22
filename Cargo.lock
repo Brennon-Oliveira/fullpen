@@ -1006,6 +1006,7 @@ dependencies = [
  "tempfile",
  "uuid",
  "windows",
+ "windows-collections",
 ]
 
 [[package]]

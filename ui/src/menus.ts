@@ -32,7 +32,12 @@ export const topMenus: TopMenu[] = [
       "sep",
       { command: "folha.selecionar-tudo" },
       { command: "folha.duplicar" },
+      { command: "folha.converter" },
       { command: "folha.apagar" },
+      "sep",
+      { command: "caderno.procurar" },
+      { command: "folha.achar-proximo" },
+      { command: "folha.achar-anterior" },
     ],
   },
   {

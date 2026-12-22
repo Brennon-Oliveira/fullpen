@@ -94,6 +94,30 @@ export interface Recorte {
   alturaPx: number;
 }
 
+/** Trecho escrito que casou com a pesquisa. */
+export interface Lugar {
+  /** A linha inteira, como foi lida. */
+  linha: string;
+  /** x0, y0, x1, y1 no mundo. */
+  caixa: [number, number, number, number];
+  /** Casou por semelhança: pode ser outra palavra. */
+  parecido: boolean;
+}
+
+export interface Achado {
+  caderno: Caderno;
+  noTitulo: boolean;
+  lugares: Lugar[];
+}
+
+export interface Pesquisa {
+  achados: Achado[];
+  /** Cadernos cuja escrita ainda está sendo lida: o resultado pode crescer. */
+  faltam: number;
+  /** Falso: este Windows não reconhece escrita, e só os títulos são pesquisados. */
+  disponivel: boolean;
+}
+
 /** Corpo binário: o Tauri manda os bytes como estão, sem JSON. */
 const callBytes = (cmd: string, corpo: Uint8Array) => call<void>(cmd, corpo as unknown as Record<string, unknown>);
 
@@ -153,6 +177,10 @@ export const api = {
   miniaturaLer: (id: string) => call<ArrayBuffer>("miniatura_ler", { id }),
   /** A id do caderno em 16 bytes e a imagem. */
   miniaturaGravar: (corpo: Uint8Array) => callBytes("miniatura_gravar", corpo),
+  /** Nos títulos e na escrita de todos os cadernos, ou só na do caderno `id`. */
+  escritaProcurar: (consulta: string, id: string | null = null) => call<Pesquisa>("escrita_procurar", { consulta, id }),
+  /** O texto escrito nestes traços, que já devem estar no disco. Vazio se não há escrita neles. */
+  escritaConverter: (id: string, tracos: number[]) => call<string>("escrita_converter", { id, tracos }),
   pdfBloco: (id: string, arquivo: number, pagina: number, recorte: Recorte) =>
     call<ArrayBuffer>("pdf_bloco", { id, arquivo, pagina, recorte }),
 };

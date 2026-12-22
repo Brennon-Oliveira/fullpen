@@ -2,6 +2,8 @@ import { api, type Caderno } from "../api";
 import { type MenuItem, showMenu } from "../popup";
 import { t } from "../texto";
 import { botaoIcone, icone } from "./icones";
+import { nomeDe, quando } from "./nomes";
+import { PesquisaNosCadernos } from "./pesquisa";
 
 export interface AcoesBiblioteca {
   abrir(c: Caderno): void;
@@ -9,23 +11,16 @@ export interface AcoesBiblioteca {
   importar(): void;
   renomear(c: Caderno): void;
   excluir(c: Caderno): void;
-}
-
-export const nomeDe = (c: Pick<Caderno, "titulo">) => c.titulo || t("cadernos.semTitulo");
-
-const dia = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
-const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
-
-/** Hoje mostra a hora; outro dia, a data. */
-export function quando(ms: number, agora = Date.now()): string {
-  const [a, b] = [new Date(ms), new Date(agora)];
-  return a.toDateString() === b.toDateString() ? hora.format(a) : dia.format(a);
+  /** Abre o caderno no resultado `lugar` da pesquisa. */
+  irPara(c: Caderno, consulta: string, lugar: number): void;
+  falhou(err: unknown): void;
 }
 
 /** A tela inicial: todos os cadernos, do mexido por último ao mais antigo. */
 export class Biblioteca {
   readonly el = document.createElement("section");
   private readonly grade = document.createElement("div");
+  readonly pesquisa: PesquisaNosCadernos;
   private urls: string[] = [];
   private pedido = 0;
 
@@ -42,16 +37,27 @@ export class Biblioteca {
       b.addEventListener("click", fn);
       return b;
     };
+    this.pesquisa = new PesquisaNosCadernos({
+      procurar: (consulta) => api.escritaProcurar(consulta),
+      abrir: (c) => acoes.abrir(c),
+      irPara: (c, consulta, lugar) => acoes.irPara(c, consulta, lugar),
+      ativa: (sim) => {
+        this.grade.hidden = sim;
+      },
+      falhou: (err) => acoes.falhou(err),
+    });
     topo.append(
       h,
+      this.pesquisa.campo,
       botao("btn", "importar", t("cadernos.importar"), () => acoes.importar()),
       botao("btn primary", "adicionar", t("cadernos.novo"), () => acoes.novo()),
     );
     this.grade.className = "cartoes";
-    this.el.append(topo, this.grade);
+    this.el.append(topo, this.pesquisa.el, this.grade);
   }
 
   async atualizar(): Promise<void> {
+    this.pesquisa.refazer();
     const meu = ++this.pedido;
     const cadernos = await api.cadernosListar();
     if (meu !== this.pedido) return;

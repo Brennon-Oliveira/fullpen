@@ -24,6 +24,7 @@ import {
   folhaNoMeio,
   ladoAoSoltar,
   limitar,
+  mostrarTrecho,
   PUXAR,
   Roda,
   TOPO,
@@ -134,6 +135,8 @@ export class Editor {
   private laco: number[] | null = null;
   private movendo: { x: number; y: number; dx: number; dy: number } | null = null;
   private selecao: Traco[] = [];
+  /** Trechos achados pela procura, e qual é o da vez. */
+  private achados: { caixas: readonly Caixa[]; atual: number } = { caixas: [], atual: -1 };
   private inercia: { vx: number; vy: number; t: number } | null = null;
   /** A folha da vez, na vista lateral. */
   private daVez = 0;
@@ -225,6 +228,7 @@ export class Editor {
     this.guardar();
     this.sessao = s;
     this.selecao = [];
+    this.achados = { caixas: [], atual: -1 };
     this.tinta = null;
     this.puxado = 0;
     this.montarFolhas();
@@ -464,6 +468,32 @@ export class Editor {
     const topo = i === j ? this.camera.y : f.y - TOPO / this.camera.escala;
     const x = i === j ? this.camera.x : f.x + f.largura / 2 - this.w / 2 / this.camera.escala;
     this.virar(limitar({ x, y: topo, escala: this.camera.escala }, caixaDe(f), this.w, this.h));
+  }
+
+  /** Realça trechos escritos e mostra o da vez. `atual` fora da lista: só realça. */
+  realcar(caixas: readonly Caixa[], atual: number, ir = true): void {
+    this.achados = { caixas, atual };
+    const alvo = caixas[atual];
+    if (alvo && ir && !this.pena) this.mostrar(alvo);
+    this.desenharMoldura();
+  }
+
+  private mostrar(caixa: Caixa): void {
+    this.parar();
+    this.zoomPendente = null;
+    if (this.lateral) {
+      const meio = { x: 0, y: (caixa[1] + caixa[3]) / 2, escala: 1 };
+      const j = folhaNoMeio(this.folhas, meio, 0);
+      if (Math.abs(j - this.daVez) === 1) this.trocarDaVez(j);
+      else if (j !== this.daVez) {
+        this.selecionar([]);
+        this.daVez = j;
+        this.camera = { ...this.camera, y: this.folhas[j].y };
+      }
+    }
+    const para = this.nosLimites(mostrarTrecho(this.camera, caixa, this.w, this.h));
+    if (para.escala === this.camera.escala) this.virar(para);
+    else this.irPara(para);
   }
 
   passarFolha(lado: -1 | 1): void {
@@ -772,6 +802,17 @@ export class Editor {
     }
     p.recortar(c, dpr, null);
     this.pdf.pedir();
+  }
+
+  /** A folha da vez e as vizinhas, na vista lateral, com a câmera que as põe no lugar. */
+  private vistasLaterais(): { c: Camera; f: Caixa; j: number }[] {
+    const c = this.camera;
+    return [this.daVez - 1, this.daVez + 1, this.daVez]
+      .filter((j) => this.folhas[j])
+      .map((j) => {
+        const d = j === this.daVez ? { x: 0, y: 0 } : vizinha(this.folhas, this.daVez, j, this.w / c.escala);
+        return { c: { x: c.x + d.x, y: c.y + d.y, escala: c.escala }, f: caixaDe(this.folhas[j]), j };
+      });
   }
 
   private pintarSeca(): void {
@@ -1083,6 +1124,10 @@ export class Editor {
     return this.selecao.length > 0;
   }
 
+  get idsDaSelecao(): number[] {
+    return this.selecao.map((t) => t.id);
+  }
+
   selecionar(ts: Traco[]): void {
     if (ts.length === 0 && this.selecao.length === 0) return;
     this.selecao = ts;
@@ -1125,6 +1170,24 @@ export class Editor {
       return e;
     };
     const itens: SVGElement[] = [];
+    // na vista lateral, cada folha tem a sua câmera, e só a tinta dela aparece nela
+    const vistas = this.achados.caixas.length === 0 ? [] : this.lateral ? this.vistasLaterais() : [{ c, f: null }];
+    for (const v of vistas) {
+      const janela: Caixa = [v.c.x, v.c.y, v.c.x + this.w / c.escala, v.c.y + this.h / c.escala];
+      this.achados.caixas.forEach((a, i) => {
+        if (!cruzam(a, janela) || (v.f && !cruzam(a, v.f))) return;
+        itens.push(
+          forma("rect", {
+            x: (a[0] - v.c.x) * c.escala - 3,
+            y: (a[1] - v.c.y) * c.escala - 3,
+            width: (a[2] - a[0]) * c.escala + 6,
+            height: (a[3] - a[1]) * c.escala + 6,
+            rx: 4,
+            class: i === this.achados.atual ? "achado atual" : "achado",
+          }),
+        );
+      });
+    }
     if (laco) {
       let pts = "";
       for (let i = 0; i < laco.length; i += 2)
