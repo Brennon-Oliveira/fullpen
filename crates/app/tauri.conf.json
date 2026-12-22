@@ -51,6 +51,9 @@
         "installerHooks": "windows/hooks.nsh"
       }
     },
+    "resources": {
+      "../../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md"
+    },
     "createUpdaterArtifacts": true
   },
   "plugins": {

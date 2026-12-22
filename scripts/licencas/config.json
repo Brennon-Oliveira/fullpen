@@ -1,0 +1,10 @@
+{
+  "app": "Fullpen",
+  "alvos": ["x86_64-pc-windows-msvc"],
+  "permitidasExtras": [],
+  "declaradasAMao": {},
+  "textosDoRepositorio": {},
+  "foraDoApp": [],
+  "embarcados": [],
+  "observacoes": []
+}
