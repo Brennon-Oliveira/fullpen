@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { caixaDe, enquadrarFolha, folhaNoMeio, ladoAoSoltar, limitar, MARGEM, Roda, TOPO, vizinha } from "./navegacao";
+import {
+  caixaDe,
+  chegarRolando,
+  enquadrarFolha,
+  folhaNoMeio,
+  ladoAoSoltar,
+  limitar,
+  MARGEM,
+  Roda,
+  TOPO,
+  vizinha,
+} from "./navegacao";
 import { dispor, linhasDaFolha } from "./paginas";
 
 const A4 = { largura: 794, altura: 1123, branca: true };
@@ -43,6 +54,20 @@ describe("vista lateral", () => {
   it("ir e voltar deixa a câmera no lugar, mesmo entre tamanhos diferentes", () => {
     const [ida, volta] = [vizinha(folhas, 1, 2, 300), vizinha(folhas, 2, 1, 300)];
     expect([ida.x + volta.x, ida.y + volta.y]).toEqual([0, 0]);
+  });
+
+  it("com zoom, rolar para cima chega ao fim da folha anterior, e para baixo ao começo da próxima", () => {
+    const [w, h] = [1000, 800];
+    const topo = limitar({ x: -300, y: folhas[1].y - 9000, escala: 2 }, caixaDe(folhas[1]), w, h);
+    const volta = chegarRolando(folhas[1], folhas[0], topo, -1, w, h);
+    expect((folhas[0].y + 1123 - volta.y) * 2).toBeCloseTo(h - MARGEM);
+    const ida = chegarRolando(folhas[0], folhas[1], volta, 1, w, h);
+    expect((folhas[1].y - ida.y) * 2).toBeCloseTo(TOPO);
+    // a parte da largura que se via continua à vista
+    expect([volta.x, ida.x]).toEqual([-300, -300]);
+    // inteira na tela, volta enquadrada como antes
+    const inteira = enquadrarFolha(folhas[1], w, h);
+    expect(chegarRolando(folhas[1], folhas[0], inteira, -1, w, h).y).toBeCloseTo(enquadrarFolha(folhas[0], w, h).y);
   });
 
   it("soltar passa a folha com impulso ou com um quarto da tela", () => {

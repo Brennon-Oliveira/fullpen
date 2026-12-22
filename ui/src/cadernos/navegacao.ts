@@ -67,6 +67,16 @@ export function vizinha(folhas: readonly Folha[], i: number, j: number, larguraT
   return { x: b.x + b.largura / 2 - meioX, y: b.y + b.altura / 2 - (a.y + a.altura / 2) };
 }
 
+/**
+ * Onde a câmera para na folha `para` ao rolar além da borda de `de`: avançando, no começo dela;
+ * voltando, no fim, para a leitura seguir de onde a outra começava. O lado que se via continua à vista.
+ */
+export function chegarRolando(de: Folha, para: Folha, c: Camera, lado: -1 | 1, w: number, h: number): Camera {
+  const x = c.x + para.x + para.largura / 2 - (de.x + de.largura / 2);
+  const y = lado < 0 ? para.y + para.altura : para.y - h / c.escala;
+  return limitar({ x, y, escala: c.escala }, caixaDe(para), w, h);
+}
+
 /** Para que lado passar ao soltar: `fora` são os px além da borda da folha (positivo, para a próxima). */
 export function ladoAoSoltar(fora: number, vx: number, w: number): -1 | 0 | 1 {
   if (fora > 1 && (vx < -0.3 || fora > w / 4)) return 1;

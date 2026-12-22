@@ -17,7 +17,18 @@ import {
   RAIO_BORRACHA,
 } from "./ferramentas";
 import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
-import { caixaDe, enquadrarFolha, folhaNoMeio, ladoAoSoltar, limitar, PUXAR, Roda, TOPO, vizinha } from "./navegacao";
+import {
+  caixaDe,
+  chegarRolando,
+  enquadrarFolha,
+  folhaNoMeio,
+  ladoAoSoltar,
+  limitar,
+  PUXAR,
+  Roda,
+  TOPO,
+  vizinha,
+} from "./navegacao";
 import { type Bloco, dispor, FOLHA_SEM_FIM, type Folha, VAO_PAGINAS } from "./paginas";
 import { type Amostra, Pena } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
@@ -459,6 +470,19 @@ export class Editor {
     this.irParaFolha(this.indice + lado);
   }
 
+  /** A roda passou da borda da folha, na vista lateral. */
+  private passarRolando(lado: -1 | 1): void {
+    const [de, para] = [this.folhas[this.daVez], this.folhas[this.daVez + lado]];
+    // na borda do caderno: nasce uma folha, ou nada muda
+    if (!para) {
+      this.passarFolha(lado);
+      return;
+    }
+    const chegada = chegarRolando(de, para, this.camera, lado, this.w, this.h);
+    this.trocarDaVez(this.daVez + lado);
+    this.virar(chegada);
+  }
+
   private virar(para: Camera): void {
     this.virando = { de: this.camera, para, t0: performance.now() };
     this.pedir();
@@ -570,7 +594,8 @@ export class Editor {
       return;
     }
     if (this.pena) return;
-    const d = Math.abs(dx) > Math.abs(dy) ? -dx : -dy;
+    const deLado = Math.abs(dx) > Math.abs(dy);
+    const d = deLado ? -dx : -dy;
     if (this.virando) {
       this.roda.girar(0, performance.now());
       return;
@@ -583,7 +608,9 @@ export class Editor {
       return;
     }
     const lado = this.roda.girar(d, performance.now());
-    if (lado) this.passarFolha(lado);
+    if (!lado) return;
+    if (deLado) this.passarFolha(lado);
+    else this.passarRolando(lado);
   }
 
   private soltar(vx: number, vy: number): void {
