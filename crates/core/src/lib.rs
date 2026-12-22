@@ -2,11 +2,13 @@
 
 pub mod app_info;
 pub mod atomic;
+pub mod cadernos;
 pub mod changelog;
 pub mod error;
 pub mod migrate;
 pub mod model;
 pub mod store;
+pub mod tinta;
 pub mod windows;
 
 pub use atomic::write_atomic;

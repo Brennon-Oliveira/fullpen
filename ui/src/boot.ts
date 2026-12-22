@@ -2,6 +2,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
 import { APP_NAME } from "./app-info";
 import { iniciarAtualizacao, registerAtualizacaoCommands } from "./atualizacao";
+import { registerCadernosCommands } from "./cadernos/comandos";
+import { montarTela, telaAtual } from "./cadernos/tela";
 import { setCommandErrorHandler } from "./commands";
 import { registerBaseCommands } from "./commands-base";
 import { markDevBuild } from "./dev-mark";
@@ -38,7 +40,7 @@ export async function boot(): Promise<void> {
 
   registerBaseCommands();
   registerAtualizacaoCommands();
-  // registerTarefasCommands(); // a primeira funcionalidade registra os seus comandos aqui
+  registerCadernosCommands(telaAtual);
   setCommandErrorHandler((_id, err) => showToast(errorMessage(err), "error"));
 
   const menubar = mountMenuBar(byId("menubar"), topMenus);
@@ -60,15 +62,16 @@ export async function boot(): Promise<void> {
   onZoomChange(renderZoom);
 
   installKeyboard();
-  installZoomWheel();
 
   if (getCurrentWindow().label !== "main") document.body.classList.add("floating");
   void menubar; // sem tradução, nada mais usa o controle da barra
 
-  // ponto de extensão: a primeira funcionalidade monta a sua tela em #app (ver feature-crud)
+  await montarTela(byId("app"));
+  installZoomWheel(); // depois da tela: sobre a folha, Ctrl + roda é zoom da folha e não chega aqui
 
-  // a reserva (`spare-*`) se mostra só quando recebe um item
-  if (!getCurrentWindow().label.startsWith("spare-")) await api.windowReady();
+  // a reserva (`spare-*`) se mostra só quando recebe um item; a que já teve itens guarda o rótulo e
+  // volta com eles na sessão seguinte
+  if (!getCurrentWindow().label.startsWith("spare-") || telaAtual()?.temAbas) await api.windowReady();
   if (getCurrentWindow().label === "main") {
     setTimeout(() => void api.prewarm().catch(() => {}), 1500);
     iniciarAtualizacao();

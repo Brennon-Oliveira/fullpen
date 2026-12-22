@@ -1,0 +1,82 @@
+import { api, type Papel } from "../api";
+import { type CommandDef, defineCommand } from "../commands";
+import { t } from "../texto";
+import { alternarDedo, dedoEscreve, escolher, FERRAMENTAS, ferramenta } from "./ferramentas";
+import type { Tela } from "./tela";
+
+export const PAPEIS: readonly Papel[] = ["pontilhado", "pautado", "quadriculado", "liso"];
+
+/** Num campo de texto, Ctrl + Z e companhia são do campo; com um diálogo aberto, a folha não reage. */
+const livre = () =>
+  !document.querySelector("dialog[open]") && !document.activeElement?.matches("input:not([type=color]), textarea");
+
+/** `tela` é função: os comandos são registrados antes de a tela existir. */
+export function registerCadernosCommands(tela: () => Tela | null): void {
+  const def = (id: string, chave: string, run: (x: Tela) => unknown, resto: Partial<CommandDef> = {}) =>
+    defineCommand({
+      id,
+      label: () => t(`commands.cadernos.${chave}`),
+      when: () => tela() !== null,
+      ...resto,
+      run: async () => {
+        const x = tela();
+        if (x) await run(x);
+      },
+    });
+  const naFolha = (cond: (x: Tela) => boolean = () => true) => ({
+    when: () => {
+      const x = tela();
+      return x?.aberto === true && livre() && cond(x);
+    },
+  });
+
+  def("caderno.novo", "novo", (x) => x.novo(), { shortcut: "Mod+N" });
+  def("caderno.pdf", "pdf", (x) => x.escolherPdf(), { shortcut: "Mod+O" });
+  def("caderno.renomear", "renomear", (x) => x.renomearAtual(), { shortcut: "F2", ...naFolha() });
+  def("janela.nova", "novaJanela", () => api.newWindow(), { shortcut: "Mod+Shift+N" });
+  def("aba.mover", "moverJanela", (x) => x.moverAtual(), naFolha());
+  def("aba.fechar", "fechar", (x) => x.fecharAtual(), { shortcut: "Mod+W", ...naFolha() });
+  def("aba.proxima", "proxima", (x) => x.proxima(), { shortcut: "Mod+Tab" });
+  def("aba.biblioteca", "biblioteca", (x) => x.ativar(null), { shortcut: "Mod+B" });
+
+  def("folha.desfazer", "desfazer", (x) => x.doc?.desfazer(), {
+    shortcut: "Mod+Z",
+    ...naFolha((x) => x.doc?.podeDesfazer === true),
+  });
+  def("folha.refazer", "refazer", (x) => x.doc?.refazer(), {
+    shortcut: "Mod+Y",
+    ...naFolha((x) => x.doc?.podeRefazer === true),
+  });
+  const comSelecao = naFolha((x) => x.editor.temSelecao);
+  def(
+    "folha.selecionar-tudo",
+    "selecionarTudo",
+    (x) => {
+      escolher("laco");
+      x.editor.selecionarTudo();
+    },
+    { shortcut: "Mod+A", ...naFolha() },
+  );
+  def("folha.duplicar", "duplicar", (x) => x.editor.duplicarSelecao(), { shortcut: "Mod+D", ...comSelecao });
+  def("folha.apagar", "apagar", (x) => x.editor.apagarSelecao(), { shortcut: "Delete", ...comSelecao });
+  def("folha.desselecionar", "desselecionar", (x) => x.editor.selecionar([]), { shortcut: "Escape", ...comSelecao });
+
+  FERRAMENTAS.forEach((f, i) => {
+    def(`ferramenta.${f}`, `ferramenta.${f}`, () => escolher(f), {
+      shortcut: String(i + 1),
+      checked: () => ferramenta() === f,
+      ...naFolha(),
+    });
+  });
+  for (const p of PAPEIS)
+    def(`papel.${p}`, `papel.${p}`, (x) => x.definirPapel(p), {
+      checked: () => tela()?.papel === p,
+      // sobre um PDF o papel é o da página
+      ...naFolha((x) => x.papel !== null),
+    });
+  def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
+  def("folha.zoom-mais", "aproximar", (x) => x.editor.zoomNoCentro(1.25), naFolha());
+  def("folha.zoom-menos", "afastar", (x) => x.editor.zoomNoCentro(0.8), naFolha());
+  def("folha.zoom-real", "tamanhoReal", (x) => x.editor.zoomEm(1), { shortcut: "0", ...naFolha() });
+  def("folha.tudo", "verTudo", (x) => x.editor.verTudo(), { shortcut: "Home", ...naFolha() });
+}

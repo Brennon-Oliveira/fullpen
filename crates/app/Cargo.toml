@@ -17,11 +17,15 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-opener = { workspace = true }
+tauri-plugin-dialog = { workspace = true }
 tauri-plugin-single-instance = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 uuid = { workspace = true }
 # Módulos opcionais acrescentam aqui o que precisam (single-instance, updater,
 # os...), sempre pela tabela [workspace.dependencies] da raiz.
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
 
 [features]
 # Build de desenvolvimento (crates/app/src/dev.rs). O instalador e o release nunca a ligam.

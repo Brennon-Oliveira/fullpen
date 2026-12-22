@@ -5,10 +5,17 @@
     },
     "view": {
       "title": "Exibir",
-      "theme": "Tema"
+      "theme": "Tema",
+      "papel": "Papel"
     },
     "help": {
       "title": "Ajuda"
+    },
+    "edit": {
+      "title": "Editar"
+    },
+    "tools": {
+      "title": "Ferramentas"
     }
   },
   "commands": {
@@ -23,7 +30,42 @@
       "dark": "Escuro"
     },
     "atualizar": "Verificar atualizações",
-    "historico": "Histórico de versões"
+    "historico": "Histórico de versões",
+    "cadernos": {
+      "novo": "Novo caderno",
+      "pdf": "Abrir PDF…",
+      "fechar": "Fechar aba",
+      "proxima": "Próxima aba",
+      "biblioteca": "Biblioteca",
+      "renomear": "Renomear caderno…",
+      "novaJanela": "Novo caderno em outra janela",
+      "moverJanela": "Mover para outra janela…",
+      "desfazer": "Desfazer",
+      "refazer": "Refazer",
+      "selecionarTudo": "Selecionar tudo",
+      "duplicar": "Duplicar seleção",
+      "apagar": "Apagar seleção",
+      "desselecionar": "Limpar seleção",
+      "aproximar": "Aproximar a folha",
+      "afastar": "Afastar a folha",
+      "tamanhoReal": "Folha em 100%",
+      "verTudo": "Ver tudo",
+      "dedo": "Desenhar com o dedo",
+      "ferramenta": {
+        "tinteiro": "Caneta-tinteiro",
+        "esfera": "Esferográfica",
+        "lapis": "Lápis",
+        "marca": "Marca-texto",
+        "borracha": "Borracha",
+        "laco": "Laço"
+      },
+      "papel": {
+        "liso": "Liso",
+        "pautado": "Pautado",
+        "quadriculado": "Quadriculado",
+        "pontilhado": "Pontilhado"
+      }
+    }
   },
   "palette": {
     "placeholderItems": "Buscar… (> comandos, : linha, @ símbolo)",
@@ -55,7 +97,10 @@
     "unsupported_scheme": "Este tipo de endereço não pode ser aberto.",
     "no_data_dir": "Não foi possível encontrar a pasta de dados do aplicativo.",
     "internal": "Algo deu errado por dentro. Tente novamente.",
-    "unknown": "Algo deu errado."
+    "unknown": "Algo deu errado.",
+    "pdf_protected": "Este PDF tem senha. Abra-o em outro programa e salve uma cópia sem senha.",
+    "pdf_invalid": "Não foi possível ler este PDF. O arquivo pode estar danificado.",
+    "no_webgl": "Este computador não oferece a aceleração gráfica (WebGL 2) de que a folha precisa. Atualize o driver de vídeo."
   },
   "atualizacao": {
     "emDia": "Você já tem a versão mais recente.",
@@ -65,5 +110,43 @@
     "baixando": "Baixando a atualização…",
     "novidades": "Novidades da versão {{versao}}",
     "fechar": "Fechar"
+  },
+  "cadernos": {
+    "biblioteca": "Biblioteca",
+    "titulo": "Cadernos",
+    "novo": "Novo caderno",
+    "abrirPdf": "Abrir PDF",
+    "semTitulo": "Sem título",
+    "vazio": "Nenhum caderno ainda",
+    "vazioDica": "Crie um caderno para escrever ou abra um PDF para anotar. Também dá para arrastar um PDF para esta janela.",
+    "opcoes": "Opções de {{nome}}",
+    "renomear": "Renomear…",
+    "excluir": "Excluir",
+    "excluido": "“{{nome}}” foi para a lixeira.",
+    "desfazer": "Desfazer",
+    "nome": "Nome",
+    "salvar": "Salvar",
+    "cancelar": "Cancelar",
+    "fecharAba": "Fechar {{nome}}",
+    "abertoEmOutra": "Este caderno está aberto em outra janela. Feche-o lá para excluir.",
+    "paginas": "{{n}} páginas",
+    "umaPagina": "1 página",
+    "soPdf": "Só é possível abrir arquivos PDF.",
+    "cor": "Cor {{hex}}",
+    "outraCor": "Outra cor",
+    "larguraFina": "Traço fino",
+    "larguraMedia": "Traço médio",
+    "larguraGrossa": "Traço grosso",
+    "mais": "Mais opções",
+    "falhaGravar": "Não foi possível gravar a escrita. Vou continuar tentando. Não feche o aplicativo.",
+    "fecharSemGravar": "A escrita não foi gravada",
+    "fecharSemGravarTexto": "O disco não aceitou as últimas alterações: {{motivo}} Se fechar agora, elas se perdem.",
+    "voltar": "Voltar ao caderno",
+    "fecharAssim": "Fechar e perder",
+    "janelaPrincipal": "Janela principal",
+    "janela": "Janela {{n}}",
+    "janelaCom": "{{janela}}: {{titulo}}",
+    "novaJanela": "Nova janela",
+    "mover": "Mover para…"
   }
 }

@@ -1,0 +1,243 @@
+import type { Amostra } from "./pena";
+
+/**
+ * Traduz ponteiros em intenções: escrever, apagar, mover, aproximar.
+ *
+ * - Caneta escreve; a ponta de trás e o botão lateral apagam.
+ * - Dedo move a tela, com inércia; dois dedos aproximam. A palma é ignorada: enquanto a caneta toca,
+ *   paira ou acabou de sair, nenhum toque conta.
+ * - Mouse escreve; botão do meio ou espaço movem. Roda move, Ctrl + roda aproxima.
+ *
+ * A caneta chega por `pointerrawupdate`, na taxa do digitalizador (240 Hz ou mais) e sem esperar o
+ * quadro. Sem ele, vêm os lotes de `getCoalescedEvents`.
+ */
+export interface Alvo {
+  /** Posição da tela (px, relativa ao canvas) para o mundo. */
+  paraMundo(x: number, y: number): { x: number; y: number };
+  comecar(a: Amostra, apagar: boolean): void;
+  continuar(as: readonly Amostra[]): void;
+  /** `movimento`: o evento do ponteiro já processado, para o sistema desenhar o rastro à frente. */
+  prever(as: readonly Amostra[], movimento: PointerEvent): void;
+  terminar(): void;
+  cancelar(): void;
+  arrastar(dx: number, dy: number): void;
+  aproximar(fator: number, x: number, y: number, suave: boolean): void;
+  /** A tela foi solta com esta velocidade (px/ms). */
+  soltar(vx: number, vy: number): void;
+  /** Um gesto novo começou: pare a inércia. */
+  parar(): void;
+  dedoEscreve(): boolean;
+}
+
+/** Depois que a caneta se afasta, por quanto tempo um toque ainda é a palma. */
+const PALMA_MS = 500;
+
+type Acao = "escrever" | "mover";
+
+export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
+  let ativo: { id: number; acao: Acao; dedo: boolean; x: number; y: number } | null = null;
+  const dedos = new Map<number, { x: number; y: number }>();
+  let canetaVistaEm = -Infinity;
+  let espaco = false;
+  let rastro: { t: number; dx: number; dy: number }[] = [];
+  const temBruto = "onpointerrawupdate" in window;
+  let caixa = el.getBoundingClientRect();
+
+  const local = (e: { clientX: number; clientY: number }) => ({ x: e.clientX - caixa.left, y: e.clientY - caixa.top });
+  const amostra = (e: PointerEvent): Amostra => {
+    const p = local(e);
+    const altitude = e.altitudeAngle ?? Math.PI / 2;
+    return {
+      ...alvo.paraMundo(p.x, p.y),
+      // mouse e dedo não medem pressão: valem o meio
+      pressao: e.pointerType === "pen" ? e.pressure : 0.5,
+      inclinacao: e.pointerType === "pen" ? 1 - altitude / (Math.PI / 2) : 0,
+      t: e.timeStamp,
+    };
+  };
+  const lote = (e: PointerEvent) => {
+    const todos = e.getCoalescedEvents?.() ?? [];
+    return (todos.length ? todos : [e]).map(amostra);
+  };
+  const palma = () => performance.now() - canetaVistaEm < PALMA_MS || (ativo?.acao === "escrever" && !ativo.dedo);
+  const apaga = (e: PointerEvent) =>
+    e.pointerType === "pen" && (e.buttons & 32 || e.button === 5 || e.buttons & 2) !== 0;
+  const marcar = () => el.classList.toggle("movendo", espaco || ativo?.acao === "mover" || dedos.size > 0);
+
+  function anotar(dx: number, dy: number): void {
+    const t = performance.now();
+    rastro = rastro.filter((r) => t - r.t < 80);
+    rastro.push({ t, dx, dy });
+  }
+  function soltarTela(): void {
+    const t = performance.now();
+    const r = rastro.filter((q) => t - q.t < 80);
+    rastro = [];
+    if (r.length < 2) return;
+    const ms = Math.max(8, t - r[0].t);
+    const soma = r.reduce((s, q) => [s[0] + q.dx, s[1] + q.dy], [0, 0]);
+    alvo.soltar(soma[0] / ms, soma[1] / ms);
+  }
+  function largarDedos(): void {
+    dedos.clear();
+    rastro = [];
+  }
+
+  function baixar(e: PointerEvent): void {
+    caixa = el.getBoundingClientRect();
+    alvo.parar();
+    const p = local(e);
+    if (e.pointerType === "touch") {
+      if (palma()) return;
+      el.setPointerCapture(e.pointerId);
+      if (alvo.dedoEscreve() && dedos.size === 0 && !ativo) {
+        ativo = { id: e.pointerId, acao: "escrever", dedo: true, ...p };
+        dedos.set(e.pointerId, p);
+        alvo.comecar(amostra(e), false);
+        return;
+      }
+      dedos.set(e.pointerId, p);
+      rastro = [];
+      marcar();
+      return;
+    }
+    if (ativo) return;
+    if (e.pointerType === "pen") {
+      canetaVistaEm = performance.now();
+      largarDedos(); // a mão encostou antes da ponta: o gesto dela não vale
+    }
+    const mover = e.button === 1 || espaco;
+    if (!mover && e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    ativo = { id: e.pointerId, acao: mover ? "mover" : "escrever", dedo: false, ...p };
+    rastro = [];
+    if (!mover) alvo.comecar(amostra(e), apaga(e));
+    marcar();
+  }
+
+  function doisDedos(id: number, p: { x: number; y: number }): void {
+    const antes = [...dedos.values()];
+    dedos.set(id, p);
+    const depois = [...dedos.values()];
+    const meio = (d: { x: number; y: number }[]) => ({ x: (d[0].x + d[1].x) / 2, y: (d[0].y + d[1].y) / 2 });
+    const vao = (d: { x: number; y: number }[]) => Math.max(20, Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y));
+    const a = meio(antes);
+    const b = meio(depois);
+    alvo.arrastar(b.x - a.x, b.y - a.y);
+    alvo.aproximar(vao(depois) / vao(antes), b.x, b.y, false);
+    anotar(b.x - a.x, b.y - a.y);
+  }
+
+  function andar(e: PointerEvent): void {
+    if (e.pointerType === "pen") canetaVistaEm = performance.now();
+    if (e.pointerType === "touch" && dedos.has(e.pointerId)) {
+      const p = local(e);
+      if (dedos.size >= 2) {
+        if (ativo) {
+          // o segundo dedo mostra que era um gesto, não escrita
+          ativo = null;
+          alvo.cancelar();
+          marcar();
+        }
+        if ([...dedos.keys()].indexOf(e.pointerId) < 2) doisDedos(e.pointerId, p);
+        return;
+      }
+      const antes = dedos.get(e.pointerId) ?? p;
+      dedos.set(e.pointerId, p);
+      if (!ativo) {
+        alvo.arrastar(p.x - antes.x, p.y - antes.y);
+        anotar(p.x - antes.x, p.y - antes.y);
+        return;
+      }
+    }
+    if (!ativo || e.pointerId !== ativo.id) return;
+    if (ativo.acao === "mover") {
+      const p = local(e);
+      alvo.arrastar(p.x - ativo.x, p.y - ativo.y);
+      anotar(p.x - ativo.x, p.y - ativo.y);
+      ativo.x = p.x;
+      ativo.y = p.y;
+      return;
+    }
+    if (!temBruto) alvo.continuar(lote(e));
+    alvo.prever((e.getPredictedEvents?.() ?? []).map(amostra), e);
+  }
+
+  function bruto(ev: Event): void {
+    const e = ev as PointerEvent;
+    if (ativo?.acao === "escrever" && e.pointerId === ativo.id) alvo.continuar(lote(e));
+  }
+
+  function erguer(e: PointerEvent): void {
+    if (e.pointerType === "pen") canetaVistaEm = performance.now();
+    if (dedos.delete(e.pointerId) && !ativo) {
+      if (dedos.size === 0) soltarTela();
+      else rastro = [];
+      marcar();
+      return;
+    }
+    if (!ativo || e.pointerId !== ativo.id) return;
+    const { acao } = ativo;
+    ativo = null;
+    if (acao === "mover") soltarTela();
+    else {
+      // ao subir a pressão é zero: conta só a posição
+      if (e.type === "pointerup") alvo.continuar([{ ...amostra(e), pressao: e.pointerType === "pen" ? 0.02 : 0.5 }]);
+      // `pointercancel` (o sistema tomou o ponteiro) também termina: melhor um traço a mais que um perdido
+      alvo.terminar();
+    }
+    marcar();
+  }
+
+  function roda(e: WheelEvent): void {
+    e.preventDefault();
+    e.stopImmediatePropagation(); // Ctrl + roda aqui é zoom da tela, não da janela (`installZoomWheel`)
+    alvo.parar();
+    const unidade = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? el.clientHeight : 1;
+    const [dx, dy] = [e.deltaX * unidade, e.deltaY * unidade];
+    if (e.ctrlKey) {
+      caixa = el.getBoundingClientRect();
+      const p = local(e);
+      // a pinça do touchpad chega como Ctrl + roda, em passos miúdos; o clique da roda vale 100
+      const clique = Math.abs(dy) >= 50;
+      alvo.aproximar(Math.exp(-dy * (clique ? 0.0022 : 0.01)), p.x, p.y, clique);
+    } else if (e.shiftKey && dx === 0) alvo.arrastar(-dy, 0);
+    else alvo.arrastar(-dx, -dy);
+  }
+
+  const digitando = () =>
+    document.activeElement?.matches("input, textarea, select, button, [contenteditable]") ?? false;
+  function tecla(e: KeyboardEvent): void {
+    if (e.code !== "Space" || (e.type === "keydown" && digitando())) return;
+    if (e.type === "keydown") e.preventDefault();
+    espaco = e.type === "keydown";
+    marcar();
+  }
+  const perdeuFoco = () => {
+    espaco = false;
+    marcar();
+  };
+  const semMenu = (e: Event) => e.preventDefault();
+  // a roda precisa chegar antes do zoom da janela, que ouve no `window` em captura
+  const rodaJanela = (e: WheelEvent) => {
+    if (e.target instanceof Node && el.contains(e.target)) roda(e);
+  };
+
+  el.addEventListener("pointerdown", baixar);
+  el.addEventListener("pointermove", andar);
+  if (temBruto) el.addEventListener("pointerrawupdate", bruto);
+  el.addEventListener("pointerup", erguer);
+  el.addEventListener("pointercancel", erguer);
+  el.addEventListener("contextmenu", semMenu);
+  window.addEventListener("wheel", rodaJanela, { passive: false, capture: true });
+  window.addEventListener("keydown", tecla);
+  window.addEventListener("keyup", tecla);
+  window.addEventListener("blur", perdeuFoco);
+  return () => {
+    window.removeEventListener("wheel", rodaJanela, { capture: true });
+    window.removeEventListener("keydown", tecla);
+    window.removeEventListener("keyup", tecla);
+    window.removeEventListener("blur", perdeuFoco);
+  };
+}

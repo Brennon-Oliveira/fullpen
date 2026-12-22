@@ -11,14 +11,32 @@ use std::path::Path;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "code", content = "params", rename_all = "snake_case")]
 pub enum IpcError {
-    Io { path: String, detail: String },
-    Json { detail: String },
-    Invalid { detail: String },
-    NotFound { what: String },
+    Io {
+        path: String,
+        detail: String,
+    },
+    Json {
+        detail: String,
+    },
+    Invalid {
+        detail: String,
+    },
+    NotFound {
+        what: String,
+    },
     LockPoisoned,
-    UnsupportedScheme { scheme: String },
+    UnsupportedScheme {
+        scheme: String,
+    },
     NoDataDir,
-    Internal { detail: String },
+    /// PDF com senha: o app não pede senha.
+    PdfProtected,
+    PdfInvalid {
+        detail: String,
+    },
+    Internal {
+        detail: String,
+    },
 }
 
 pub type IpcResult<T> = Result<T, IpcError>;

@@ -1,0 +1,465 @@
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, type Caderno, type Papel } from "../api";
+import { abrirDialogo } from "../dialogo";
+import { listenHere } from "../events";
+import { registrarGravacao } from "../gravacoes";
+import { watchOpenPaths } from "../open-paths";
+import { type MenuItem, showMenu } from "../popup";
+import type { TabState } from "../tab-state";
+import { errorMessage, t } from "../texto";
+import { showToast } from "../toast";
+import { BarraAbas } from "./abas";
+import { Barra } from "./barra";
+import { Biblioteca, nomeDe } from "./biblioteca";
+import { Editor } from "./editor";
+import { instalarEncerramento } from "./encerrar";
+import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
+
+/** Aba de caderno. O Rust protege `caderno`: uma aba nunca troca de caderno. */
+interface Aba extends TabState {
+  caderno: string;
+}
+
+const erro = (err: unknown) => void showToast(errorMessage(err), "error");
+
+/** A janela de cadernos: abas, biblioteca e folha. Uma por janela do app. */
+export class Tela {
+  readonly editor: Editor;
+  private readonly barra: Barra;
+  private readonly abasEl: BarraAbas;
+  private readonly biblioteca: Biblioteca;
+  private readonly folha = document.createElement("div");
+  private readonly rotulo = getCurrentWindow().label;
+  private abas: Aba[] = [];
+  /** `null`: a biblioteca. */
+  private ativa: string | null = null;
+  private readonly sessoes = new Map<string, SessaoAberta>();
+  private readonly abrindo = new Map<string, Promise<SessaoAberta>>();
+  private entrada: number | null = null;
+  private timerVista: ReturnType<typeof setTimeout> | undefined;
+  private miniaturas: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly raiz: HTMLElement) {
+    this.editor = new Editor({
+      mudou: () => {
+        this.barra?.atualizar();
+        this.agendarVista();
+      },
+      falhou: erro,
+    });
+    this.barra = new Barra(this.editor);
+    this.biblioteca = new Biblioteca({
+      abrir: (c) => void this.abrir(c).catch(erro),
+      novo: () => void this.novo().catch(erro),
+      abrirPdf: () => void this.escolherPdf().catch(erro),
+      renomear: (c) => this.renomear(c),
+      excluir: (c) => void this.excluir(c).catch(erro),
+    });
+    this.abasEl = new BarraAbas({
+      ativar: (id) => void this.ativar(id),
+      fechar: (id) => void this.fechar(id).catch(erro),
+      nova: () => void this.novo().catch(erro),
+      renomear: (id) => this.renomearAba(id),
+      arrasto: {
+        onReorder: (ids) => {
+          this.abas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+          this.mostrar();
+        },
+        canTear: () => true,
+        onTearStart: (id, p) => {
+          const a = this.aba(id);
+          this.arrastada = a?.title ?? "";
+          if (a) void api.dragStart(a.title, p.x, p.y, p.gx, p.gy, this.sozinha()).catch(erro);
+        },
+        onTearMove: (x, y) => {
+          void api.dragMove(this.arrastada, x, y).catch(() => {});
+        },
+        onTearEnd: (id, p, cancelado) => void this.soltar(id, p, cancelado).catch(erro),
+      },
+    });
+    this.folha.className = "area-folha";
+    this.folha.append(this.editor.el, this.barra.el, this.barra.zoom);
+    raiz.classList.add("cadernos");
+    raiz.replaceChildren(this.abasEl.el, this.biblioteca.el, this.folha);
+    registrarGravacao(() => this.guardarAtual());
+  }
+
+  /** Título da aba em arrasto: guardado ao começar, para a sombra e para o alvo. */
+  private arrastada = "";
+
+  async iniciar(): Promise<void> {
+    await listenHere<Aba>("tab-incoming", ({ payload }) => void this.receber(payload));
+    await listenHere<{ target: string; cx: number; cy: number; title: string }>("drag-over", ({ payload: p }) => {
+      const dentro = this.abasEl.contem(p.cx, p.cy);
+      if (dentro) this.entrada = this.abasEl.espaco(p.cx, p.title);
+      else {
+        this.entrada = null;
+        this.abasEl.semEspaco();
+      }
+      void api.dragAccept(dentro).catch(() => {});
+    });
+    await listenHere("drag-leave", () => {
+      this.abasEl.semEspaco();
+      // o soltar chega logo depois como `tab-incoming`, que ainda usa a posição
+      setTimeout(() => {
+        this.entrada = null;
+      }, 500);
+    });
+    await listenHere<string>("caderno-ativar", ({ payload }) => {
+      const a = this.abas.find((x) => x.caderno === payload);
+      if (a) void this.ativar(a.id);
+    });
+    await getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type !== "leave") this.raiz.classList.toggle("soltar-pdf", payload.type !== "drop");
+      else this.raiz.classList.remove("soltar-pdf");
+      if (payload.type === "drop") void this.abrirArquivos(payload.paths);
+    });
+    await instalarEncerramento(async () => {
+      for (const a of [...this.abas]) await api.closeItem(a.id);
+    });
+
+    const { workspace } = await api.loadWindow();
+    this.abas = workspace.items.filter((i): i is Aba => typeof i.caderno === "string");
+    const inicial = workspace.active ?? this.abas[0]?.id ?? null;
+    await this.ativar(this.aba(inicial) ? inicial : null);
+    if (this.rotulo === "main") await watchOpenPaths((c) => this.abrirArquivos(c));
+  }
+
+  // ---- estado ----
+
+  private aba(id: string | null): Aba | undefined {
+    return this.abas.find((a) => a.id === id);
+  }
+
+  private get atual(): SessaoAberta | undefined {
+    return this.ativa ? this.sessoes.get(this.ativa) : undefined;
+  }
+
+  get temAbas(): boolean {
+    return this.abas.length > 0;
+  }
+
+  get aberto(): boolean {
+    return this.atual !== undefined && !this.folha.hidden;
+  }
+
+  get papel(): Papel | null {
+    const c = this.atual?.caderno;
+    return c && !c.paginas?.length ? c.papel : null;
+  }
+
+  get doc() {
+    return this.atual?.doc;
+  }
+
+  /** Janela flutuante com uma aba só: arrastar a aba é arrastar a janela. */
+  private sozinha(): boolean {
+    return this.rotulo !== "main" && this.abas.length === 1;
+  }
+
+  private mostrar(): void {
+    this.abasEl.mostrar(this.abas, this.ativa);
+    void api.saveWindow(this.abas, this.ativa, null).catch(erro);
+  }
+
+  // ---- trocar de aba ----
+
+  async ativar(id: string | null): Promise<void> {
+    if (id !== null && id === this.ativa && this.aberto) return;
+    this.deixarAtual();
+    this.ativa = id;
+    this.mostrar();
+    const a = this.aba(id);
+    this.biblioteca.el.hidden = a !== undefined;
+    this.folha.hidden = a === undefined;
+    if (!a) {
+      await this.miniaturas;
+      await this.biblioteca.atualizar().catch(erro);
+      return;
+    }
+    try {
+      const s = await this.sessao(a);
+      if (this.ativa !== a.id) return; // trocou de aba enquanto lia
+      this.editor.abrir(s);
+      const nome = nomeDe(s.caderno);
+      if (a.title !== nome) {
+        a.title = nome;
+        this.mostrar();
+      }
+    } catch (err) {
+      erro(err);
+      await this.tirar(a.id, true);
+    }
+  }
+
+  private sessao(a: Aba): Promise<SessaoAberta> {
+    const pronta = this.sessoes.get(a.id);
+    if (pronta) return Promise.resolve(pronta);
+    let p = this.abrindo.get(a.id);
+    if (!p) {
+      p = abrirSessao(a.caderno, () => showToast(t("cadernos.falhaGravar"), "error"))
+        .then((s) => {
+          this.sessoes.set(a.id, s);
+          return s;
+        })
+        .finally(() => this.abrindo.delete(a.id));
+      this.abrindo.set(a.id, p);
+    }
+    return p;
+  }
+
+  /** Tira o caderno da folha, guardando onde a pessoa estava e a miniatura. */
+  private deixarAtual(): void {
+    void this.guardarAtual().catch(() => {});
+    this.editor.guardar();
+  }
+
+  /** Grava vista e miniatura do caderno à vista. */
+  private guardarAtual(): Promise<void> {
+    const s = this.atual;
+    clearTimeout(this.timerVista);
+    if (!s || !this.aberto) return Promise.resolve();
+    const vista = api.cadernoVista(s.caderno.id, { ...this.editor.vista });
+    // o desenho é feito agora, antes de a folha receber outro caderno; só a compressão espera
+    const imagem = s.miniaturaVelha ? this.editor.miniatura() : Promise.resolve(null);
+    const mini = imagem.then(async (img) => {
+      if (!img) return;
+      s.miniaturaVelha = false;
+      await gravarMiniatura(s.caderno.id, img);
+    });
+    // miniatura e vista são conforto: a falha delas não impede fechar
+    this.miniaturas = Promise.allSettled([this.miniaturas, mini, vista]);
+    return this.miniaturas.then(() => {});
+  }
+
+  private agendarVista(): void {
+    clearTimeout(this.timerVista);
+    this.timerVista = setTimeout(() => {
+      const s = this.atual;
+      if (s && this.aberto) void api.cadernoVista(s.caderno.id, { ...this.editor.vista }).catch(() => {});
+    }, 1000);
+  }
+
+  // ---- abrir e criar ----
+
+  async abrir(c: Caderno): Promise<void> {
+    const ja = this.abas.find((a) => a.caderno === c.id);
+    if (ja) return this.ativar(ja.id);
+    if (await api.cadernoFocar(c.id)) return;
+    const a: Aba = { id: crypto.randomUUID(), window: this.rotulo, title: nomeDe(c), caderno: c.id };
+    this.abas.push(a);
+    await this.ativar(a.id);
+  }
+
+  async novo(): Promise<void> {
+    await this.abrir(await api.cadernoCriar(""));
+  }
+
+  async escolherPdf(): Promise<void> {
+    await this.abrirArquivos(await api.escolherPdfs());
+  }
+
+  private async abrirArquivos(caminhos: string[]): Promise<void> {
+    const pdfs = caminhos.filter((c) => /\.pdf$/i.test(c));
+    if (pdfs.length < caminhos.length) showToast(t("cadernos.soPdf"), "error");
+    for (const p of pdfs) {
+      try {
+        await this.abrir(await api.cadernoAbrirPdf(p));
+      } catch (err) {
+        erro(err);
+      }
+    }
+  }
+
+  // ---- fechar ----
+
+  async fechar(id: string): Promise<void> {
+    await this.sessoes.get(id)?.gravador.gravar();
+    await this.tirar(id, true);
+  }
+
+  fecharAtual(): Promise<void> {
+    return this.ativa ? this.fechar(this.ativa) : Promise.resolve();
+  }
+
+  /** `fechada`: sai da sessão do app; senão, foi para outra janela. */
+  private async tirar(id: string, fechada: boolean): Promise<void> {
+    const i = this.abas.findIndex((a) => a.id === id);
+    if (i < 0) return;
+    const eraAtiva = this.ativa === id;
+    if (eraAtiva) this.deixarAtual();
+    this.abas.splice(i, 1);
+    this.sessoes.get(id)?.encerrar();
+    this.sessoes.delete(id);
+    if (fechada) await api.closeItem(id);
+    if (this.rotulo !== "main" && this.abas.length === 0) {
+      await this.miniaturas;
+      await getCurrentWindow().destroy();
+      return;
+    }
+    if (eraAtiva) {
+      this.ativa = null;
+      await this.ativar((this.abas[i] ?? this.abas[i - 1])?.id ?? null);
+    } else this.mostrar();
+  }
+
+  proxima(): void {
+    if (this.abas.length === 0) return;
+    const i = this.abas.findIndex((a) => a.id === this.ativa);
+    void this.ativar(this.abas[(i + 1) % this.abas.length].id);
+  }
+
+  // ---- entre janelas ----
+
+  private async receber(item: Aba): Promise<void> {
+    this.abasEl.semEspaco();
+    if (this.aba(item.id)) return;
+    this.abas.splice(this.entrada ?? this.abas.length, 0, { ...item, window: this.rotulo });
+    this.entrada = null;
+    await this.ativar(item.id);
+    // a janela reserva só aparece agora, já com o caderno
+    if (this.rotulo.startsWith("spare-")) await api.windowReady();
+  }
+
+  private async soltar(
+    id: string,
+    p: { x: number; y: number; cx: number; cy: number; gx: number; gy: number },
+    cancelado: boolean,
+  ): Promise<void> {
+    const a = this.aba(id);
+    if (!a || cancelado || (!this.sozinha() && this.abasEl.contem(p.cx, p.cy))) return api.dragCancel();
+    await this.prepararSaida(id).catch(async (err: unknown) => {
+      await api.dragCancel();
+      throw err;
+    });
+    const destino = await api.dropTab(a, p.x, p.y, p.gx, p.gy);
+    if (destino !== this.rotulo) await this.tirar(id, false);
+  }
+
+  /** A outra janela lê do disco: tudo precisa estar lá antes de a aba sair. */
+  private async prepararSaida(id: string): Promise<void> {
+    if (id === this.ativa) await this.guardarAtual();
+    await this.sessoes.get(id)?.gravador.gravar();
+  }
+
+  async mover(ancora: HTMLElement): Promise<void> {
+    const a = this.aba(this.ativa);
+    if (!a) return;
+    const para = async (destino: string) => {
+      await this.prepararSaida(a.id);
+      if ((await api.moveTab(a, destino)) !== this.rotulo) await this.tirar(a.id, false);
+    };
+    const itens: MenuItem[] = (await api.listWindows())
+      .filter((w) => w.label !== this.rotulo)
+      .map((w) => {
+        const janela = w.number === 1 ? t("cadernos.janelaPrincipal") : t("cadernos.janela", { n: w.number });
+        return {
+          label: w.title ? t("cadernos.janelaCom", { janela, titulo: w.title }) : janela,
+          action: () => void para(w.label).catch(erro),
+        };
+      });
+    if (!this.sozinha()) {
+      if (itens.length) itens.push("sep");
+      itens.push({ label: t("cadernos.novaJanela"), action: () => void para("new").catch(erro) });
+    }
+    showMenu(ancora, itens);
+  }
+
+  moverAtual(): Promise<void> {
+    return this.mover(this.abasEl.el);
+  }
+
+  // ---- caderno ----
+
+  definirPapel(papel: Papel): void {
+    const s = this.atual;
+    if (!s) return;
+    this.editor.definirPapel(papel);
+    s.miniaturaVelha = true;
+    void api.cadernoPapel(s.caderno.id, papel).catch(erro);
+  }
+
+  private renomearAba(id: string): void {
+    const s = this.sessoes.get(id);
+    if (s) this.renomear(s.caderno);
+  }
+
+  renomearAtual(): void {
+    if (this.ativa) this.renomearAba(this.ativa);
+  }
+
+  private renomear(c: Caderno): void {
+    const campo = document.createElement("label");
+    campo.className = "field";
+    const input = document.createElement("input");
+    input.value = c.titulo;
+    input.maxLength = 200;
+    input.placeholder = t("cadernos.semTitulo");
+    campo.append(t("cadernos.nome"), input);
+    const salvar = async () => {
+      const novo = await api.cadernoRenomear(c.id, input.value);
+      const a = this.abas.find((x) => x.caderno === c.id);
+      if (a) {
+        const s = this.sessoes.get(a.id);
+        if (s) s.caderno = { ...s.caderno, titulo: novo.titulo };
+        a.title = nomeDe(novo);
+        this.mostrar();
+      }
+      if (this.ativa === null) await this.biblioteca.atualizar();
+    };
+    const d = abrirDialogo(
+      t("commands.cadernos.renomear").replace("…", ""),
+      [campo],
+      [
+        { texto: t("cadernos.cancelar") },
+        { texto: t("cadernos.salvar"), principal: true, aoClicar: () => void salvar().catch(erro) },
+      ],
+    );
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      d.fechar();
+      void salvar().catch(erro);
+    });
+    input.focus();
+    input.select();
+  }
+
+  private async excluir(c: Caderno): Promise<void> {
+    const a = this.abas.find((x) => x.caderno === c.id);
+    if (a) await this.fechar(a.id);
+    else if (await api.cadernoFocar(c.id)) {
+      showToast(t("cadernos.abertoEmOutra"), "error");
+      return;
+    }
+    await api.cadernoExcluir(c.id);
+    await this.biblioteca.atualizar();
+    this.avisarExclusao(c);
+  }
+
+  private avisarExclusao(c: Caderno): void {
+    showToast(t("cadernos.excluido", { nome: nomeDe(c) }), "info", 8000);
+    const aviso = document.querySelector("#toasts > .toast:last-child");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn";
+    b.textContent = t("cadernos.desfazer");
+    b.addEventListener("click", () => {
+      void api
+        .cadernoRestaurar(c.id)
+        .then(() => this.biblioteca.atualizar())
+        .catch(erro);
+    });
+    aviso?.append(b);
+  }
+}
+
+let tela: Tela | null = null;
+/** A tela desta janela, depois do boot. */
+export const telaAtual = () => tela;
+
+export async function montarTela(raiz: HTMLElement): Promise<void> {
+  tela = new Tela(raiz);
+  await tela.iniciar();
+}

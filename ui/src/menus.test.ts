@@ -5,18 +5,21 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close: () 
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom: () => Promise.resolve() }) }));
 
 import { registerAtualizacaoCommands } from "./atualizacao";
+import { registerCadernosCommands } from "./cadernos/comandos";
 import { findShortcutConflicts, getCommand } from "./commands";
 import { registerBaseCommands } from "./commands-base";
 import { type MenuSpec, referencedCommands, resolveMenu } from "./menubar";
 import { topMenus } from "./menus";
 import type { MenuItem } from "./popup";
 
-const viewItems = (): MenuItem[] => resolveMenu((topMenus[1]?.items ?? []) as MenuSpec[]);
+const viewItems = (): MenuItem[] =>
+  resolveMenu((topMenus.find((m) => m.label() === "Exibir")?.items ?? []) as MenuSpec[]);
 
 describe("menus e comandos base", () => {
   beforeAll(() => {
     registerBaseCommands();
     registerAtualizacaoCommands();
+    registerCadernosCommands(() => null);
   });
 
   it("todo comando citado nos menus existe no registro", () => {
@@ -35,7 +38,7 @@ describe("menus e comandos base", () => {
   });
 
   it("o submenu de tema marca exatamente a opção escolhida", () => {
-    const sub = viewItems().find((i) => i !== "sep" && i.submenu !== undefined);
+    const sub = viewItems().find((i) => i !== "sep" && i.label === "Tema");
     const options = sub !== undefined && sub !== "sep" ? (sub.submenu ?? []) : [];
     const checked = options.filter((i) => i !== "sep" && i.checked === true);
     expect(options).toHaveLength(3);

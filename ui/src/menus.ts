@@ -1,3 +1,5 @@
+import { PAPEIS } from "./cadernos/comandos";
+import { FERRAMENTAS } from "./cadernos/ferramentas";
 import type { TopMenu } from "./menubar";
 import { t } from "./texto";
 import { THEME_PREFERENCES } from "./theme";
@@ -10,13 +12,44 @@ import { THEME_PREFERENCES } from "./theme";
 export const topMenus: TopMenu[] = [
   {
     label: () => t("menu.file.title"),
-    // a primeira funcionalidade e os módulos acrescentam os seus itens aqui, antes do "Sair"
-    items: [{ command: "app.exit" }],
+    items: [
+      { command: "caderno.novo" },
+      { command: "caderno.pdf" },
+      { command: "janela.nova" },
+      "sep",
+      { command: "caderno.renomear" },
+      { command: "aba.mover" },
+      { command: "aba.fechar" },
+      "sep",
+      { command: "app.exit" },
+    ],
+  },
+  {
+    label: () => t("menu.edit.title"),
+    items: [
+      { command: "folha.desfazer" },
+      { command: "folha.refazer" },
+      "sep",
+      { command: "folha.selecionar-tudo" },
+      { command: "folha.duplicar" },
+      { command: "folha.apagar" },
+    ],
+  },
+  {
+    label: () => t("menu.tools.title"),
+    items: [...FERRAMENTAS.map((f) => ({ command: `ferramenta.${f}` })), "sep", { command: "folha.dedo" }],
   },
   {
     label: () => t("menu.view.title"),
     items: [
       { command: "palette.open" },
+      { command: "aba.biblioteca" },
+      "sep",
+      { command: "folha.zoom-mais" },
+      { command: "folha.zoom-menos" },
+      { command: "folha.zoom-real" },
+      { command: "folha.tudo" },
+      { label: () => t("menu.view.papel"), items: PAPEIS.map((p) => ({ command: `papel.${p}` })) },
       "sep",
       { command: "view.zoom-in" },
       { command: "view.zoom-out" },

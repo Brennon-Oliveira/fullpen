@@ -34,6 +34,39 @@ export interface Notes {
   markdown: string;
 }
 
+export type Papel = "liso" | "pautado" | "quadriculado" | "pontilhado";
+
+export interface Vista {
+  x: number;
+  y: number;
+  escala: number;
+}
+
+export interface Caderno {
+  id: string;
+  /** Vazio: sem título (quem mostra o texto é a interface). */
+  titulo: string;
+  criadoEm: number;
+  alteradoEm: number;
+  papel: Papel;
+  /** Só em caderno feito sobre um PDF. */
+  paginas?: { largura: number; altura: number }[];
+  vista?: Vista;
+}
+
+/** Pedaço de uma página de PDF, em unidades dela, e o tamanho da imagem. */
+export interface Recorte {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+  larguraPx: number;
+  alturaPx: number;
+}
+
+/** Corpo binário: o Tauri manda os bytes como estão, sem JSON. */
+const callBytes = (cmd: string, corpo: Uint8Array) => call<void>(cmd, corpo as unknown as Record<string, unknown>);
+
 export const api = {
   /** Abre um endereço no navegador padrão (só esquemas permitidos pelo Rust). */
   openUrl: (url: string) => call<void>("open_url", { url }),
@@ -63,6 +96,25 @@ export const api = {
   startupReleaseNotes: () => call<Notes | null>("startup_release_notes"),
   openChangelog: () => call<Notes>("open_changelog"),
 
-  // um método por comando novo, na mesma ordem do `generate_handler!`:
-  // tarefaListar: () => call<Tarefa[]>("tarefa_listar"),
+  cadernosListar: () => call<Caderno[]>("cadernos_listar"),
+  cadernoCriar: (titulo: string) => call<Caderno>("caderno_criar", { titulo }),
+  cadernoLer: (id: string) => call<Caderno>("caderno_ler", { id }),
+  cadernoRenomear: (id: string, titulo: string) => call<Caderno>("caderno_renomear", { id, titulo }),
+  cadernoPapel: (id: string, papel: Papel) => call<void>("caderno_papel", { id, papel }),
+  cadernoVista: (id: string, vista: Vista) => call<void>("caderno_vista", { id, vista }),
+  /** Vai para a lixeira. */
+  cadernoExcluir: (id: string) => call<void>("caderno_excluir", { id }),
+  cadernoRestaurar: (id: string) => call<Caderno>("caderno_restaurar", { id }),
+  cadernoAbrirPdf: (caminho: string) => call<Caderno>("caderno_abrir_pdf", { caminho }),
+  escolherPdfs: () => call<string[]>("escolher_pdfs"),
+  /** Traz à frente a outra janela que mostra o caderno. Falso se nenhuma mostra. */
+  cadernoFocar: (id: string) => call<boolean>("caderno_focar", { id }),
+  tintaLer: (id: string) => call<ArrayBuffer>("tinta_ler", { id }),
+  /** `lote`: ver `codificarLote`. */
+  tintaGravar: (lote: Uint8Array) => callBytes("tinta_gravar", lote),
+  /** Vazio se ainda não há. */
+  miniaturaLer: (id: string) => call<ArrayBuffer>("miniatura_ler", { id }),
+  /** A id do caderno em 16 bytes e a imagem. */
+  miniaturaGravar: (corpo: Uint8Array) => callBytes("miniatura_gravar", corpo),
+  pdfBloco: (id: string, pagina: number, recorte: Recorte) => call<ArrayBuffer>("pdf_bloco", { id, pagina, recorte }),
 };

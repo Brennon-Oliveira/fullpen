@@ -1,0 +1,47 @@
+/** Ícones de traço, 20 x 20, na cor do texto. */
+const DESENHOS = {
+  tinteiro: "M10 2.5 6 9l1.6 5.5h4.8L14 9zM10 2.5V9M7.6 17.5h4.8",
+  esfera: "M13.5 3.2l3.3 3.3L7 16.3l-4 .7.7-4zM11.5 5.2l3.3 3.3",
+  lapis: "M4 13.5 13 4.5l2.5 2.5-9 9L3.5 17zM11.2 6.3l2.5 2.5M4 13.5l2.5 2.5",
+  marca: "M7 9.5l5-6 4 3.4-5 6zM7 9.5l-1.6 3L8 14.8l3-1.9M5.4 12.5 3.5 16h3.7L8 14.8",
+  borracha:
+    "M8.5 16.5 3.8 11.8a1.4 1.4 0 0 1 0-2l5.9-5.9a1.4 1.4 0 0 1 2 0l4.5 4.5a1.4 1.4 0 0 1 0 2l-6.1 6.1zM6.8 6.8l6.5 6.5M8.5 16.5H17",
+  laco: "M10 3.5c4 0 7 2 7 4.7s-3 4.7-7 4.7-7-2-7-4.7 3-4.7 7-4.7zM6.2 12.2c-1.6.8-1.8 2.6-.3 3.1 1.3.4 2.2-.8 1.6-2.4M6 15.3c0 1-.5 1.7-1.5 2.2",
+  desfazer: "M7.5 4 4 7.5 7.5 11M4 7.5h7.5a4.3 4.3 0 0 1 0 8.6H8",
+  refazer: "M12.5 4 16 7.5 12.5 11M16 7.5H8.5a4.3 4.3 0 0 0 0 8.6H12",
+  mais: "M5 10h.01M10 10h.01M15 10h.01",
+  adicionar: "M10 4v12M4 10h12",
+  fechar: "M5.5 5.5l9 9M14.5 5.5l-9 9",
+  biblioteca: "M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z",
+  pdf: "M5 2.5h6.5L15.5 6.5v11H5zM11.5 2.5v4h4M7.5 11h5M7.5 14h5",
+  duplicar: "M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7",
+  lixeira: "M4 5.5h12M8 5.5v-2h4v2M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5",
+} as const;
+
+export type Icone = keyof typeof DESENHOS;
+
+export function icone(nome: Icone): SVGSVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("icone");
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("d", DESENHOS[nome]);
+  svg.append(p);
+  return svg;
+}
+
+/** Botão só com ícone. Não rouba o foco: o teclado continua sendo o da folha. */
+export function botaoIcone(nome: Icone, dica: string, aoClicar: (b: HTMLButtonElement) => void): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "bi";
+  b.title = dica;
+  b.setAttribute("aria-label", dica);
+  b.append(icone(nome));
+  b.addEventListener("pointerdown", (e) => e.preventDefault());
+  b.addEventListener("mousedown", (e) => e.preventDefault());
+  b.addEventListener("click", () => aoClicar(b));
+  return b;
+}

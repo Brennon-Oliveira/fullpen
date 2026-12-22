@@ -4,6 +4,7 @@
 //   3. acrescente o método correspondente em `ui/src/api.ts`.
 // Módulos e features acrescentam o seu `pub mod` e as suas linhas na lista.
 
+pub mod cadernos;
 pub mod instancia_unica;
 pub mod janelas;
 pub mod system;
@@ -36,6 +37,22 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         updater::release_notes,
         updater::startup_release_notes,
         updater::open_changelog,
+        cadernos::cadernos_listar,
+        cadernos::caderno_criar,
+        cadernos::caderno_ler,
+        cadernos::caderno_renomear,
+        cadernos::caderno_papel,
+        cadernos::caderno_vista,
+        cadernos::caderno_excluir,
+        cadernos::caderno_restaurar,
+        cadernos::caderno_abrir_pdf,
+        cadernos::escolher_pdfs,
+        cadernos::caderno_focar,
+        cadernos::tinta_ler,
+        cadernos::tinta_gravar,
+        cadernos::miniatura_ler,
+        cadernos::miniatura_gravar,
+        cadernos::pdf_bloco,
         // [PONTO DE EXTENSÃO] `assunto::comando,` das features e módulos
     ]
 }

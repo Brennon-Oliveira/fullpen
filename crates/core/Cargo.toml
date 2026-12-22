@@ -15,3 +15,4 @@ dirs = { workspace = true }
 # `write_atomic` usa tempfile em produção, não só em teste
 tempfile = { workspace = true }
 uuid = { workspace = true }
+crc32fast = { workspace = true }
