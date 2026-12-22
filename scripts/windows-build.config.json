@@ -11,7 +11,8 @@
     "Cargo.lock"
   ],
   "ignore": [
-    "ui/public/gerado"
+    "ui/public/gerado",
+    "AGENTS.md"
   ],
   "release": {
     "repo": "Brennon-Oliveira/fullpen-releases",
