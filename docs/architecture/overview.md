@@ -35,11 +35,14 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Versão publicada | `scripts/release.mjs` e 3 comandos do updater | `latest.json` e assinatura |
 | Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
 | Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
+| Cursor e laço (selecionar e mover) | `ui/src/cadernos/selecao.ts`, ligado em `editor.ts` | ver "Cursor e laço" em `tinta.md` |
 | Opções da ferramenta, tamanhos, pressão e favoritas | `ui/src/cadernos/{ferramentas,opcoes,controle,barra}.ts` | ver "Opções da ferramenta" em `tinta.md` |
 | Texto digitado na folha | `crates/core/src/textos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/{textos,camada-textos}.ts` | ver "Texto digitado" em `tinta.md` |
 | Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
 | Tipos de caderno, folhas e vista lateral | `crates/core/src/cadernos.rs`, `ui/src/cadernos/{navegacao,paginas,novo-caderno}.ts`, ligados em `editor.ts` | ver "Três tipos de caderno" em `tinta.md` |
 | Pesquisar na escrita e convertê-la em texto | `crates/core/src/escrita.rs`, `crates/app/src/escrita.rs`, `commands/escrita.rs`, `ui/src/cadernos/{pesquisa,localizar,converter}.ts` | ver "Ler a escrita" em `tinta.md` |
+| Exportar em PDF e imagem | `crates/core/src/exportar/`, `crates/app/src/imagem.rs`, `commands/exportar.rs`, `ui/src/cadernos/exportar.ts` | ver "Exportar" em `tinta.md` |
+| Pastas da biblioteca | `crates/core/src/pastas.rs`, `commands/pastas.rs`, `ui/src/cadernos/{pastas,acoes-pastas,biblioteca}.ts` | ver "Pastas" em `tinta.md` |
 | Importar PDF e notas do Samsung Notes | `crates/core/src/{importar.rs,sdocx/}`, `commands/cadernos.rs`, `ui/src/cadernos/importar.ts` | leitor próprio; ver "Importar" em `tinta.md` |
 
 Funcionalidade nova entra aqui como uma linha, não como parágrafo em `docs/AGENTS.md`.
@@ -76,6 +79,7 @@ Pasta de dados por `Store::open_default()` (variável `FULLPEN_DATA_DIR` sobrep�
 | `ghost-title` | Rust, `ghost` | título |
 | `open-paths` | Rust, `main` | nenhum: a interface esvazia a fila |
 | `caderno-ativar` | Rust, janela que já mostra o caderno | id do caderno |
+| `caderno-exportando` | Rust, a janela que pediu | nada: o destino foi escolhido e o trabalho começou |
 | `escrita-lida` | Rust, todas | id do caderno cuja escrita acabou de ser lida |
 | `app-saindo` | `main`, flutuantes | nenhum: gravem e fechem |
 | `update-progress` | Rust, todas | bytes baixados e total |

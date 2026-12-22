@@ -4,10 +4,22 @@ import type { Estilo } from "./pena";
 import type { Caneta } from "./traco";
 
 /** A ferramenta na mão e os ajustes de cada uma. Lembrados entre aberturas. */
-export type Ferramenta = Caneta | "borracha" | "laco" | "texto";
-export const FERRAMENTAS: readonly Ferramenta[] = ["tinteiro", "esfera", "lapis", "marca", "borracha", "laco", "texto"];
+export type Ferramenta = "cursor" | Caneta | "borracha" | "laco" | "texto";
+/** Na ordem da barra. */
+export const FERRAMENTAS: readonly Ferramenta[] = [
+  "cursor",
+  "tinteiro",
+  "esfera",
+  "lapis",
+  "marca",
+  "borracha",
+  "laco",
+  "texto",
+];
+/** As que pegam o que já está na folha: só com elas há seleção. */
+export const seleciona = (f: Ferramenta) => f === "cursor" || f === "laco";
 /** As que têm o que ajustar: clicar de novo nelas abre as opções. */
-export const temOpcoes = (f: Ferramenta) => f !== "laco";
+export const temOpcoes = (f: Ferramenta) => !seleciona(f);
 export const CORES = [0x1b1f27, 0x3b5bdb, 0xd6336c, 0x2b8a3e, 0xe8590c, 0x7048e8] as const;
 export const CORES_MARCA = [0xffe066, 0xb2f2bb, 0xa5d8ff, 0xffc9de, 0xffd8a8, 0xd0bfff] as const;
 
@@ -83,7 +95,7 @@ const PADRAO: Escolhas = {
 };
 
 const CANETAS = Object.keys(PADRAO.cores) as Caneta[];
-const ehCaneta = (f: Ferramenta): f is Caneta => (CANETAS as Ferramenta[]).includes(f);
+export const ehCaneta = (f: Ferramenta): f is Caneta => (CANETAS as Ferramenta[]).includes(f);
 const entre = (v: unknown, min: number, max: number) => typeof v === "number" && v >= min && v <= max;
 const ehEstilo = (v: unknown): boolean => {
   const e = v as Required<Estilo>;
@@ -161,7 +173,7 @@ export function estilo(): Required<Estilo> {
 
 /** A cor em uso: a do texto, com ele na mão; senão, a da caneta. */
 export const corAtual = () => (atual.ferramenta === "texto" ? atual.texto.cor : estilo().cor);
-/** Escolher uma cor com a borracha ou o laço na mão volta para a caneta. */
+/** Escolher uma cor com a borracha, o laço ou o cursor na mão volta para a caneta. */
 export function definirCor(cor: number): void {
   if (atual.ferramenta === "texto") definirTexto({ cor });
   else mudar({ cores: { ...atual.cores, [ultimaCaneta]: cor }, ferramenta: ultimaCaneta });

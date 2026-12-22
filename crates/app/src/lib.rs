@@ -9,6 +9,7 @@ pub mod dev;
 pub mod embedded_notes;
 pub mod error;
 pub mod escrita;
+pub mod imagem;
 pub mod instancia_unica;
 pub mod janelas;
 pub mod janelas_item;

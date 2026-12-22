@@ -3,6 +3,8 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 /** Para todas as janelas: a escrita de um caderno acabou de ser lida. O dado é a id dele. */
 export const ESCRITA_LIDA = "escrita-lida";
+/** Para a janela que pediu: o destino da exportação foi escolhido e o trabalho começou. */
+export const CADERNO_EXPORTANDO = "caderno-exportando";
 
 /**
  * Ouve um evento endereçado a ESTA janela (`emit_to`/`emitTo`). O `listen` global do Tauri recebe

@@ -133,6 +133,28 @@ export interface Pesquisa {
   disponivel: boolean;
 }
 
+export interface Pasta {
+  id: string;
+  nome: string;
+  /** A pasta que contém esta. Ausente: a raiz. */
+  mae?: string;
+}
+
+/** A arrumação da biblioteca (`crates/core/src/pastas.rs`). */
+export interface Pastas {
+  itens: Pasta[];
+  /** Caderno e a pasta dele. Quem não está aqui fica na raiz. */
+  onde: Record<string, string>;
+}
+
+/** O que a exportação salvou. */
+export interface Salvo {
+  arquivo: string;
+  paginas: number;
+  /** Traços e textos fora das folhas, que não entraram. */
+  fora: number;
+}
+
 /** Corpo binário: o Tauri manda os bytes como estão, sem JSON. */
 const callBytes = (cmd: string, corpo: Uint8Array) => call<void>(cmd, corpo as unknown as Record<string, unknown>);
 
@@ -199,6 +221,22 @@ export const api = {
   escritaProcurar: (consulta: string, id: string | null = null) => call<Pesquisa>("escrita_procurar", { consulta, id }),
   /** O texto escrito nestes traços, que já devem estar no disco. Vazio se não há escrita neles. */
   escritaConverter: (id: string, tracos: number[]) => call<string>("escrita_converter", { id, tracos }),
+  /**
+   * Pergunta onde salvar e exporta o que está no disco. `folha`, a partir de 0: só ela. Nulo se a
+   * pessoa desistiu. Escolhido o destino, a janela recebe `CADERNO_EXPORTANDO`.
+   */
+  cadernoExportar: (id: string, formato: "pdf" | "png", folha: number | null, nome: string, filtro: string) =>
+    call<Salvo | null>("caderno_exportar", { id, formato, folha, nome, filtro }),
+
+  pastasLer: () => call<Pastas>("pastas_ler"),
+  pastaCriar: (nome: string, mae: string | null) => call<Pastas>("pasta_criar", { nome, mae }),
+  pastaRenomear: (id: string, nome: string) => call<Pastas>("pasta_renomear", { id, nome }),
+  /** O que havia nela passa para a de cima. */
+  pastaExcluir: (id: string) => call<Pastas>("pasta_excluir", { id }),
+  pastaMover: (id: string, mae: string | null) => call<Pastas>("pasta_mover", { id, mae }),
+  /** Põe o caderno na pasta; nulo, na raiz. */
+  cadernoGuardar: (id: string, pasta: string | null) => call<Pastas>("caderno_guardar", { id, pasta }),
+
   pdfBloco: (id: string, arquivo: number, pagina: number, recorte: Recorte) =>
     call<ArrayBuffer>("pdf_bloco", { id, arquivo, pagina, recorte }),
 };

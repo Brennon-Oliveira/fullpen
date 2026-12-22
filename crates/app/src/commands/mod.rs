@@ -6,8 +6,10 @@
 
 pub mod cadernos;
 pub mod escrita;
+pub mod exportar;
 pub mod instancia_unica;
 pub mod janelas;
+pub mod pastas;
 pub mod system;
 pub mod updater;
 // [PONTO DE EXTENSÃO] `pub mod <assunto>;` das features e módulos
@@ -61,6 +63,13 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         cadernos::pdf_bloco,
         escrita::escrita_procurar,
         escrita::escrita_converter,
+        exportar::caderno_exportar,
+        pastas::pastas_ler,
+        pastas::pasta_criar,
+        pastas::pasta_renomear,
+        pastas::pasta_excluir,
+        pastas::pasta_mover,
+        pastas::caderno_guardar,
         // [PONTO DE EXTENSÃO] `assunto::comando,` das features e módulos
     ]
 }

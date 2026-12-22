@@ -47,11 +47,24 @@ Ligadas por padrão; o botão da barra e o comando `folha.formas` desligam.
 
 Apaga só o trecho por onde passa (`corte.ts`). Cada segmento do traço é cortado onde a borracha encosta, e os pedaços que sobram viram traços comuns; o maior fica com a id do original e, com ela, com o lugar na ordem de desenho. O corte considera a espessura do traço, para que a ponta redonda do pedaço encoste na borda da borracha sem invadir o que foi apagado. Sobra mais curta que a própria espessura some.
 
-Durante o gesto o traço original fica escondido e os pedaços são desenhados soltos; só ao erguer a caneta entra **uma** edição, então um desfazer devolve tudo. O comando `folha.apaga-inteiro` volta ao modo que leva o traço todo. O tamanho é um diâmetro em px de tela, igual em qualquer zoom. A borracha não apaga texto digitado: esse sai pelo laço.
+Durante o gesto o traço original fica escondido e os pedaços são desenhados soltos; só ao erguer a caneta entra **uma** edição, então um desfazer devolve tudo. O comando `folha.apaga-inteiro` volta ao modo que leva o traço todo. O tamanho é um diâmetro em px de tela, igual em qualquer zoom. A borracha não apaga texto digitado: esse sai pela seleção.
+
+### Cursor e laço
+
+São as duas ferramentas que selecionam (`seleciona` em `ferramentas.ts`); trocar por outra solta a seleção. O que decide o que foi pego está em `selecao.ts`, sem DOM.
+
+O **cursor** (tecla `V`) usa a seta do sistema, e a de mover sobre o que dá para arrastar.
+
+- Clicar pega o que está sob a ponta, pelo caminho do traço e não pela caixa. A tinta ganha do texto digitado, e os dois ganham do marca-texto.
+- Arrastar um item o leva no mesmo gesto, selecionado ou não. Menos de `TREMOR` px não tira nada do lugar.
+- Dois cliques num traço pegam a **linha escrita** (`linhaDe`): os vizinhos na mesma altura, até um vão de uma letra e meia. Num texto digitado, abrem a edição.
+- Arrastar no vazio seleciona uma área. Shift soma, e tira o que já estava.
+
+O dedo continua movendo a tela, salvo com "Desenhar com o dedo".
 
 ### Opções da ferramenta
 
-Clicar na ferramenta que já está na mão abre as opções dela (`opcoes.ts`, comando `folha.opcoes`); o número na barra abre o mesmo painel. **O que fica na barra** é o que se troca no meio da escrita: ferramenta, cor, tamanho atual, favoritas. O que se ajusta de vez em quando fica no painel. O laço não tem o que ajustar.
+Clicar na ferramenta que já está na mão abre as opções dela (`opcoes.ts`, comando `folha.opcoes`); o número na barra abre o mesmo painel. **O que fica na barra** é o que se troca no meio da escrita: ferramenta, cor, tamanho atual, favoritas. O que se ajusta de vez em quando fica no painel. O cursor e o laço não têm o que ajustar.
 
 - **Tamanho de 1 a 100** (`ferramentas.ts`): cada número é a mesma proporção maior que o anterior, porque entre os finos pouco muda muito. Grava-se a largura, não o número: mudar a faixa não muda os traços nem as escolhas. O texto usa o tamanho da letra, de 8 a 120.
 - **Efeito da pressão** (`Estilo.pressao`, por caneta): quanto a força muda o traço. Em 0 ele é igual do começo ao fim; em 50 é o traço de sempre.
@@ -67,7 +80,7 @@ Com a ferramenta de texto, tocar no vazio começa um texto e tocar num existente
 - É DOM, entre a tinta gravada e o traço ativo: o navegador quebra linha, põe acento e cuida do cursor. O zoom vai por `transform`, com o tamanho da letra em unidades do mundo, para a quebra não mudar com ele. A miniatura redesenha em canvas, com quebra própria (`quebrar`).
 - Enquanto se digita, `rascunhar` leva o texto ao disco sem entrar no desfazer; ao terminar entra **uma** edição. Texto vazio some.
 - Mudar tamanho, peso ou cor com um texto aberto muda o texto. O foco pode ir ao painel e à barra sem fechá-lo.
-- O laço pega o texto pelo centro, e um toque com o laço seleciona o que está embaixo. A folha excluída leva os textos dela.
+- O laço e a área do cursor pegam o texto pelo centro. A folha excluída leva os textos dela.
 
 ### Rabiscar apaga
 
@@ -139,9 +152,35 @@ O que o reconhecedor exige, descoberto medindo:
 
 **A pesquisa** ignora maiúsculas, acentos e pontuação, e aceita pedaço de palavra. Como a leitura erra, valem também as outras leituras que o Windows sugere para cada palavra e, em termos de 5 letras ou mais, uma ou duas letras diferentes (`parecido`). Número só casa exato: trocar um algarismo é outro valor.
 
-**Na tela**: `pesquisa.ts` (biblioteca), `localizar.ts` (dentro do caderno, com o trecho realçado na `.moldura`) e `converter.ts` (laço, conferir e copiar). A conversão não muda a página.
+**Na tela**: `pesquisa.ts` (biblioteca), `localizar.ts` (dentro do caderno, com o trecho realçado na `.moldura`) e `converter.ts` (seleção, conferir e copiar). A conversão não muda a página.
 
 O texto digitado entra na pesquisa direto, sem passar pelo reconhecedor.
+
+## Exportar
+
+`crates/core/src/exportar/` monta um PDF, sempre a partir do disco (a interface grava antes). A **imagem é esse mesmo PDF desenhado** pelo Windows (`crates/app/src/imagem.rs`), para os dois saírem iguais.
+
+- **A página do PDF original entra embutida**, como estava: texto selecionável e em vetor. Se ela não puder ser embutida (protegida, danificada), vira imagem, e a tinta segue em vetor.
+- **Tinta em vetor.** O PDF só tem linha de espessura fixa: `tracos.rs` corta o traço em trechos em que ela quase não muda. O lápis, transparente, vai num preenchimento só, senão as emendas escureceriam; o grão dele não sai. O marca-texto escurece o que está embaixo, como na tela.
+- **Texto digitado** com as fontes do sistema, e a mesma quebra de linha de `quebrar`.
+- **Folhas**: uma página cada, do tamanho dela, sem as em branco do fim. A imagem é só da folha à vista. O que está fora das folhas não entra, e a interface avisa.
+- **Rolagem**: no PDF, cortada em A4 no vão entre as linhas escritas (`cortar`); na imagem, inteira, até 12.000 unidades.
+- **Tela infinita**: uma página em volta do que há nela.
+- O papel escuro sai escuro; "seguir o tema" sai claro.
+
+Repetem contas da interface, e mudam juntas: `cor_no_papel` (`corNaTela`), `cor_da_marca` (shader), `pauta_da_folha` (`linhasDaFolha`) e `quebrar`.
+
+`Windows.Data.Pdf` multiplica o tamanho pedido pela escala da tela. Os blocos da folha só ficam mais nítidos; a imagem exportada é reduzida ao tamanho certo (`reduzir`).
+
+Ele também escurece os degradês dos emoji (`COLR` versão 1): para a imagem, `cores_chapadas` deixa a fonte só com as camadas de cor lisa. O PDF leva o emoji completo.
+
+A janela "Salvar como" é aberta pelo Rust: o caminho não passa pela interface.
+
+## Pastas
+
+`<dados>/pastas.json` (`crates/core/src/pastas.rs`) tem a lista de pastas e em qual está cada caderno. É só arrumação: nada muda de lugar no disco, mover não conta como edição, e excluir uma pasta passa o que havia nela para a de cima. Quem aponta para uma pasta que não existe aparece na raiz. Ilegível, vira `pastas.corrupt` e os cadernos aparecem todos na raiz.
+
+O caderno criado ou importado com uma pasta à vista fica nela. A pesquisa vale para todos os cadernos, em qualquer pasta, mostra onde cada um está e acha também as pastas pelo nome (`procurarPastas`).
 
 ## Em disco
 
@@ -169,8 +208,11 @@ O Samsung Notes para Windows (4.3) foi estudado como referência, por nomes de m
 | `windows-collections` | As listas que essa API recebe; já vinha com `windows` |
 | `crc32fast` | Integridade do diário |
 | `zip` | Abrir o `.sdocx`; o atualizador do Tauri já o traz |
-| `tauri-plugin-dialog` | Escolher o que importar; chamado só pelo Rust, sem permissão em `capabilities/` |
+| `krilla` | Escrever o PDF exportado, embutindo as páginas do original |
+| `rustybuzz` | Medir o texto digitado como o navegador; é o que o `krilla` usa |
+| `png` | Comprimir a imagem exportada; já vem com o `krilla` |
+| `tauri-plugin-dialog` | Escolher o que importar e onde exportar; chamado só pelo Rust, sem permissão em `capabilities/` |
 
 ## Ainda não existe
 
-Contas e fórmulas escritas à mão, trocar a letra por texto na própria página, exportar o PDF anotado e nível de detalhe para cadernos muito maiores que os já medidos.
+Contas e fórmulas escritas à mão, trocar a letra por texto na própria página, mudar o tamanho da seleção e nível de detalhe para cadernos muito maiores que os já medidos.

@@ -15,10 +15,12 @@ import {
   dedoEscreve,
   definirTexto,
   diametroDaBorracha,
+  escolher,
   estilo,
   estiloTexto,
   ferramenta,
   firmeza,
+  seleciona,
 } from "./ferramentas";
 import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
 import {
@@ -48,8 +50,9 @@ import {
 import { type Amostra, comFirmeza, Pena } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
 import { apagadosPor } from "./rabisco";
+import { caixaDe as caixaDaEscolha, linhaDe, NADA, naArea, noPonto, type Selecao, somar } from "./selecao";
 import { caixaDoTexto, deslocarTexto, ENTRELINHA, larguraNova, textoEm } from "./textos";
-import { type Caixa, cruzam, dentroDoLaco, deslocar, pontoNoLaco, type Traco, toca, unirCaixas } from "./traco";
+import { type Caixa, cruzam, deslocar, type Traco, toca, unirCaixas } from "./traco";
 
 /**
  * A folha em que se escreve: infinita, de rolagem ou em páginas (`navegacao.ts`). Duas camadas:
@@ -88,6 +91,8 @@ const RETA_SOLTA_MIN = 120;
 const RABISCO_MIN = 14;
 /** Um laço menor que isto é um toque. */
 const TOQUE = 8;
+/** Dois toques no mesmo lugar, neste tempo, são um toque duplo. */
+const DUPLO_MS = 450;
 
 /** A forma que tomou o lugar do traço, enquanto a caneta não sobe. */
 interface FormaViva {
@@ -99,6 +104,10 @@ interface FormaViva {
   /** A caneta já saiu do lugar: a forma a acompanha. */
   solta: boolean;
 }
+
+/** Px na tela em volta da ponta em que o cursor ainda pega um traço. */
+const ALCANCE = 5;
+const cantos = ({ x, y, ax, ay }: { x: number; y: number; ax: number; ay: number }) => [x, y, ax, y, ax, ay, x, ay];
 
 const VIRAR_MS = 240;
 const MINIATURA = { largura: 480, altura: 320 };
@@ -151,9 +160,13 @@ export class Editor {
   /** `restos`: o que sobra de cada traço em que a borracha já encostou, pela id dele. */
   private apagando: { x: number; y: number; restos: Map<number, readonly Traco[]> } | null = null;
   private laco: number[] | null = null;
-  private movendo: { x: number; y: number; dx: number; dy: number } | null = null;
-  private selecao: Traco[] = [];
-  private textosSelecionados: Texto[] = [];
+  /** Com o cursor: a área que se abre no vazio, somada ao que já estava selecionado. */
+  private area: { x: number; y: number; ax: number; ay: number; base: Selecao } | null = null;
+  /** `sob`: o que estava sob a ponta ao encostar. Sem sair do lugar, é um toque nele. */
+  private movendo: { x: number; y: number; dx: number; dy: number; solta: boolean; sob: Selecao | null } | null = null;
+  private ultimoToque = { x: 0, y: 0, t: -Infinity };
+  private pairando = 0;
+  private escolha: Selecao = NADA;
   /** Com o texto na mão: onde a ponta encostou. */
   private tocando: { x: number; y: number } | null = null;
   /** Trechos achados pela procura, e qual é o da vez. */
@@ -216,14 +229,14 @@ export class Editor {
       aoMudarFerramenta(() => {
         this.el.dataset.ferramenta = ferramenta();
         this.atualizarCursor();
-        if (ferramenta() !== "laco") this.selecionar([]);
+        if (!seleciona(ferramenta())) this.selecionar(NADA);
         if (ferramenta() === "texto") this.textos.estilizar(estiloTexto());
         else this.fecharTexto();
       }),
       ligarEntrada(this.el, {
         paraMundo: (x, y) => this.paraMundo(x, y),
         pousar: (x, y) => this.pousar(x, y),
-        comecar: (a, apagar) => this.comecar(a, apagar),
+        comecar: (a, apagar, somando) => this.comecar(a, apagar, somando),
         continuar: (as) => this.continuar(as),
         prever: (as, e) => this.prever(as, e),
         terminar: () => this.terminar(),
@@ -238,6 +251,7 @@ export class Editor {
       }),
     );
     this.el.dataset.ferramenta = ferramenta();
+    this.el.addEventListener("pointermove", (e) => this.pairar(e));
     void this.pedirRastro();
   }
 
@@ -256,8 +270,7 @@ export class Editor {
   abrir(s: Sessao): void {
     this.guardar();
     this.sessao = s;
-    this.selecao = [];
-    this.textosSelecionados = [];
+    this.escolha = NADA;
     this.textos.limpar();
     this.achados = { caixas: [], atual: -1 };
     this.tinta = null;
@@ -288,7 +301,7 @@ export class Editor {
   /** Solta o caderno atual, lembrando a câmera na sessão. */
   guardar(): void {
     this.fecharTexto();
-    if (this.pena || this.apagando || this.laco || this.movendo) this.terminar();
+    if (this.emGesto) this.terminar();
     this.tocando = null;
     if (this.sessao) this.sessao.camera = this.camera;
     this.pararDeOuvir?.();
@@ -298,8 +311,7 @@ export class Editor {
     this.parar();
     this.zoomPendente = null;
     this.sessao = null;
-    this.selecao = [];
-    this.textosSelecionados = [];
+    this.escolha = NADA;
   }
 
   private montarFolhas(): void {
@@ -344,10 +356,10 @@ export class Editor {
     this.cobrirTinta();
     if (this.temSelecao) {
       const doc = this.sessao?.doc;
-      this.selecionar(
-        this.selecao.flatMap((t) => doc?.tracos.get(t.id) ?? []),
-        this.textosSelecionados.flatMap((t) => doc?.textos.get(t.id) ?? []),
-      );
+      this.selecionar({
+        tracos: this.escolha.tracos.flatMap((t) => doc?.tracos.get(t.id) ?? []),
+        textos: this.escolha.textos.flatMap((t) => doc?.textos.get(t.id) ?? []),
+      });
     }
     if (m.folha) this.olharTroca(m.folha);
     this.sujar();
@@ -435,7 +447,7 @@ export class Editor {
     this.fecharTexto();
     const i = this.indice;
     this.parar();
-    this.selecionar([]);
+    this.selecionar(NADA);
     this.sessao.caderno = { ...this.sessao.caderno, lateral };
     this.daVez = i;
     this.irPara(lateral ? enquadrarFolha(this.folhas[i], this.w, this.h) : this.naLargura(this.folhas[i]));
@@ -494,10 +506,10 @@ export class Editor {
   excluirFolha(): void {
     const s = this.sessao;
     if (!s?.caderno.paginas || !this.temFolhas || this.folhas.length < 2) return;
-    if (this.pena || this.apagando || this.laco || this.movendo) return;
+    if (this.emGesto) return;
     this.fecharTexto();
     this.parar();
-    this.selecionar([]);
+    this.selecionar(NADA);
     const indice = this.indice;
     const sobe = this.folhas[indice].altura + VAO_PAGINAS;
     const depois = this.daFolha(1);
@@ -571,7 +583,7 @@ export class Editor {
     const i = this.daVez;
     if (Math.abs(i - j) === 1) this.trocarDaVez(j);
     else if (i !== j) {
-      this.selecionar([]);
+      this.selecionar(NADA);
       this.daVez = j;
       this.camera = { ...this.camera, y: this.folhas[j].y };
     }
@@ -597,7 +609,7 @@ export class Editor {
       const j = folhaNoMeio(this.folhas, meio, 0);
       if (Math.abs(j - this.daVez) === 1) this.trocarDaVez(j);
       else if (j !== this.daVez) {
-        this.selecionar([]);
+        this.selecionar(NADA);
         this.daVez = j;
         this.camera = { ...this.camera, y: this.folhas[j].y };
       }
@@ -632,7 +644,7 @@ export class Editor {
   /** A vizinha passa a ser a folha da vez. Nada se mexe na tela. */
   private trocarDaVez(j: number): void {
     const d = vizinha(this.folhas, this.daVez, j, this.w / this.camera.escala);
-    this.selecionar([]);
+    this.selecionar(NADA);
     this.daVez = j;
     this.camera = { ...this.camera, x: this.camera.x + d.x, y: this.camera.y + d.y };
   }
@@ -935,7 +947,7 @@ export class Editor {
       this.seca.pintarSolto(t, [t.pts], this.camera, this.dpr, this.fundo.escuro, false);
     if (movendo) {
       const c = { ...this.camera, x: this.camera.x - movendo.dx, y: this.camera.y - movendo.dy };
-      for (const t of this.selecao) this.seca.pintarSolto(t, [t.pts], c, this.dpr, this.fundo.escuro, false);
+      for (const t of this.escolha.tracos) this.seca.pintarSolto(t, [t.pts], c, this.dpr, this.fundo.escuro, false);
     }
     // o marca-texto fica por baixo da tinta já no primeiro instante: ele é desenhado na camada seca
     if (pena?.estilo.caneta === "marca")
@@ -957,7 +969,7 @@ export class Editor {
         return c && (movendo || cruzam(caixa, [c.x, c.y, c.x + lw, c.y + lh])) ? c : null;
       },
       this.fundo.escuro,
-      movendo && { ids: new Set(this.textosSelecionados.map((t) => t.id)), dx: movendo.dx, dy: movendo.dy },
+      movendo && { ids: new Set(this.escolha.textos.map((t) => t.id)), dx: movendo.dx, dy: movendo.dy },
     );
   }
 
@@ -1028,13 +1040,13 @@ export class Editor {
 
   // ---- escrita, borracha e laço ----
 
-  private comecar(a: Amostra, apagar: boolean): void {
+  private comecar(a: Amostra, apagar: boolean, somando = false): void {
     if (!this.sessao || this.fora) return;
     this.fecharTexto();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const f = ferramenta();
     if (apagar || f === "borracha") {
-      this.selecionar([]);
+      this.selecionar(NADA);
       this.apagando = { x: a.x, y: a.y, restos: new Map() };
       this.el.classList.add("apagando");
       this.apagarAte(a);
@@ -1045,16 +1057,15 @@ export class Editor {
       return;
     }
     if (f === "laco") {
-      const c = this.caixaDaSelecao();
-      const m = 10 / this.camera.escala;
-      if (c && a.x > c[0] - m && a.x < c[2] + m && a.y > c[1] - m && a.y < c[3] + m) {
-        this.movendo = { x: a.x, y: a.y, dx: 0, dy: 0 };
-        for (const t of this.selecao) this.seca.esconder(t.id);
-        this.sujar();
-      } else {
-        this.selecionar([]);
+      if (this.naSelecao(a)) this.pegar(a);
+      else {
+        this.selecionar(NADA);
         this.laco = [a.x, a.y];
       }
+      return;
+    }
+    if (f === "cursor") {
+      this.apontar(a, somando);
       return;
     }
     this.previstas = [];
@@ -1087,9 +1098,18 @@ export class Editor {
     else if (this.laco) {
       for (const a of as) this.laco.push(a.x, a.y);
       this.desenharMoldura();
+    } else if (this.area) {
+      const a = as[as.length - 1];
+      if (!a) return;
+      Object.assign(this.area, { ax: a.x, ay: a.y });
+      this.desenharMoldura();
     } else if (this.movendo) {
       const a = as[as.length - 1];
       if (!a) return;
+      // o tremor de um toque não tira nada do lugar
+      const andou = Math.hypot(a.x - this.movendo.x, a.y - this.movendo.y) * this.camera.escala;
+      if (!this.movendo.solta && andou < TREMOR) return;
+      this.movendo.solta = true;
       this.movendo.dx = a.x - this.movendo.x;
       this.movendo.dy = a.y - this.movendo.y;
       this.desenharMoldura();
@@ -1185,7 +1205,7 @@ export class Editor {
 
   private terminar(): void {
     const doc = this.sessao?.doc;
-    const { pena, forma, apagando, laco, movendo, tocando } = this;
+    const { pena, forma, apagando, laco, area, movendo, tocando } = this;
     this.limparGesto();
     if (!doc) return;
     if (tocando) this.digitarEm(tocando.x, tocando.y);
@@ -1200,17 +1220,21 @@ export class Editor {
         [...apagando.restos.values()].flatMap((ps) => numerar(ps, () => doc.novaId())),
       );
     else if (laco) this.selecionarNoLaco(laco);
+    else if (area) this.selecionar(somar(area.base, naArea(doc.tracos.values(), doc.textos.values(), cantos(area))));
     else if (movendo) {
       const { dx, dy } = movendo;
       if (dx || dy) {
-        const antes = this.selecao;
-        const depois = antes.map((t) => deslocar(t, dx, dy));
-        const textos = this.textosSelecionados;
-        const textosDepois = textos.map((t) => deslocarTexto(t, dx, dy));
-        this.selecao = depois;
-        this.textosSelecionados = textosDepois;
-        doc.editar(antes, depois, undefined, { antes: textos, depois: textosDepois });
-      } else for (const t of this.selecao) this.seca.por(t);
+        const antes = this.escolha;
+        const depois = {
+          tracos: antes.tracos.map((t) => deslocar(t, dx, dy)),
+          textos: antes.textos.map((t) => deslocarTexto(t, dx, dy)),
+        };
+        this.escolha = depois;
+        doc.editar(antes.tracos, depois.tracos, undefined, { antes: antes.textos, depois: depois.textos });
+      } else {
+        for (const t of this.escolha.tracos) this.seca.por(t);
+        if (!movendo.solta && ferramenta() === "cursor") this.tocar(movendo.x, movendo.y, movendo.sob);
+      }
       this.sujar();
     }
   }
@@ -1242,7 +1266,7 @@ export class Editor {
       const t = doc?.tracos.get(id);
       if (t) this.seca.por(t);
     }
-    if (movendo) for (const t of this.selecao) this.seca.por(t);
+    if (movendo) for (const t of this.escolha.tracos) this.seca.por(t);
     this.molhadaSuja = true;
     this.sujar();
   }
@@ -1255,6 +1279,7 @@ export class Editor {
     this.apagando = null;
     this.el.classList.remove("apagando");
     this.laco = null;
+    this.area = null;
     this.movendo = null;
     this.tocando = null;
     this.previstas = [];
@@ -1308,11 +1333,74 @@ export class Editor {
   // ---- seleção ----
 
   get temSelecao(): boolean {
-    return this.selecao.length + this.textosSelecionados.length > 0;
+    return this.escolha.tracos.length + this.escolha.textos.length > 0;
   }
 
-  private caixaDaSelecao(): Caixa | null {
-    return unirCaixas([...this.selecao.map((t) => t.caixa), ...this.textosSelecionados.map(caixaDoTexto)]);
+  private get emGesto(): boolean {
+    return Boolean(this.pena || this.apagando || this.laco || this.area || this.movendo);
+  }
+
+  private naSelecao(p: { x: number; y: number }): boolean {
+    const c = caixaDaEscolha(this.escolha);
+    const m = 10 / this.camera.escala;
+    return c !== null && p.x > c[0] - m && p.x < c[2] + m && p.y > c[1] - m && p.y < c[3] + m;
+  }
+
+  private sob(p: { x: number; y: number }): Selecao | null {
+    const doc = this.sessao?.doc;
+    return doc ? noPonto(doc.tracos.values(), doc.textos.values(), p.x, p.y, ALCANCE / this.camera.escala) : null;
+  }
+
+  /** O que está selecionado passa a acompanhar a ponta. */
+  private pegar(a: Amostra, sob: Selecao | null = null): void {
+    this.movendo = { x: a.x, y: a.y, dx: 0, dy: 0, solta: false, sob };
+    for (const t of this.escolha.tracos) this.seca.esconder(t.id);
+    this.sujar();
+  }
+
+  /** O cursor encostou: pega o que está ali ou, no vazio, começa uma área. */
+  private apontar(a: Amostra, somando: boolean): void {
+    const sob = this.sob(a);
+    if (somando && sob) {
+      this.selecionar(somar(this.escolha, sob, true));
+      return;
+    }
+    if (!somando && (sob || this.naSelecao(a))) {
+      if (sob && !this.naSelecao(a)) this.selecionar(sob);
+      this.pegar(a, sob);
+      return;
+    }
+    if (!somando) this.selecionar(NADA);
+    this.area = { x: a.x, y: a.y, ax: a.x, ay: a.y, base: this.escolha };
+  }
+
+  /** Um toque do cursor, sem arrastar. O segundo no mesmo lugar pega a linha escrita ou abre o texto. */
+  private tocar(x: number, y: number, sob: Selecao | null): void {
+    const u = this.ultimoToque;
+    const t = performance.now();
+    const duplo = t - u.t < DUPLO_MS && Math.hypot(x - u.x, y - u.y) * this.camera.escala < TOQUE;
+    this.ultimoToque = { x, y, t: duplo ? -Infinity : t };
+    if (duplo && sob?.textos.length) {
+      escolher("texto");
+      this.digitarEm(x, y);
+      return;
+    }
+    const traco = duplo && sob?.tracos[0];
+    const doc = this.sessao?.doc;
+    if (traco && doc) this.selecionar({ tracos: linhaDe(doc.tracos.values(), traco), textos: [] });
+    else this.selecionar(sob ?? NADA);
+  }
+
+  /** O cursor muda sobre o que dá para arrastar. */
+  private pairar(e: PointerEvent): void {
+    if (ferramenta() !== "cursor" || e.pointerType === "touch" || this.pairando || this.emGesto) return;
+    const { clientX, clientY } = e;
+    this.pairando = requestAnimationFrame(() => {
+      this.pairando = 0;
+      const r = this.el.getBoundingClientRect();
+      const p = this.paraMundo(clientX - r.left, clientY - r.top);
+      this.el.classList.toggle("sobre", this.naSelecao(p) || this.sob(p) !== null);
+    });
   }
 
   private selecionarNoLaco(laco: readonly number[]): void {
@@ -1321,24 +1409,19 @@ export class Editor {
     const [xs, ys] = [0, 1].map((k) => laco.filter((_, i) => i % 2 === k));
     const vao = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
     if (vao * this.camera.escala < TOQUE) {
-      const t = textoEm(doc.textos.values(), xs[0], ys[0], 4 / this.camera.escala);
-      this.selecionar([], t ? [t] : []);
+      this.selecionar(this.sob({ x: xs[0], y: ys[0] }) ?? NADA);
       return;
     }
-    this.selecionar(
-      [...doc.tracos.values()].filter((t) => dentroDoLaco(t, laco)),
-      [...doc.textos.values()].filter((t) => pontoNoLaco(t.x + t.largura / 2, t.y + t.altura / 2, laco)),
-    );
+    this.selecionar(naArea(doc.tracos.values(), doc.textos.values(), laco));
   }
 
   get idsDaSelecao(): number[] {
-    return this.selecao.map((t) => t.id);
+    return this.escolha.tracos.map((t) => t.id);
   }
 
-  selecionar(ts: Traco[], textos: Texto[] = []): void {
-    if (ts.length + textos.length === 0 && !this.temSelecao) return;
-    this.selecao = ts;
-    this.textosSelecionados = textos;
+  selecionar(s: Selecao): void {
+    if (s.tracos.length + s.textos.length === 0 && !this.temSelecao) return;
+    this.escolha = s;
     this.desenharMoldura();
     this.avisos.mudou();
   }
@@ -1348,37 +1431,38 @@ export class Editor {
     // na vista lateral só se vê uma folha: não se seleciona o que não aparece
     const f = this.lateral ? caixaDe(this.folhas[this.daVez]) : null;
     const textos = [...(this.sessao?.doc.textos.values() ?? [])];
-    this.selecionar(
-      f ? todos.filter((t) => cruzam(t.caixa, f)) : todos,
-      f ? textos.filter((t) => cruzam(caixaDoTexto(t), f)) : textos,
-    );
+    this.selecionar({
+      tracos: f ? todos.filter((t) => cruzam(t.caixa, f)) : todos,
+      textos: f ? textos.filter((t) => cruzam(caixaDoTexto(t), f)) : textos,
+    });
   }
 
   apagarSelecao(): void {
-    const [s, antes] = [this.selecao, this.textosSelecionados];
-    this.selecionar([]);
-    this.sessao?.doc.editar(s, [], undefined, { antes, depois: [] });
+    const { tracos, textos } = this.escolha;
+    this.selecionar(NADA);
+    this.sessao?.doc.editar(tracos, [], undefined, { antes: textos, depois: [] });
   }
 
   duplicarSelecao(): void {
     const doc = this.sessao?.doc;
     if (!doc || !this.temSelecao) return;
     const d = 24 / this.camera.escala;
-    const copias = [...this.selecao].sort((a, b) => a.id - b.id).map((t) => deslocar(t, d, d, doc.novaId()));
-    const textos = this.textosSelecionados.map((t) => deslocarTexto(t, d, d, doc.novaId()));
+    const copias = [...this.escolha.tracos].sort((a, b) => a.id - b.id).map((t) => deslocar(t, d, d, doc.novaId()));
+    const textos = this.escolha.textos.map((t) => deslocarTexto(t, d, d, doc.novaId()));
     doc.editar([], copias, undefined, { antes: [], depois: textos });
-    this.selecionar(copias, textos);
+    this.selecionar({ tracos: copias, textos });
   }
 
   pintarSelecao(cor: number): void {
-    const novos = this.selecao.map((t) => ({ ...t, cor }));
-    const antes = this.textosSelecionados;
-    const depois = antes.map((t) => ({ ...t, cor }));
-    this.sessao?.doc.editar(this.selecao, novos, undefined, { antes, depois });
+    const { tracos, textos } = this.escolha;
+    const novos = tracos.map((t) => ({ ...t, cor }));
+    const depois = textos.map((t) => ({ ...t, cor }));
+    this.sessao?.doc.editar(tracos, novos, undefined, { antes: textos, depois });
   }
 
   private desenharMoldura(): void {
-    const { camera: c, laco, movendo } = this;
+    const { camera: c, movendo } = this;
+    const laco = this.laco ?? (this.area && cantos(this.area));
     const forma = (nome: string, attrs: Record<string, string | number>) => {
       const e = document.createElementNS("http://www.w3.org/2000/svg", nome);
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -1409,7 +1493,7 @@ export class Editor {
         pts += `${((laco[i] - c.x) * c.escala).toFixed(1)},${((laco[i + 1] - c.y) * c.escala).toFixed(1)} `;
       itens.push(forma("polygon", { points: pts, class: "laco" }));
     }
-    const s = this.caixaDaSelecao();
+    const s = caixaDaEscolha(this.escolha);
     if (s) {
       const [dx, dy] = movendo ? [movendo.dx, movendo.dy] : [0, 0];
       itens.push(

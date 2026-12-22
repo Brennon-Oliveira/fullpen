@@ -1,5 +1,6 @@
 /** Ícones de traço, 20 x 20, na cor do texto. */
 const DESENHOS = {
+  cursor: "M5 2.8v13.4l3.6-3.4 2.2 4.7 2.3-1.1-2.2-4.6h4.9z",
   tinteiro: "M10 2.5 6 9l1.6 5.5h4.8L14 9zM10 2.5V9M7.6 17.5h4.8",
   esfera: "M13.5 3.2l3.3 3.3L7 16.3l-4 .7.7-4zM11.5 5.2l3.3 3.3",
   lapis: "M4 13.5 13 4.5l2.5 2.5-9 9L3.5 17zM11.2 6.3l2.5 2.5M4 13.5l2.5 2.5",
@@ -15,6 +16,7 @@ const DESENHOS = {
   adicionar: "M10 4v12M4 10h12",
   fechar: "M5.5 5.5l9 9M14.5 5.5l-9 9",
   biblioteca: "M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z",
+  pasta: "M2.8 5.5a1 1 0 0 1 1-1h3.7l1.8 2h7a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z",
   importar: "M10 3v9M6.5 8.5 10 12l3.5-3.5M3.5 12.5v3a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3",
   pdf: "M5 2.5h6.5L15.5 6.5v11H5zM11.5 2.5v4h4M7.5 11h5M7.5 14h5",
   procurar: "M9 3.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM13 13l3.8 3.8",

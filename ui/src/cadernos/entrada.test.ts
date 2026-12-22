@@ -50,7 +50,7 @@ describe("entrada", () => {
     p("pointerdown", "pen", 1, 10, 10, { pressure: 0.75 });
     p("pointermove", "pen", 1, 20, 10, { pressure: 0.6 });
     p("pointerup", "pen", 1, 20, 10, { buttons: 0 });
-    expect(alvo.comecar).toHaveBeenCalledWith(expect.objectContaining({ x: 10, pressao: 0.75 }), false);
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.objectContaining({ x: 10, pressao: 0.75 }), false, false);
     expect(alvo.terminar).toHaveBeenCalledOnce();
   });
 
@@ -58,7 +58,7 @@ describe("entrada", () => {
     for (const buttons of [32, 2, 3]) {
       const { alvo, p } = montar();
       p("pointerdown", "pen", 1, 0, 0, { buttons, button: buttons === 32 ? 5 : 2 });
-      expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true);
+      expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true, false);
     }
   });
 

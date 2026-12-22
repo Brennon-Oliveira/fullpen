@@ -20,6 +20,7 @@ tauri-plugin-opener = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 tauri-plugin-single-instance = { workspace = true }
 tauri-plugin-updater = { workspace = true }
+png = { workspace = true }
 uuid = { workspace = true }
 # Módulos opcionais acrescentam aqui o que precisam (single-instance, updater,
 # os...), sempre pela tabela [workspace.dependencies] da raiz.

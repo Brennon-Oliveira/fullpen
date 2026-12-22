@@ -15,11 +15,13 @@ import { Biblioteca } from "./biblioteca";
 import { mostrarTexto } from "./converter";
 import { Editor } from "./editor";
 import { instalarEncerramento } from "./encerrar";
+import { exportar } from "./exportar";
 import { importavel, nomeDoArquivo, oQueFicouDeFora } from "./importar";
 import { Localizar } from "./localizar";
 import { nomeDe } from "./nomes";
 import { perguntarCaderno } from "./novo-caderno";
 import { fecharOpcoes } from "./opcoes";
+import { pedirNome } from "./pedir-nome";
 import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
 
 /** Aba de caderno. O Rust protege `caderno`: uma aba nunca troca de caderno. */
@@ -79,6 +81,7 @@ export class Tela {
       importar: () => void this.escolherArquivos().catch(erro),
       renomear: (c) => this.renomear(c),
       excluir: (c) => void this.excluir(c).catch(erro),
+      exportar: (c) => void this.exportar("pdf", c).catch(erro),
     });
     this.abasEl = new BarraAbas({
       ativar: (id) => void this.ativar(id),
@@ -304,10 +307,31 @@ export class Tela {
   /** Pergunta o tipo e cria. Falso se a pessoa desistiu. */
   async novo(): Promise<boolean> {
     if (document.querySelector("dialog[open]")) return false;
+    const pasta = this.pastaAVista;
     const e = await perguntarCaderno();
     if (!e) return false;
-    await this.abrir(await api.cadernoCriar("", e.tipo, e.papel));
+    const c = await api.cadernoCriar("", e.tipo, e.papel);
+    await this.guardarNaPasta(c, pasta);
+    await this.abrir(c);
     return true;
+  }
+
+  /** Com um caderno aberto não há pasta à vista: o novo vai para a raiz. */
+  private get pastaAVista(): string | null {
+    return this.ativa === null ? this.biblioteca.pasta : null;
+  }
+
+  private async guardarNaPasta(c: Caderno, pasta: string | null): Promise<void> {
+    // sem conseguir, ele fica na raiz: não é motivo para não abrir
+    if (pasta) await api.cadernoGuardar(c.id, pasta).catch(erro);
+  }
+
+  get naBiblioteca(): boolean {
+    return this.ativa === null;
+  }
+
+  novaPasta(): void {
+    this.biblioteca.novaPasta();
   }
 
   async novoEmOutraJanela(): Promise<void> {
@@ -323,6 +347,7 @@ export class Tela {
   private async abrirArquivos(caminhos: string[]): Promise<void> {
     const aceitos = caminhos.filter(importavel);
     if (aceitos.length < caminhos.length) showToast(errorMessage({ code: "unsupported_file" }), "error");
+    const pasta = this.pastaAVista;
     for (const caminho of aceitos) {
       // arquivo grande demora: o aviso só aparece se houver espera
       let fechar = () => {};
@@ -331,6 +356,7 @@ export class Tela {
       }, 400);
       try {
         const { caderno, fora } = await api.cadernoImportar(caminho);
+        await this.guardarNaPasta(caderno, pasta);
         await this.abrir(caderno);
         const faltou = oQueFicouDeFora(fora);
         if (faltou) showToast(t("cadernos.importadoSem", { nome: nomeDe(caderno), faltou }), "info", 12_000);
@@ -545,15 +571,8 @@ export class Tela {
   }
 
   private renomear(c: Caderno): void {
-    const campo = document.createElement("label");
-    campo.className = "field";
-    const input = document.createElement("input");
-    input.value = c.titulo;
-    input.maxLength = 200;
-    input.placeholder = t("cadernos.semTitulo");
-    campo.append(t("cadernos.nome"), input);
-    const salvar = async () => {
-      const novo = await api.cadernoRenomear(c.id, input.value);
+    const salvar = async (titulo: string) => {
+      const novo = await api.cadernoRenomear(c.id, titulo);
       const a = this.abas.find((x) => x.caderno === c.id);
       if (a) {
         const s = this.sessoes.get(a.id);
@@ -563,22 +582,22 @@ export class Tela {
       }
       if (this.ativa === null) await this.biblioteca.atualizar();
     };
-    const d = abrirDialogo(
+    pedirNome(
       t("commands.cadernos.renomear").replace("…", ""),
-      [campo],
-      [
-        { texto: t("cadernos.cancelar") },
-        { texto: t("cadernos.salvar"), principal: true, aoClicar: () => void salvar().catch(erro) },
-      ],
+      { valor: c.titulo, vazio: t("cadernos.semTitulo"), max: 200 },
+      (titulo) => void salvar(titulo).catch(erro),
     );
-    input.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
-      e.preventDefault();
-      d.fechar();
-      void salvar().catch(erro);
-    });
-    input.focus();
-    input.select();
+  }
+
+  /** `caderno`: da biblioteca, inteiro. Sem ele, o que está à vista; a imagem é só da folha da vez. */
+  async exportar(formato: "pdf" | "png", caderno?: Caderno): Promise<void> {
+    const c = caderno ?? this.atual?.caderno;
+    if (!c) return;
+    this.editor.fecharTexto();
+    // o Rust lê do disco
+    for (const s of this.sessoes.values()) if (s.caderno.id === c.id) await s.gravar();
+    const { posicao } = this.editor;
+    await exportar(c, formato, !caderno && formato === "png" && posicao ? posicao.folha - 1 : null);
   }
 
   private async excluir(c: Caderno): Promise<void> {

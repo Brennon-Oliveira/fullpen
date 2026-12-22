@@ -10,12 +10,15 @@ import {
   apagaInteiro,
   cabeFavorita,
   dedoEscreve,
+  ehCaneta,
   escolher,
   FERRAMENTAS,
   favoritaNaMao,
   ferramenta,
+  seleciona,
   temOpcoes,
 } from "./ferramentas";
+import { NADA } from "./selecao";
 import type { Tela } from "./tela";
 
 export const PAPEIS: readonly Papel[] = ["pontilhado", "pautado", "quadriculado", "liso"];
@@ -51,6 +54,11 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   def("caderno.novo", "novo", (x) => x.novo(), { shortcut: "Mod+N" });
   def("caderno.importar", "importar", (x) => x.escolherArquivos(), { shortcut: "Mod+O" });
   def("caderno.renomear", "renomear", (x) => x.renomearAtual(), { shortcut: "F2", ...naFolha() });
+  def("pasta.nova", "novaPasta", (x) => x.novaPasta(), {
+    when: () => tela()?.naBiblioteca === true && !document.querySelector("dialog[open]"),
+  });
+  def("caderno.exportar-pdf", "exportarPdf", (x) => x.exportar("pdf"), { shortcut: "Mod+E", ...naFolha() });
+  def("caderno.exportar-imagem", "exportarImagem", (x) => x.exportar("png"), naFolha());
   def("janela.nova", "novaJanela", (x) => x.novoEmOutraJanela(), { shortcut: "Mod+Shift+N" });
   def("aba.mover", "moverJanela", (x) => x.moverAtual(), naFolha());
   def("aba.fechar", "fechar", (x) => x.fecharAtual(), { shortcut: "Mod+W", ...naFolha() });
@@ -80,7 +88,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
     "folha.selecionar-tudo",
     "selecionarTudo",
     (x) => {
-      escolher("laco");
+      if (!seleciona(ferramenta())) escolher("cursor");
       x.editor.selecionarTudo();
     },
     { shortcut: "Mod+A", ...naFolha(undefined, true) },
@@ -88,11 +96,11 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   def("folha.duplicar", "duplicar", (x) => x.editor.duplicarSelecao(), { shortcut: "Mod+D", ...comSelecao });
   def("folha.converter", "converter", (x) => x.converterSelecao(), { shortcut: "Mod+T", ...comEscrita });
   def("folha.apagar", "apagar", (x) => x.editor.apagarSelecao(), { shortcut: "Delete", ...comSelecao });
-  def("folha.desselecionar", "desselecionar", (x) => x.editor.selecionar([]), { shortcut: "Escape", ...comSelecao });
+  def("folha.desselecionar", "desselecionar", (x) => x.editor.selecionar(NADA), { shortcut: "Escape", ...comSelecao });
 
   FERRAMENTAS.forEach((f, i) => {
     def(`ferramenta.${f}`, `ferramenta.${f}`, () => escolher(f), {
-      shortcut: String(i + 1),
+      shortcut: f === "cursor" ? "V" : String(i),
       checked: () => ferramenta() === f,
       ...naFolha(),
     });
@@ -130,7 +138,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   });
   def("folha.favoritar", "favoritar", alternarFavorita, {
     checked: () => favoritaNaMao() >= 0,
-    ...naFolha(() => favoritaNaMao() >= 0 || (cabeFavorita() && !["borracha", "laco", "texto"].includes(ferramenta()))),
+    ...naFolha(() => favoritaNaMao() >= 0 || (cabeFavorita() && ehCaneta(ferramenta()))),
   });
   def("folha.formas", "formas", alternarFormas, { checked: ajeitaFormas });
   def("folha.zoom-mais", "aproximar", (x) => x.editor.zoomNoCentro(1.25), naFolha());

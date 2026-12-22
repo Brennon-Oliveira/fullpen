@@ -71,6 +71,8 @@ export const MENU_MAIS: MenuSpec[] = [
   { command: "folha.dedo" },
   "sep",
   { command: "folha.tudo" },
+  { command: "caderno.exportar-pdf" },
+  { command: "caderno.exportar-imagem" },
   { command: "caderno.renomear" },
   { command: "aba.mover" },
 ];

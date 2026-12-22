@@ -49,11 +49,18 @@ describe("resultados", () => {
       abrir: vi.fn(),
       irPara: vi.fn(),
       ativa: vi.fn(),
+      pastas: vi.fn(() => [{ id: "p", nome: "Aulas" }]),
+      caminho: vi.fn((id: string | null) => (id ? "Escola › Aulas" : "")),
+      pastaDe: vi.fn(() => "p"),
+      abrirPasta: vi.fn(),
       falhou: vi.fn(),
     };
     const p = new PesquisaNosCadernos(acoes);
     await digitar(p.campo, " x ");
     expect(acoes.procurar).toHaveBeenCalledWith("x");
+    expect(p.el.querySelector(".achado-nome")?.textContent).toContain("Escola › Aulas");
+    p.el.querySelector<HTMLButtonElement>(".achado-pasta")?.click();
+    expect(acoes.abrirPasta).toHaveBeenCalledWith("p");
     const linhas = [...p.el.querySelectorAll<HTMLButtonElement>(".achado-linha")];
     expect(linhas.map((l) => l.textContent)).toEqual(["um", "dois", "três", "e mais 1"]);
     linhas[1].click();

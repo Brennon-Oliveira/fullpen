@@ -1,4 +1,4 @@
-import type { Achado, Caderno, Pesquisa } from "../api";
+import type { Achado, Caderno, Pasta, Pesquisa } from "../api";
 import { t } from "../texto";
 import { icone } from "./icones";
 import { nomeDe, quando } from "./nomes";
@@ -7,6 +7,12 @@ export interface AcoesPesquisa {
   procurar(consulta: string): Promise<Pesquisa>;
   abrir(c: Caderno): void;
   irPara(c: Caderno, consulta: string, lugar: number): void;
+  /** As pastas que casam com a consulta. */
+  pastas(consulta: string): Pasta[];
+  /** O nome da pasta com os das que a contêm. Vazio: a raiz. */
+  caminho(pasta: string | null): string;
+  pastaDe(c: Caderno): string | null;
+  abrirPasta(id: string): void;
   /** Há uma pesquisa à vista no lugar dos cadernos. */
   ativa(sim: boolean): void;
   falhou(err: unknown): void;
@@ -63,6 +69,11 @@ export class PesquisaNosCadernos {
     this.input.select();
   }
 
+  limpar(): void {
+    this.input.value = "";
+    this.refazer();
+  }
+
   /** Pesquisa de novo o que está no campo. */
   refazer(): void {
     clearTimeout(this.espera);
@@ -82,7 +93,10 @@ export class PesquisaNosCadernos {
   }
 
   private mostrar(p: Pesquisa, consulta: string): void {
-    const itens: HTMLElement[] = p.achados.map((a) => this.achado(a, consulta));
+    const itens: HTMLElement[] = [
+      ...this.acoes.pastas(consulta).map((x) => this.pasta(x)),
+      ...p.achados.map((a) => this.achado(a, consulta)),
+    ];
     const aviso = ressalva(p);
     if (itens.length === 0) {
       const nada = document.createElement("p");
@@ -101,6 +115,17 @@ export class PesquisaNosCadernos {
     this.acoes.ativa(true);
   }
 
+  private pasta(p: Pasta): HTMLElement {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "achado-pasta";
+    const desenho = icone("pasta");
+    desenho.classList.add("pasta-icone");
+    el.append(desenho, this.acoes.caminho(p.id));
+    el.addEventListener("click", () => this.acoes.abrirPasta(p.id));
+    return el;
+  }
+
   private achado(a: Achado, consulta: string): HTMLElement {
     const el = document.createElement("article");
     el.className = "achado-caderno";
@@ -117,7 +142,9 @@ export class PesquisaNosCadernos {
     );
     const data = document.createElement("span");
     data.className = "muted";
-    data.textContent = quando(a.caderno.alteradoEm) + (a.noTitulo ? ` · ${t("cadernos.noTitulo")}` : "");
+    const partes = [this.acoes.caminho(this.acoes.pastaDe(a.caderno)), quando(a.caderno.alteradoEm)];
+    if (a.noTitulo) partes.push(t("cadernos.noTitulo"));
+    data.textContent = partes.filter(Boolean).join(" · ");
     topo.append(data);
     const linhas = linhasDe(a);
     el.append(

@@ -30,6 +30,12 @@ describe("escolhas lembradas", () => {
   });
 });
 
+it("tinta escura clareia no papel escuro", () => {
+  // os mesmos números estão em crates/core/src/exportar/tests.rs
+  expect(f.corNaTela(0x1b1f27, true)).toBe((225 << 16) | (225 << 8) | 227);
+  expect(f.corNaTela(0x1b1f27, false)).toBe(0x1b1f27);
+});
+
 describe("favoritas", () => {
   beforeEach(() => {
     while (f.favoritas().length) f.tirarFavorita(0);

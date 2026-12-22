@@ -48,7 +48,7 @@ pub(crate) async fn em_segundo_plano<T: Send + 'static>(
 }
 
 /// O mesmo, com a trava dos arquivos e o `Store` à mão.
-async fn nos_arquivos<T: Send + 'static>(
+pub(crate) async fn nos_arquivos<T: Send + 'static>(
     app: AppHandle,
     f: impl FnOnce(&Store) -> app_core::Result<T> + Send + 'static,
 ) -> IpcResult<T> {

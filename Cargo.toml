@@ -22,6 +22,12 @@ tempfile = "3"
 crc32fast = "1"
 # lê o `.sdocx` do Samsung Notes; a mesma versão que o atualizador do Tauri já traz
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# escreve o PDF exportado, com as páginas do original embutidas (docs/architecture/tinta.md)
+krilla = { version = "0.8", default-features = false, features = ["pdf", "raster-images", "simple-text"] }
+# mede o texto digitado como o navegador; é a versão que o `krilla` usa
+rustybuzz = "0.20"
+# comprime a imagem exportada; já vem com o `krilla`
+png = "0.18"
 uuid = { version = "1", features = ["v4", "serde"] }
 
 # casca Tauri

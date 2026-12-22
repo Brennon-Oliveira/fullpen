@@ -55,6 +55,7 @@
       "formas": "Ajeitar formas",
       "apagaInteiro": "Borracha apaga o traço inteiro",
       "ferramenta": {
+        "cursor": "Cursor",
         "tinteiro": "Caneta-tinteiro",
         "esfera": "Esferográfica",
         "lapis": "Lápis",
@@ -84,7 +85,10 @@
       "acharAnterior": "Resultado anterior",
       "converter": "Converter em texto…",
       "opcoesFerramenta": "Opções da ferramenta",
-      "favoritar": "Caneta nas favoritas"
+      "favoritar": "Caneta nas favoritas",
+      "novaPasta": "Nova pasta…",
+      "exportarPdf": "Exportar em PDF…",
+      "exportarImagem": "Exportar como imagem…"
     }
   },
   "palette": {
@@ -219,6 +223,19 @@
     "copiar": "Copiar",
     "copiado": "Texto copiado.",
     "naoCopiou": "Não foi possível copiar. Selecione o texto e use Ctrl + C.",
-    "semEscrita": "Não encontrei escrita nesta seleção."
+    "semEscrita": "Não encontrei escrita nesta seleção.",
+    "novaPasta": "Nova pasta",
+    "renomearPasta": "Renomear pasta",
+    "excluirPasta": "Excluir a pasta “{{nome}}”?",
+    "excluirPastaDica": "Os cadernos e as pastas que estão nela não são excluídos: passam para a pasta de cima.",
+    "moverPara": "Mover para",
+    "pastaVazia": "Esta pasta está vazia",
+    "pastaVaziaDica": "O caderno criado ou importado aqui fica nesta pasta. Os que já existem vêm pelo menu deles, em Mover para.",
+    "folha": "folha {{n}}",
+    "tipo_pdf": "Documento PDF",
+    "tipo_png": "Imagem PNG",
+    "exportando": "Exportando…",
+    "exportado": "“{{nome}}” foi salvo.",
+    "exportadoFora": "O que está fora das folhas não entrou."
   }
 }

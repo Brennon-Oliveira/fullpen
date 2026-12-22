@@ -16,7 +16,8 @@ export interface Alvo {
   paraMundo(x: number, y: number): { x: number; y: number };
   /** A ponta vai encostar aqui: vem antes da primeira amostra, que já depende da folha tocada. */
   pousar(x: number, y: number): void;
-  comecar(a: Amostra, apagar: boolean): void;
+  /** `somar`: com Shift, junta ao que já está selecionado. */
+  comecar(a: Amostra, apagar: boolean, somar: boolean): void;
   continuar(as: readonly Amostra[]): void;
   /** `movimento`: o evento do ponteiro já processado, para o sistema desenhar o rastro à frente. */
   prever(as: readonly Amostra[], movimento: PointerEvent): void;
@@ -103,7 +104,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
         ativo = { id: e.pointerId, acao: "escrever", dedo: true, ...p };
         dedos.set(e.pointerId, p);
         alvo.pousar(p.x, p.y);
-        alvo.comecar(amostra(e), false);
+        alvo.comecar(amostra(e), false, false);
         return;
       }
       dedos.set(e.pointerId, p);
@@ -124,7 +125,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     rastro = [];
     if (!mover) {
       alvo.pousar(p.x, p.y);
-      alvo.comecar(amostra(e), apaga(e));
+      alvo.comecar(amostra(e), apaga(e), e.shiftKey);
     }
     marcar();
   }

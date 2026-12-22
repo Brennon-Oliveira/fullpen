@@ -17,3 +17,5 @@ tempfile = { workspace = true }
 uuid = { workspace = true }
 crc32fast = { workspace = true }
 zip = { workspace = true }
+krilla = { workspace = true }
+rustybuzz = { workspace = true }

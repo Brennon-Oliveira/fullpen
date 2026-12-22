@@ -875,6 +875,74 @@ body.ghost-only > :not(.ghost-tab) {
   padding-right: 34px;
 }
 
+.caminho-parte {
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.caminho-parte:hover {
+  color: var(--fg);
+}
+.pastas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 20px;
+  margin-bottom: 28px;
+}
+.pastas:empty {
+  display: none;
+}
+.pasta {
+  position: relative;
+  min-width: 0;
+}
+.pasta-abrir,
+.achado-pasta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bar);
+  cursor: pointer;
+}
+.pasta-abrir {
+  padding-right: 42px;
+}
+.pasta-abrir:hover,
+.achado-pasta:hover {
+  border-color: var(--accent);
+}
+.pasta-icone {
+  flex: none;
+  color: var(--accent);
+}
+.pasta-nome {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pasta-conta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pasta-mais {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  transform: translateY(-50%);
+}
+
 /* ---- folha ---- */
 /* a folha tem o próprio zoom no mesmo canto: dois "100%" lado a lado confundem */
 body:has(.area-folha:not([hidden])) #status {
@@ -895,6 +963,13 @@ body:has(.area-folha:not([hidden])) #status {
 }
 .folha.movendo {
   cursor: grabbing;
+}
+/* a seta de sempre; sobre o que dá para arrastar, a de mover */
+.folha[data-ferramenta="cursor"]:not(.movendo) {
+  cursor: default;
+}
+.folha[data-ferramenta="cursor"].sobre:not(.movendo) {
+  cursor: move;
 }
 .folha[data-ferramenta="laco"]:not(.movendo) {
   cursor: crosshair;
