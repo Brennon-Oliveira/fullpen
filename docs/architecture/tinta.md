@@ -1,0 +1,68 @@
+# Tinta
+
+Como a escrita funciona e por que é assim. A meta é uma só: o traço sai colado na ponta da caneta, não importa o tamanho do caderno. Código em `ui/src/cadernos/`; formato em disco em `crates/core/src/tinta.rs`.
+
+## Da caneta à tela
+
+```
+ponteiro -> entrada.ts -> pena.ts -> pintor.ts (canvas molhado) -> documento.ts -> pintor.ts (canvas seco)
+            intenção      traço      desenho em andamento          ao terminar     desenho pronto
+                                                                        |
+                                                                        +-> gravador.ts -> tinta_gravar -> diário
+```
+
+| Etapa | O que faz | Por quê |
+|---|---|---|
+| `entrada.ts` | Lê `pointerrawupdate`; sem ele, `getCoalescedEvents`. Decide entre escrever, apagar, mover e aproximar | Chega na taxa do digitalizador, sem esperar o quadro |
+| `pena.ts` | Filtro One Euro em 2D, pressão e velocidade em filtros próprios, Catmull-Rom centrípeta, simplificação ao terminar | Devagar tira o tremor; rápido quase não filtra. O corte sai da velocidade da ponta, não de cada eixo, senão a linha encolhe na curva |
+| `pintor.ts` | WebGL2: cada segmento é uma cápsula de dois raios, com a borda calculada por pixel | Nítido em qualquer zoom, sem refazer nada: mover e aproximar só mudam a transformação |
+| `editor.ts` | Dois canvas: o seco (papel, PDF, tinta pronta) só redesenha quando muda; o molhado (`desynchronized`) tem só o traço atual | Escrever custa um traço, não o caderno |
+| Rastro do sistema | `navigator.ink` quando existe; senão, amostras previstas | O compositor do Windows desenha a ponta antes do quadro do app |
+
+### Regras do pintor
+
+- Os pontos vão para a placa de vídeo **uma vez**. Raio negativo marca "daqui não sai segmento": fim de traço ou traço escondido. Apagar é virar o sinal, não reenviar o lote.
+- Cada pixel da borda é pintado só pelo segmento mais próximo (o shader lê os vizinhos). Sem isso, a borda suavizada pintada duas vezes deixa um nó em cada emenda.
+- Posições são relativas à origem do lote, e o deslocamento até a câmera é feito em 64 bits: longe do centro a tinta não treme.
+- A ordem de desenho é a da id do traço.
+- `corNaTela` (`ferramentas.ts`) repete a conta de cor do shader para o tema escuro. Mudou um, mude o outro.
+
+### Palma e gestos
+
+Com a caneta tocando, pairando ou recém-afastada (500 ms), toque é palma. Se o dedo escreve, o segundo dedo desfaz o risco e vira gesto de zoom.
+
+## PDF
+
+`crates/app/src/pdf.rs` usa `Windows.Data.Pdf`, a API do sistema: nada a distribuir junto e atualizada pelo Windows. `camada-pdf.ts` mostra uma imagem de base por página e, por cima, blocos nítidos de 512 px só do que está à vista (até 3 pedidos em voo, 160 texturas guardadas). Pedido que saiu da tela antes de começar é descartado.
+
+O caderno guarda uma **cópia** do PDF; o original nunca é tocado. Abrir o mesmo arquivo de novo (mesmo conteúdo) reabre o caderno que já existe.
+
+## Em disco
+
+Uma pasta por caderno em `<dados>/cadernos/<id>/`: `caderno.json`, `tinta`, `documento.pdf` e `miniatura`.
+
+**`tinta` é a exceção à regra de `write_atomic`.** É um diário só com acréscimos: regravar o caderno a cada traço custaria cada vez mais. Cada registro tem tamanho e CRC; uma queda no meio só perde a cauda, a leitura para no primeiro registro inválido, guarda o arquivo defeituoso como `.corrupt` e reescreve o limpo com `write_atomic`. O formato está descrito no topo de `tinta.rs` e tem o par em `traco.ts`: mudou um, mude o outro e a assinatura `FPTINTA1`.
+
+`gravador.ts` junta as mudanças por 250 ms, manda um lote por vez e tenta de novo o que falhar. Fechar a janela espera a gravação e pergunta antes de perder algo (`encerrar.ts`).
+
+Excluir move para a lixeira; o app apaga de vez depois de 30 dias.
+
+## Um caderno, uma aba
+
+Duas abas com o mesmo caderno gravariam por cima uma da outra. `caderno_focar` procura a janela que já o mostra e a traz para a frente.
+
+## De onde vieram as decisões
+
+O Samsung Notes para Windows (4.3) foi estudado como referência, por nomes de módulos, importações e exportações. Ficaram os princípios, com código próprio: camada separada de baixa latência para o traço ativo, predição, rejeição de palma, históricos reamostrados, suavização da posição separada da largura e tinta por instâncias com borda no fragment shader.
+
+## Dependências que entraram por causa disto
+
+| Crate | Uso |
+|---|---|
+| `windows` | `Windows.Data.Pdf`; mesma versão que o Tauri já traz |
+| `crc32fast` | Integridade do diário |
+| `tauri-plugin-dialog` | Escolher PDFs; chamado só pelo Rust, sem permissão em `capabilities/` |
+
+## Ainda não existe
+
+Reconhecimento de escrita, exportar o PDF anotado, borracha que corta parte do traço e nível de detalhe para cadernos muito maiores que os já medidos.

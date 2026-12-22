@@ -1,0 +1,76 @@
+# Arquitetura
+
+## Camadas
+
+```
+ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates/core (Rust puro)
+        ^                                    |                                  |
+        |  eventos (emit)                    |  AppState (Mutex por campo)      |  Store -> disco
+        +------------------------------------+                                  +-> escrita atômica
+```
+
+| Camada | Pasta | Responsabilidade | Nunca |
+|---|---|---|---|
+| core | `crates/core` | Modelo, regras, persistência. Testável sem Tauri | Depender de `tauri`; conhecer UI; devolver texto para o usuário |
+| app | `crates/app` | Adaptar: comandos IPC, estado da janela, permissões, plugins | Ter regra de negócio; usar `unwrap` em lock; devolver `String` de erro |
+| ui | `ui/` | Tela, interação, textos, tema, preferências visuais | Tocar disco ou rede por conta própria; importar Rust; ter regra de negócio |
+
+## Onde mora cada tipo de regra
+
+| Tipo de regra | Onde mora | Exemplo neutro (domínio `tarefas`) |
+|---|---|---|
+| Modelo e invariantes | `crates/core/src/model.rs` e módulos por assunto | `Tarefa` não pode ter título vazio |
+| Persistência | `crates/core/src/store.rs`, `atomic.rs`, `migrate.rs` | `Store::salvar_tarefa` grava de forma atômica |
+| Formato do arquivo e versão | `crates/core/src/model.rs` + `migrate.rs` | `Session.version` e a migração de `v1` para `v2` |
+| Comando IPC | `crates/app/src/commands/<assunto>.rs` | `listar_tarefas`, `salvar_tarefa` |
+| Erro que o usuário vê | código em `IpcError`; texto na UI | `errors.not_found` em `ui/src/textos.json` |
+| Permissão da janela | `crates/app/capabilities/*.json` | quais comandos de plugin a janela usa |
+| Ação do usuário | `ui/src/commands.ts` (registro único) | `tarefas.nova` com atalho e rótulo |
+| Menu e paleta | derivados do registro, `ui/src/menus.ts` | nenhum atalho escrito à mão |
+| Preferência visual | `ui/src/prefs.ts`, `theme.ts` | tema claro/escuro/sistema, zoom |
+| Chamada ao Rust | `ui/src/api.ts` (um método por comando) | `api.listarTarefas()` |
+| Janela, aba, arrastar | módulo `janelas` (Rust genérico + TS puro) | rótulo de janela, geometria por rótulo |
+| Arquivo aberto pelo sistema | módulo `instancia-unica` | fila `open_paths` e evento `open-paths` |
+| Instalador do Windows | `crates/app/windows/` e opções NSIS em `tauri.conf.json` | associação de arquivos |
+| Versão publicada | `scripts/release.mjs` e 3 comandos do updater | `latest.json` e assinatura |
+| Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
+| Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
+
+Funcionalidade nova entra aqui como uma linha, não como parágrafo em `docs/AGENTS.md`.
+
+## Como um comando atravessa as camadas
+
+1. **core**: função pura ou método do `Store` com teste (`#[cfg(test)]`, `tempfile::tempdir()`).
+2. **app**: em `commands/<assunto>.rs`, `#[tauri::command]` que pega o estado com `lock()`, chama o core e devolve `IpcResult<T>`. Registra em `commands/mod.rs`.
+3. **permissão**: só se usar plugin de frontend; comando próprio não precisa.
+4. **ui**: método em `api.ts` (tipos escritos à mão, espelhando o Rust), chamado por um comando do registro ou por uma tela. Erro vem como `IpcError`; exiba com `errorMessage`.
+5. **teste** em cada camada que mudou; ao fim, build do Windows.
+
+## Persistência
+
+Pasta de dados por `Store::open_default()` (variável `FULLPEN_DATA_DIR` sobrepõe, para teste). Sessão em JSON com `version`; arquivo corrompido vira `.corrupt` e o app abre com sessão vazia. Detalhe e proibições: `docs/rules/persistencia.md`.
+
+## Estado e concorrência
+
+`AppState` guarda cada parte em seu `Mutex`; nunca segure dois locks ao mesmo tempo sem ordem fixa (descrita em `state.rs`) e nunca segure lock durante I/O lento ou `await`. Lock envenenado vira `IpcError` (`lock_poisoned`), sem pânico.
+
+## Janelas e eventos
+
+| Rótulo | Janela |
+|---|---|
+| `main` | Principal: biblioteca e abas. Fechá-la encerra o app |
+| `win-*` | Flutuantes com abas |
+| `spare-*` | Reserva escondida e já carregada, que passa a flutuante quando uma aba sai (e guarda o rótulo) |
+| `ghost` | Sombra da aba durante o arrasto |
+
+| Evento | De, para | Dado |
+|---|---|---|
+| `tab-incoming` | Rust, janela de destino | a aba que chegou |
+| `drag-over`, `drag-leave` | Rust, janela sob o cursor | posição e título |
+| `ghost-title` | Rust, `ghost` | título |
+| `open-paths` | Rust, `main` | nenhum: a interface esvazia a fila |
+| `caderno-ativar` | Rust, janela que já mostra o caderno | id do caderno |
+| `app-saindo` | `main`, flutuantes | nenhum: gravem e fechem |
+| `update-progress` | Rust, todas | bytes baixados e total |
+
+Na interface, ouça com `listenHere` (`events.ts`): o `listen` global recebe também o que é de outra janela.
