@@ -75,7 +75,6 @@ O ícone vem de uma imagem quadrada (de preferência 1024x1024, PNG) passada a `
 
 ## Chave das atualizações
 
-- Fica fora do repositório, em `~/.tauri/fullpen.key`, com senha. O caminho está em `scripts/windows-build.config.json` (`release.keyPath`); a chave pública vai em `plugins.updater.pubkey` do `tauri.conf.json`.
-- Criar, uma vez só: `cargo tauri signer generate -w ~/.tauri/fullpen.key`. Guarde cópia da chave e da senha: sem elas, quem já instalou não recebe mais atualização.
-- A senha nunca vai para arquivo: o `release.mjs` pergunta, ou lê `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-- Enquanto `pubkey` estiver pendente, o instalador só sai sem os artefatos de atualização: `cargo tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+- Fica fora do repositório, em `~/.tauri/fullpen.key`, **sem senha**: quem tiver o arquivo consegue assinar uma atualização. Não o copie para lugar compartilhado. O caminho está em `scripts/windows-build.config.json` (`release.keyPath`); a chave pública está em `plugins.updater.pubkey` do `tauri.conf.json`.
+- Guarde uma cópia segura e **nunca gere outra**: sem a original, quem já instalou não recebe mais atualização.
+- Instalador assinado, sem publicar: `node scripts/release.mjs --dry-run`. O `build --installer` também assina, mas exige `TAURI_SIGNING_PRIVATE_KEY` (o caminho da chave) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` vazia no ambiente.

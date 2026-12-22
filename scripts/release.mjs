@@ -183,6 +183,8 @@ function perguntarSenha(pergunta) {
 async function credenciais(cfg) {
   const env = {};
   let chave = process.env.TAURI_SIGNING_PRIVATE_KEY;
+  // a senha herdada do ambiente pode ser de outro projeto: com a chave da config, a config decide
+  const semSenha = !chave && !cfg.keyHasPassword;
   if (!chave) {
     if (!cfg.keyPath) falhar('sem chave: defina TAURI_SIGNING_PRIVATE_KEY ou "release.keyPath" na config');
     const caminho = expandHome(cfg.keyPath);
@@ -194,7 +196,9 @@ async function credenciais(cfg) {
     chave = caminho;
   }
   env.TAURI_SIGNING_PRIVATE_KEY = chave;
-  if (process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD !== undefined) {
+  if (semSenha) {
+    env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "";
+  } else if (process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD !== undefined) {
     env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD;
   } else if (cfg.keyHasPassword) {
     env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = await perguntarSenha("Senha da chave de assinatura: ");

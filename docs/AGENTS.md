@@ -65,7 +65,7 @@ Não há CI: testes e build rodam localmente. O build do Windows muda conforme o
 ## Segurança
 
 - Sem segredos no repositório.
-- A chave de assinatura das atualizações fica fora dele (caminho e senha em `docs/rules/build-windows.md`); perdê-la quebra a atualização de quem já instalou.
+- A chave de assinatura das atualizações fica fora dele (caminho e cuidados em `docs/rules/build-windows.md`); perdê-la quebra a atualização de quem já instalou.
 - Argumento de comando IPC é entrada do usuário: valide (`parse_id`, esquemas permitidos em `open_url`) antes de usar. O app só lê e grava o que o usuário abriu ou salvou explicitamente.
 - Nunca sobrescreva arquivo do usuário sem escrita atômica.
 - Permissões em `capabilities/`: o mínimo para cada janela. Plugin chamado só pelo Rust não precisa de permissão.

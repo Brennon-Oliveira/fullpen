@@ -58,7 +58,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PENDENTE: cole aqui o conteúdo de fullpen.key.pub",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE2NDczNkMwM0YwNjg3MTQKUldRVWh3WS93RFpIcHQ0QVdMS0RhVHRRZmhWb0JXd3VGWDRtb25BQk9kWVRWdXJmYUZua2VUUEIK",
       "endpoints": [
         "https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest/download/latest.json"
       ],

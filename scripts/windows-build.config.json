@@ -17,6 +17,6 @@
   "release": {
     "repo": "Brennon-Oliveira/fullpen-releases",
     "keyPath": "~/.tauri/fullpen.key",
-    "keyHasPassword": true
+    "keyHasPassword": false
   }
 }

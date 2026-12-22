@@ -22,7 +22,7 @@ Registro mantido pelas skills do plugin `branaos`. Edite à mão só para corrig
   - Tema: destaque #3B5BDB, neutro frio, raio 10 px, escuro quase preto neutro, fonte do sistema, tema inicial do sistema
   - Janelas: sem preview em janela própria e sem opcionais (manter no topo, atalho global, barra sem moldura); a principal pode ficar sem abas (`MAIN_ALWAYS_HAS_ITEM = false`) e mostra a biblioteca
   - Instalador: "Abrir com" para `.pdf`, sem virar o leitor padrão
-  - Atualização: releases em `Brennon-Oliveira/fullpen-releases`; chave em `~/.tauri/fullpen.key`, com senha
+  - Atualização: releases em `Brennon-Oliveira/fullpen-releases`; chave em `~/.tauri/fullpen.key`, sem senha
   - Avisos de licenças: sim
   - Não escolhidos: Linux, editor, tradução, código aberto, site, skill de README, issues no GitHub
 - Decisões caso a caso:
@@ -34,7 +34,7 @@ Registro mantido pelas skills do plugin `branaos`. Edite à mão só para corrig
   - `AGENTS.md` fica fora da vigilância do build (`scripts/windows-build.config.json`)
 - Pendências:
   - Imagem definitiva do ícone
-  - Criar a chave de atualização, guardar cópia e preencher `plugins.updater.pubkey`
+  - Guardar cópia segura da chave de atualização
   - Criar o repositório de releases
   - O teste `hook: exit 2 com pendência...` de `scripts/windows-build.test.mjs` supõe o caminho de saída do WSL e falha no Windows nativo; o hook em si funciona. A correção é na skill
 
