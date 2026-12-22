@@ -3,6 +3,7 @@ import { type MenuSpec, resolveMenu } from "../menubar";
 import { showMenu } from "../popup";
 import { t } from "../texto";
 import {
+  ajeitaFormas,
   aoMudarFerramenta,
   CORES,
   CORES_MARCA,
@@ -60,6 +61,7 @@ export class Barra {
   private readonly larguras = document.createElement("div");
   private readonly selecao = document.createElement("div");
   private readonly porcento: HTMLButtonElement;
+  private readonly formas = deComando("formas", "folha.formas");
   private ultimoEscuro: boolean | null = null;
 
   constructor(private readonly folha: EstadoFolha) {
@@ -73,6 +75,8 @@ export class Barra {
         b.dataset.ferramenta = f;
         return b;
       }),
+      separador(),
+      this.formas,
       separador(),
       this.selecao,
       this.cores,
@@ -115,11 +119,13 @@ export class Barra {
     this.ultimoEscuro = this.folha.escuro;
     this.selecao.hidden = !this.folha.temSelecao;
     const e = estilo();
-    for (const b of this.el.querySelectorAll<HTMLElement>("[data-ferramenta]")) {
-      const ativo = b.dataset.ferramenta === ferramenta();
+    const marcar = (b: HTMLElement, ativo: boolean) => {
       b.classList.toggle("ativo", ativo);
       b.setAttribute("aria-pressed", String(ativo));
-    }
+    };
+    for (const b of this.el.querySelectorAll<HTMLElement>("[data-ferramenta]"))
+      marcar(b, b.dataset.ferramenta === ferramenta());
+    marcar(this.formas, ajeitaFormas());
     const pintar = (cor: number) => {
       if (this.folha.temSelecao) this.folha.pintarSelecao(cor);
       else definirCor(cor);

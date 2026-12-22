@@ -738,13 +738,18 @@ body:has(.area-folha:not([hidden])) #status {
   inset: 0;
   overflow: hidden;
   touch-action: none;
-  cursor: crosshair;
+  /* a bolinha do tamanho da ponta (`cursor.ts`) */
+  cursor: var(--ponta, crosshair);
 }
 .folha.movendo {
   cursor: grabbing;
 }
-.folha[data-ferramenta="borracha"]:not(.movendo) {
-  cursor: cell;
+.folha[data-ferramenta="laco"]:not(.movendo) {
+  cursor: crosshair;
+}
+/* apagando, quem marca o lugar é o círculo `.borracha`, que serve também para o dedo */
+.folha.apagando {
+  cursor: none;
 }
 .folha canvas,
 .folha .moldura {

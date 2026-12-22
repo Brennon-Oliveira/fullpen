@@ -34,6 +34,7 @@ interface Escolhas {
   cores: Record<Caneta, number>;
   larguras: Record<Caneta, number>;
   dedo: boolean;
+  formas: boolean;
 }
 
 const PADRAO: Escolhas = {
@@ -46,6 +47,7 @@ const PADRAO: Escolhas = {
     marca: LARGURAS.marca[1],
   },
   dedo: false,
+  formas: true,
 };
 
 const CANETAS = Object.keys(PADRAO.cores) as Caneta[];
@@ -54,11 +56,13 @@ const valida = (v: unknown): v is Escolhas => {
   return (
     FERRAMENTAS.includes(e?.ferramenta) &&
     typeof e.dedo === "boolean" &&
+    // escolhas gravadas antes de as formas existirem não têm o campo
+    (e.formas === undefined || typeof e.formas === "boolean") &&
     CANETAS.every((c) => Number.isFinite(e.cores?.[c]) && e.larguras?.[c] > 0)
   );
 };
 
-let atual = readSetting("cadernos.ferramentas", PADRAO, valida);
+let atual: Escolhas = { ...PADRAO, ...readSetting("cadernos.ferramentas", PADRAO, valida) };
 let ultimaCaneta: Caneta =
   atual.ferramenta === "borracha" || atual.ferramenta === "laco" ? "tinteiro" : atual.ferramenta;
 const ouvintes = new Set<() => void>();
@@ -77,6 +81,9 @@ export function aoMudarFerramenta(fn: () => void): () => void {
 export const ferramenta = () => atual.ferramenta;
 export const dedoEscreve = () => atual.dedo;
 export const alternarDedo = () => mudar({ dedo: !atual.dedo });
+/** Ajeitar retas e formas desenhadas à mão. */
+export const ajeitaFormas = () => atual.formas;
+export const alternarFormas = () => mudar({ formas: !atual.formas });
 
 export function escolher(f: Ferramenta): void {
   if (f !== "borracha" && f !== "laco") ultimaCaneta = f;

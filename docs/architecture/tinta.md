@@ -31,6 +31,24 @@ ponteiro -> entrada.ts -> pena.ts -> pintor.ts (canvas molhado) -> documento.ts 
 
 Com a caneta tocando, pairando ou recém-afastada (500 ms), toque é palma. Se o dedo escreve, o segundo dedo desfaz o risco e vira gesto de zoom.
 
+### Cursor
+
+`cursor.ts` gera uma bolinha do tamanho e da cor da ponta e a entrega como **cursor do sistema** (imagem na propriedade CSS `cursor`). Um elemento da página seguindo o ponteiro andaria atrás da caneta. O tamanho acompanha o zoom, entre 5 e 120 px.
+
+### Formas
+
+Ligadas por padrão; o botão da barra e o comando `folha.formas` desligam.
+
+- **Segurar:** com a caneta parada por 450 ms (tremor de até 5 px não conta), `formas.ts` compara o desenho com reta, polígono de até seis lados e elipse, e troca o traço na hora. Sem subir a caneta, a reta gira pela ponta e as outras formas mudam de tamanho. O que não se parece com nada fica como foi escrito.
+- **Sem segurar:** só a reta comprida (120 px na tela) e já bem reta é endireitada. O limite existe para não mexer em letra.
+- A forma é gravada como um traço comum: apaga, move e muda de cor como os outros, e o formato em disco não mudou.
+
+### Rabiscar apaga
+
+`rabisco.ts`: ao terminar, o traço é um rabisco se vai e volta pelo menos quatro vezes **e** cruza três ou mais vezes o que está embaixo. Sai todo traço com metade ou mais do comprimento sob o rabisco. O marca-texto nunca apaga.
+
+Rabisco e reta solta são decisões do app que a pessoa não viu antes. Por isso entram como uma **segunda** edição: um desfazer devolve o que a mão fez, com o rabisco junto.
+
 ## PDF
 
 `crates/app/src/pdf.rs` usa `Windows.Data.Pdf`, a API do sistema: nada a distribuir junto e atualizada pelo Windows. `camada-pdf.ts` mostra uma imagem de base por página e, por cima, blocos nítidos de 512 px só do que está à vista (até 3 pedidos em voo, 160 texturas guardadas). Pedido que saiu da tela antes de começar é descartado.

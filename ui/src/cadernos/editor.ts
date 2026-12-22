@@ -2,12 +2,23 @@ import type { Caderno } from "../api";
 import { isDark, onThemeChange } from "../theme";
 import { CamadaPdf } from "./camada-pdf";
 import { aproximar, arrastar, type Camera, enquadrar } from "./camera";
+import { cursorDaPonta } from "./cursor";
 import type { Documento, Mudanca } from "./documento";
 import { ligarEntrada } from "./entrada";
-import { aoMudarFerramenta, corNaTela, dedoEscreve, estilo, ferramenta, RAIO_BORRACHA } from "./ferramentas";
+import {
+  ajeitaFormas,
+  aoMudarFerramenta,
+  corNaTela,
+  dedoEscreve,
+  estilo,
+  ferramenta,
+  RAIO_BORRACHA,
+} from "./ferramentas";
+import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
 import { type Bloco, dispor, type Folha } from "./paginas";
 import { type Amostra, Pena } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
+import { apagadosPor } from "./rabisco";
 import { dentroDoLaco, deslocar, type Traco, toca, unirCaixas } from "./traco";
 
 /**
@@ -36,7 +47,27 @@ interface RastroDoSistema {
   updateInkTrailStartPoint(e: PointerEvent, estilo: { color: string; diameter: number }): void;
 }
 
+/** Caneta parada por este tempo, sem sair do lugar, pede a forma. */
+const SEGURAR_MS = 450;
+/** Px na tela. A mão nunca fica imóvel: menos que `TREMOR` é parada. */
+const TREMOR = 5;
+const FORMA_MIN = 24;
+const RETA_SOLTA_MIN = 120;
+const RABISCO_MIN = 14;
+
+/** A forma que tomou o lugar do traço, enquanto a caneta não sobe. */
+interface FormaViva {
+  /** Como foi reconhecida, com a caneta em `de` (relativo à origem do traço). */
+  base: Forma;
+  de: P;
+  original: Traco;
+  traco: Traco;
+  /** A caneta já saiu do lugar: a forma a acompanha. */
+  solta: boolean;
+}
+
 const MINIATURA = { largura: 480, altura: 320 };
+const deCor = (c: Cor) => hex(c.reduce((s, v) => (s << 8) | Math.round(v * 255), 0));
 const hex = (cor: number) => `#${cor.toString(16).padStart(6, "0")}`;
 
 /** Lê uma cor do tema (em qualquer notação CSS) como RGB de 0 a 1. */
@@ -76,6 +107,9 @@ export class Editor {
   private pena: Pena | null = null;
   private previstas: readonly Amostra[] = [];
   private rastro: RastroDoSistema | null = null;
+  private forma: FormaViva | null = null;
+  private parada: { x: number; y: number; relogio: number } | null = null;
+  private cursor = "";
   private apagando: { x: number; y: number; ids: Set<number> } | null = null;
   private laco: number[] | null = null;
   private movendo: { x: number; y: number; dx: number; dy: number } | null = null;
@@ -122,6 +156,7 @@ export class Editor {
       onThemeChange(() => this.lerTema()),
       aoMudarFerramenta(() => {
         this.el.dataset.ferramenta = ferramenta();
+        this.atualizarCursor();
         if (ferramenta() !== "laco") this.selecionar([]);
       }),
       ligarEntrada(this.el, {
@@ -170,6 +205,7 @@ export class Editor {
     this.carregarTracos();
     this.pararDeOuvir = s.doc.aoMudar((m) => this.aplicar(m));
     this.camera = s.camera ?? s.caderno.vista ?? this.vistaInicial();
+    this.atualizarCursor();
     this.desenharMoldura();
     this.sujar();
     this.avisos.mudou();
@@ -286,7 +322,25 @@ export class Editor {
       linha: corDoTema("--papel-linha"),
       escuro,
     };
+    this.atualizarCursor();
     this.sujar();
+  }
+
+  private atualizarCursor(): void {
+    const anel = deCor(this.fundo.fundo);
+    const { caneta, cor, largura } = estilo();
+    const css =
+      ferramenta() === "borracha"
+        ? cursorDaPonta({ diametro: RAIO_BORRACHA * 2, cor: deCor(corDoTema("--accent")), anel, vazada: true })
+        : cursorDaPonta({
+            diametro: largura * this.camera.escala,
+            cor: hex(caneta === "marca" ? cor : corNaTela(cor, this.fundo.escuro)),
+            anel,
+            opacidade: caneta === "marca" ? 0.6 : 1,
+          });
+    if (css === this.cursor) return;
+    this.cursor = css;
+    this.el.style.setProperty("--ponta", css);
   }
 
   // ---- quadro ----
@@ -355,6 +409,7 @@ export class Editor {
   }
 
   private partes(p: Pena): Float32Array[] {
+    if (this.forma) return [this.forma.traco.pts];
     return [p.prontos(), p.cauda(this.rastro ? [] : this.previstas)];
   }
 
@@ -383,6 +438,10 @@ export class Editor {
 
   private irPara(c: Camera): void {
     if (this.pena) return; // a tela não anda debaixo da caneta
+    if (c.escala !== this.camera.escala) {
+      this.camera = c;
+      this.atualizarCursor();
+    }
     this.camera = c;
     this.desenharMoldura();
     this.sujar();
@@ -417,6 +476,7 @@ export class Editor {
     if (apagar || f === "borracha") {
       this.selecionar([]);
       this.apagando = { x: a.x, y: a.y, ids: new Set() };
+      this.el.classList.add("apagando");
       this.apagarAte(a);
       return;
     }
@@ -436,6 +496,7 @@ export class Editor {
     this.previstas = [];
     this.segurar = 0;
     this.pena = new Pena(estilo(), this.camera.escala, a);
+    this.vigiarParada(a);
     this.sujarPena();
   }
 
@@ -447,7 +508,15 @@ export class Editor {
 
   private continuar(as: readonly Amostra[]): void {
     if (this.pena) {
-      for (const a of as) this.pena.adicionar(a);
+      const ultima = as[as.length - 1];
+      if (this.forma) {
+        if (ultima) this.levarForma(ultima);
+        return;
+      }
+      for (const a of as) {
+        this.pena.adicionar(a);
+        this.vigiarParada(a);
+      }
       this.previstas = [];
       this.sujarPena();
     } else if (this.apagando) for (const a of as) this.apagarAte(a);
@@ -464,9 +533,47 @@ export class Editor {
     }
   }
 
+  // ---- formas ----
+
+  /** Rearma o relógio sempre que a caneta sai do lugar: parada, ela pode nem mandar eventos. */
+  private vigiarParada(a: Amostra): void {
+    const p = this.parada;
+    if (p && Math.hypot(a.x - p.x, a.y - p.y) * this.camera.escala < TREMOR) return;
+    clearTimeout(p?.relogio);
+    this.parada = { x: a.x, y: a.y, relogio: window.setTimeout(() => this.ajeitar(), SEGURAR_MS) };
+  }
+
+  /** A caneta parou: se o desenho parece uma forma, ela aparece já, sem esperar a caneta subir. */
+  private ajeitar(): void {
+    const { pena, parada } = this;
+    if (!pena || !parada || this.forma || !ajeitaFormas()) return;
+    const original = pena.terminar(0);
+    const base = reconhecer(pontosDe(original), FORMA_MIN / this.camera.escala);
+    if (!base) return;
+    const de: P = [parada.x - pena.ox, parada.y - pena.oy];
+    this.forma = { base, de, original, traco: this.tracar(base, original), solta: false };
+    this.previstas = [];
+    this.sujarPena();
+  }
+
+  private tracar(f: Forma, original: Traco): Traco {
+    return tracoDaForma(f, original, 0.05 / this.camera.escala);
+  }
+
+  private levarForma(a: Amostra): void {
+    const f = this.forma;
+    if (!f) return;
+    const para: P = [a.x - f.original.ox, a.y - f.original.oy];
+    // o tremor de quem só está segurando não mexe na forma recém-ajeitada
+    if (!f.solta && Math.hypot(para[0] - f.de[0], para[1] - f.de[1]) * this.camera.escala < TREMOR * 1.6) return;
+    f.solta = true;
+    f.traco = this.tracar(ajustar(f.base, f.de, para), f.original);
+    this.sujarPena();
+  }
+
   private prever(as: readonly Amostra[], e: PointerEvent): void {
     const p = this.pena;
-    if (!p) return;
+    if (!p || this.forma) return;
     // muito à frente a previsão erra na curva e o traço "chicoteia": duas amostras bastam
     this.previstas = as.slice(0, 2);
     if (!this.rastro || p.estilo.caneta === "marca" || p.estilo.caneta === "lapis") return;
@@ -503,11 +610,11 @@ export class Editor {
 
   private terminar(): void {
     const doc = this.sessao?.doc;
-    const { pena, apagando, laco, movendo } = this;
+    const { pena, forma, apagando, laco, movendo } = this;
     this.limparGesto();
     if (!doc) return;
     if (pena) {
-      doc.editar([], [pena.terminar(doc.novaId())]);
+      this.guardarTraco(doc, pena, forma);
       // a camada seca já desenha o traço no próximo quadro; a molhada o segura até lá, para não piscar
       this.segurar = 2;
       this.molhadaSuja = true;
@@ -529,6 +636,25 @@ export class Editor {
     }
   }
 
+  /**
+   * O traço que terminou vira forma, reta, rabisco que apaga ou só tinta. O que o app decidiu sem a
+   * pessoa ver antes (reta solta e rabisco) é uma segunda edição: desfazer devolve o que a mão fez.
+   */
+  private guardarTraco(doc: Documento, pena: Pena, forma: FormaViva | null): void {
+    const id = doc.novaId();
+    if (forma) {
+      doc.editar([], [{ ...forma.traco, id }]);
+      return;
+    }
+    const traco = pena.terminar(id);
+    const { escala } = this.camera;
+    const apagados = apagadosPor(traco, doc.tracos.values(), RABISCO_MIN / escala);
+    const reta = apagados.length || !ajeitaFormas() ? null : retaSolta(pontosDe(traco), RETA_SOLTA_MIN / escala);
+    doc.editar([], [traco]);
+    if (apagados.length) doc.editar([...apagados, traco], []);
+    else if (reta) doc.editar([traco], [this.tracar(reta, traco)]);
+  }
+
   private cancelar(): void {
     const { apagando, movendo } = this;
     this.limparGesto();
@@ -544,7 +670,11 @@ export class Editor {
 
   private limparGesto(): void {
     this.pena = null;
+    this.forma = null;
+    clearTimeout(this.parada?.relogio);
+    this.parada = null;
     this.apagando = null;
+    this.el.classList.remove("apagando");
     this.laco = null;
     this.movendo = null;
     this.previstas = [];

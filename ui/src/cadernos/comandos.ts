@@ -1,7 +1,15 @@
 import { api, type Papel } from "../api";
 import { type CommandDef, defineCommand } from "../commands";
 import { t } from "../texto";
-import { alternarDedo, dedoEscreve, escolher, FERRAMENTAS, ferramenta } from "./ferramentas";
+import {
+  ajeitaFormas,
+  alternarDedo,
+  alternarFormas,
+  dedoEscreve,
+  escolher,
+  FERRAMENTAS,
+  ferramenta,
+} from "./ferramentas";
 import type { Tela } from "./tela";
 
 export const PAPEIS: readonly Papel[] = ["pontilhado", "pautado", "quadriculado", "liso"];
@@ -75,6 +83,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
       ...naFolha((x) => x.papel !== null),
     });
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
+  def("folha.formas", "formas", alternarFormas, { checked: ajeitaFormas });
   def("folha.zoom-mais", "aproximar", (x) => x.editor.zoomNoCentro(1.25), naFolha());
   def("folha.zoom-menos", "afastar", (x) => x.editor.zoomNoCentro(0.8), naFolha());
   def("folha.zoom-real", "tamanhoReal", (x) => x.editor.zoomEm(1), { shortcut: "0", ...naFolha() });

@@ -37,7 +37,12 @@ export const topMenus: TopMenu[] = [
   },
   {
     label: () => t("menu.tools.title"),
-    items: [...FERRAMENTAS.map((f) => ({ command: `ferramenta.${f}` })), "sep", { command: "folha.dedo" }],
+    items: [
+      ...FERRAMENTAS.map((f) => ({ command: `ferramenta.${f}` })),
+      "sep",
+      { command: "folha.formas" },
+      { command: "folha.dedo" },
+    ],
   },
   {
     label: () => t("menu.view.title"),
