@@ -1,0 +1,20 @@
+# Rust
+target/
+crates/app/gen/
+
+# Interface
+node_modules/
+ui/dist/
+
+# Chaves e segredos: ficam fora do repositório
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+
+# Arquivos locais do agente
+.claude/settings.local.json
+
+# Dados de teste e saídas locais
+*.log

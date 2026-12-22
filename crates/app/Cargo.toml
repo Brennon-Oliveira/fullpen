@@ -1,0 +1,32 @@
+[package]
+name = "fullpen"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Biblioteca com nome fixo: main.rs chama `app_lib::run()` sem placeholder.
+[lib]
+name = "app_lib"
+
+[dependencies]
+app_core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tauri = { workspace = true }
+tauri-plugin-opener = { workspace = true }
+uuid = { workspace = true }
+# Módulos opcionais acrescentam aqui o que precisam (single-instance, updater,
+# os...), sempre pela tabela [workspace.dependencies] da raiz.
+
+[features]
+# Build de desenvolvimento (crates/app/src/dev.rs). O instalador e o release nunca a ligam.
+dev-build = []
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,0 +1,17 @@
+[package]
+name = "fullpen-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+dirs = { workspace = true }
+# `write_atomic` usa tempfile em produção, não só em teste
+tempfile = { workspace = true }
+# a feature de exemplo acrescenta `uuid = { workspace = true }` aqui se a entidade tiver id

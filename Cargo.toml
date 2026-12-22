@@ -1,0 +1,41 @@
+# Workspace raiz. A versão efetiva de cada dependência fica no Cargo.lock; aqui só a major.
+
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+# interno: o app importa o núcleo como `app_core` em qualquer projeto
+app_core = { package = "fullpen-core", path = "crates/core" }
+
+# núcleo
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+dirs = "7"
+tempfile = "3"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# casca Tauri
+tauri = { version = "2", features = [] }
+tauri-build = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

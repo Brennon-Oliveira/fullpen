@@ -1,0 +1,5 @@
+# `unwrap` é proibido em código de produção (lint `unwrap_used` em [workspace.lints.clippy])
+# e livre em testes.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

@@ -1,0 +1,7 @@
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+# Alvo do cross-compile do instalador Windows a partir de WSL/Linux
+# (scripts/windows-build.mjs). Em host Windows nativo já é o alvo padrão.
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"
