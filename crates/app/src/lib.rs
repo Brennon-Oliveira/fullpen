@@ -7,6 +7,7 @@
 pub mod commands;
 pub mod dev;
 pub mod error;
+pub mod instancia_unica;
 pub mod lock;
 pub mod state;
 pub mod util;
@@ -20,12 +21,14 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default();
-    // [PONTO DE EXTENSÃO] plugins que precisam vir primeiro (instância única) entram aqui.
+    // a instância única precisa vir antes de qualquer outro plugin
+    let builder = builder.plugin(instancia_unica::plugin());
     let builder = builder.plugin(tauri_plugin_opener::init());
     // [PONTO DE EXTENSÃO] demais plugins (updater, os...).
 
     builder
         .manage(AppState::new(store))
+        .manage(instancia_unica::OpenPaths::from_process_args())
         .invoke_handler(commands::handlers())
         .run(tauri::generate_context!())
         .expect("erro ao executar o aplicativo");

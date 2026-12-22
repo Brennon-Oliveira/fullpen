@@ -4,6 +4,7 @@
 //   3. acrescente o método correspondente em `ui/src/api.ts`.
 // Módulos e features acrescentam o seu `pub mod` e as suas linhas na lista.
 
+pub mod instancia_unica;
 pub mod system;
 // [PONTO DE EXTENSÃO] `pub mod <assunto>;` das features e módulos
 
@@ -13,6 +14,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         system::open_url,
         system::app_version,
         system::is_dev_build,
+        instancia_unica::take_open_paths,
         // [PONTO DE EXTENSÃO] `assunto::comando,` das features e módulos
     ]
 }
