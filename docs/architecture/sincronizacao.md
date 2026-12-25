@@ -49,6 +49,32 @@ Estado local por caderno em `<dados>/sync/<id>.json`: id das pastas e arquivos n
 6. **Offline** é o normal: tudo vai para uma fila e o app segue gravando em disco como hoje. Erro de rede, cota e `403 rateLimit` repetem com espera crescente e aparecem como estado ("Sincronizado", "Sincronizando 3…", "Sem conexão", "Drive cheio"), nunca como diálogo.
 7. **Primeira vez**: cadernos locais sobem; se a pasta FullPen já tem cadernos (outro aparelho), eles descem. Mesmo `id` dos dois lados é o mesmo caderno.
 
+## O que o `drive.file` deixa fazer no Drive
+
+Fonte: a página "Choose Google Drive API scopes" do Google, que diz que o escopo cobre arquivos que o app cria ou que a pessoa abre com ele (Picker). A documentação **não diz com todas as letras** o que acontece nos casos abaixo; o que está marcado como "provável" é dedução e **precisa de teste com o Drive real** antes de prometermos.
+
+| A pessoa faz no Drive | Funciona? |
+|---|---|
+| Renomear a pasta ou o arquivo que o app criou | Provável que sim: o acesso é ao arquivo, não ao nome. O app lê o nome novo pelo `changes.list` |
+| Mover para outra pasta | Provável que sim, pelo mesmo motivo. O app lê `parents` e muda a pasta da biblioteca |
+| Mandar para a lixeira do Drive | Sim: aparece em `changes.list` com `trashed` |
+| Substituir um PDF que o app criou (Gerenciar versões) | Provável que sim: continua sendo arquivo do app |
+| Editar o `caderno.json` à mão | Dá, mas o app valida o arquivo ao baixar e recusa o que não serve |
+| **Colocar à mão um arquivo ou pasta** dentro da pasta FullPen | **Não**: o app não o enxerga, porque não foi ele que criou nem a pessoa o abriu com ele |
+| Criar uma pasta nova no Drive para organizar | **Não** vira pasta da biblioteca. Mover um caderno para ela o tira da vista do app? Provável que não (o acesso é ao arquivo), e então ele aparece na raiz da biblioteca |
+| Copiar uma pasta de caderno pelo Drive | A cópia é criada pelo Drive, não pelo app: provavelmente invisível |
+
+Consequência: pastas novas e arquivos soltos pelo Drive não valem. Para a pessoa **criar pastas e importar**, o caminho é pelo app. Alternativas, se quisermos mais: o escopo `drive` completo (restrito, exige a revisão de segurança do Google e dá acesso a todo o Drive; não recomendo) ou o Picker, que concede acesso a um arquivo por vez. Antes de implementar o rastreio de movimentos, **testar os "prováveis" com uma conta de teste**.
+
+## Passo a passo: ID de cliente do Google (só a pessoa faz)
+
+1. Em console.cloud.google.com, criar um projeto "FullPen".
+2. APIs e serviços > Biblioteca > ativar **Google Drive API**.
+3. Tela de consentimento OAuth: tipo **Externo**, nome FullPen, e-mail de contato; escopo `.../auth/drive.file`; em **Usuários de teste**, a conta Google dela.
+4. Credenciais > Criar credenciais > ID do cliente OAuth > tipo **App para computador** (Desktop). Anotar o **ID do cliente** (e o segredo, que no app instalado não é segredo de verdade).
+5. Para o celular, criar outro ID do tipo **Android** (nome do pacote e SHA-1 do app).
+6. **Atenção:** projeto em modo "Teste" faz o `refresh_token` expirar em **7 dias**. Para uso diário, publicar a tela de consentimento ("Em produção"); com `drive.file` (não sensível) não exige a revisão de segurança do Google.
+
 ## Onde mora no código
 
 | O quê | Onde |
