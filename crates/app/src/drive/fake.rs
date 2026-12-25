@@ -123,6 +123,24 @@ fn atender(mut s: TcpStream, dados: &Mutex<Dados>) {
     let _ = s.write_all(&resp);
 }
 
+/// Na lixeira ela mesma ou dentro de uma pasta que está (como no Drive).
+fn na_lixeira(d: &Dados, i: &Item) -> bool {
+    let mut atual = i;
+    for _ in 0..32 {
+        if atual.lixeira {
+            return true;
+        }
+        match atual.meta["parents"][0]
+            .as_str()
+            .and_then(|p| d.itens.get(p))
+        {
+            Some(pai) => atual = pai,
+            None => return false,
+        }
+    }
+    false
+}
+
 fn json_resp(v: Value) -> (u16, String, Vec<u8>) {
     (200, "application/json".into(), v.to_string().into_bytes())
 }
@@ -185,7 +203,7 @@ fn rotear(
             let arr: Vec<Value> = d
                 .itens
                 .values()
-                .filter(|i| !i.lixeira)
+                .filter(|i| !na_lixeira(d, i))
                 .map(|i| {
                     let mut m = i.meta.clone();
                     m["id"] = json!(i.id);
@@ -200,6 +218,12 @@ fn rotear(
         ("GET", Some(i), _) if consulta.contains("alt=media") => match d.itens.get(i) {
             Some(it) if !it.lixeira => {
                 (200, "application/octet-stream".into(), it.conteudo.clone())
+            }
+            _ => vazio(404),
+        },
+        ("GET", Some(i), _) => match d.itens.get(i) {
+            Some(it) if !na_lixeira(d, it) => {
+                json_resp(json!({"id": i, "parents": it.meta["parents"]}))
             }
             _ => vazio(404),
         },
@@ -227,6 +251,18 @@ fn rotear(
             }
             if let Some(n) = c.get("name") {
                 it.meta["name"] = n.clone();
+            }
+            if let Some(novo) = campo(consulta, "addParents") {
+                let tira = campo(consulta, "removeParents").unwrap_or_default();
+                let mut pais: Vec<Value> = it.meta["parents"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|p| !tira.split(',').any(|t| p.as_str() == Some(t)))
+                    .collect();
+                pais.push(json!(novo));
+                it.meta["parents"] = json!(pais);
             }
             json_resp(json!({"id": i}))
         }

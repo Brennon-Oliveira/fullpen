@@ -8,10 +8,12 @@
 //! (`conflito`) e o local segue como estava, subindo no lugar do original.
 
 mod estado;
+mod estrutura;
 #[cfg(test)]
 mod testes;
 
 pub use estado::{Base, Estado};
+pub use estrutura::{Estrutura, Item, Mudanca, nome_seguro};
 
 use crate::atomic::write_atomic;
 use crate::cadernos::{self, Caderno, VERSAO_ATUAL};
@@ -29,6 +31,11 @@ pub trait Remoto {
     fn ler(&self, id: Uuid, nome: &str) -> Result<Vec<u8>>;
     /// Cria ou substitui o arquivo e devolve a `rev` nova.
     fn gravar(&self, id: Uuid, nome: &str, bytes: &[u8]) -> Result<String>;
+    /// A arrumação de agora no remoto: pastas da biblioteca e, de cada caderno, título e pasta.
+    /// Itens cuja pasta o app não conhece ficam de fora.
+    fn estrutura(&self) -> Result<Estrutura>;
+    /// Deixa o remoto como pedido, na ordem dada.
+    fn aplicar(&self, mudancas: &[Mudanca]) -> Result<()>;
     /// Manda o caderno para a lixeira do remoto (recuperável lá). Nunca apaga de vez.
     fn excluir(&self, id: Uuid) -> Result<()>;
 }
@@ -232,6 +239,8 @@ pub fn sincronizar(
         }
         estado.gravar(store)?;
     }
+    estrutura::reconciliar(store, remoto, estado, agora_ms)?;
+    estado.gravar(store)?;
     Ok((rel, falhas))
 }
 

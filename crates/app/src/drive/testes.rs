@@ -301,3 +301,95 @@ fn servico_percorre_os_estados() {
     definir_ligada(&store, false).unwrap();
     assert_eq!(sv.rodar(&store, Some(&c), 10, &[]).0, Status::Desligada);
 }
+
+fn pasta_no_drive(f: &Fake, chave: &str, valor: &str) -> Option<(String, serde_json::Value)> {
+    let d = f.dados.lock().unwrap();
+    d.itens
+        .values()
+        .find(|i| {
+            i.meta["mimeType"] == "application/vnd.google-apps.folder"
+                && i.meta["appProperties"][chave] == valor
+                && !i.lixeira
+        })
+        .map(|i| (i.id.clone(), i.meta.clone()))
+}
+
+#[test]
+fn pastas_e_nomes_viram_pastas_do_drive_e_mudancas_de_la_voltam() {
+    use app_core::pastas;
+    let f = Fake::iniciar();
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (da, db) = (drive(&f), drive(&f));
+    let (mut ea, mut eb) = (Estado::default(), Estado::default());
+    let c = cadernos::criar(&sa, "Física", Tipo::Infinita, Papel::Liso, 1).unwrap();
+    let escola = pastas::criar(&sa, "Escola", None).unwrap().itens[0].id;
+    let mat = pastas::criar(&sa, "Matérias", Some(escola)).unwrap();
+    let mat = mat.itens.iter().find(|p| p.nome == "Matérias").unwrap().id;
+    pastas::guardar(&sa, c.id, Some(mat)).unwrap();
+    for _ in 0..2 {
+        rodar(&sa, &da, &mut ea);
+        rodar(&sb, &db, &mut eb);
+    }
+    // no Drive: Escola na raiz, Matérias dentro dela, e o caderno dentro de Matérias
+    let (id_escola, m_escola) = pasta_no_drive(&f, "fullpenPasta", &escola.to_string()).unwrap();
+    let (id_mat, m_mat) = pasta_no_drive(&f, "fullpenPasta", &mat.to_string()).unwrap();
+    let (id_cad, m_cad) = pasta_no_drive(&f, "fullpenId", &c.id.to_string()).unwrap();
+    assert_eq!(m_escola["name"], "Escola");
+    assert_ne!(m_escola["parents"][0], m_mat["parents"][0]);
+    assert_eq!(m_mat["parents"][0], id_escola);
+    assert_eq!(m_cad["parents"][0], id_mat);
+    assert!(m_cad["name"].as_str().unwrap().starts_with("Física ["));
+    // o outro aparelho recebeu a árvore
+    assert_eq!(pastas::ler(&sb).unwrap().onde.get(&c.id), Some(&mat));
+
+    // a pessoa renomeia o caderno e move a pasta pelo Drive
+    {
+        let mut d = f.dados.lock().unwrap();
+        let sufixo = m_cad["name"]
+            .as_str()
+            .unwrap()
+            .split_once(" [")
+            .unwrap()
+            .1
+            .to_string();
+        d.itens.get_mut(&id_cad).unwrap().meta["name"] =
+            serde_json::json!(format!("Mecânica [{sufixo}"));
+        let raiz = d
+            .itens
+            .values()
+            .find(|i| i.meta["appProperties"]["fullpenRaiz"] == "1")
+            .unwrap()
+            .id
+            .clone();
+        d.itens.get_mut(&id_mat).unwrap().meta["parents"] = serde_json::json!([raiz]);
+    }
+    for _ in 0..2 {
+        rodar(&sa, &da, &mut ea);
+        rodar(&sb, &db, &mut eb);
+    }
+    for s in [&sa, &sb] {
+        assert_eq!(cadernos::ler(s, c.id).unwrap().titulo, "Mecânica");
+        let p = pastas::ler(s).unwrap();
+        assert_eq!(p.itens.iter().find(|x| x.id == mat).unwrap().mae, None);
+    }
+
+    // e o que se faz no app vai para o Drive: renomear e mover o caderno de pasta
+    cadernos::renomear(&sa, c.id, "Mecânica clássica", 7).unwrap();
+    pastas::guardar(&sa, c.id, Some(escola)).unwrap();
+    rodar(&sa, &da, &mut ea);
+    let (_, m_cad) = pasta_no_drive(&f, "fullpenId", &c.id.to_string()).unwrap();
+    assert!(
+        m_cad["name"]
+            .as_str()
+            .unwrap()
+            .starts_with("Mecânica clássica [")
+    );
+    assert_eq!(m_cad["parents"][0], id_escola);
+    // excluir a pasta no app a manda para a lixeira do Drive
+    pastas::guardar(&sa, c.id, None).unwrap();
+    pastas::excluir(&sa, escola).unwrap();
+    rodar(&sa, &da, &mut ea);
+    assert!(pasta_no_drive(&f, "fullpenPasta", &escola.to_string()).is_none());
+    assert!(pasta_no_drive(&f, "fullpenId", &c.id.to_string()).is_some());
+}

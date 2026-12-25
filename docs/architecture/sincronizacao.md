@@ -55,8 +55,8 @@ Fonte: a página "Choose Google Drive API scopes" do Google, que diz que o escop
 
 | A pessoa faz no Drive | Funciona? |
 |---|---|
-| Renomear a pasta ou o arquivo que o app criou | Provável que sim: o acesso é ao arquivo, não ao nome. O app lê o nome novo pelo `changes.list` |
-| Mover para outra pasta | Provável que sim, pelo mesmo motivo. O app lê `parents` e muda a pasta da biblioteca |
+| Renomear a pasta ou o arquivo que o app criou | Provável que sim: o acesso é ao arquivo, não ao nome. O app lê o nome novo na listagem de cada rodada |
+| Mover para outra pasta | Provável que sim, pelo mesmo motivo. O app lê `parents` e muda a pasta da biblioteca (só testado no Drive falso) |
 | Mandar para a lixeira do Drive | Sim: aparece em `changes.list` com `trashed` |
 | Substituir um PDF que o app criou (Gerenciar versões) | Provável que sim: continua sendo arquivo do app |
 | Editar o `caderno.json` à mão | Dá, mas o app valida o arquivo ao baixar e recusa o que não serve |
@@ -91,7 +91,8 @@ Decisões do que está pronto:
 - O `refresh_token` fica no Gerenciador de Credenciais do Windows (serviço `fullpen` ou `fullpen-dev`). Fora do Windows fica só na memória.
 - Caderno **aberto em aba** não recebe mudança do Drive (os ids de traço de dois aparelhos podem colidir); o que vai para o Drive segue. Chega quando a aba fecha.
 - Subida em uma requisição só (multipart). PDF muito grande pode falhar; envio retomável fica para depois.
-- Por enquanto todas as pastas de caderno ficam direto na pasta FullPen; as pastas da biblioteca viajam em `pastas.json`, e **ainda não** viram pastas do Drive. Renomear o caderno renomeia a pasta no Drive, mas renomear ou mover pelo Drive ainda não muda o app. Mandar para a lixeira do Drive funciona.
+- **Arrumação** (`core/src/sincronizar/estrutura.rs`): cada pasta da biblioteca é uma pasta do Drive (`appProperties.fullpenPasta` = uuid; o nome é o da pasta) e cada caderno fica dentro da pasta dele (`<título> [id8]`). Depois de sincronizar os arquivos, cada rodada compara, campo a campo (nome, pasta mãe), o app (`L`), o Drive (`R`) e o último acordo (`B`, em `sync/estado.json`): só o Drive mudou, o app acompanha (`pastas::renomear/mover/guardar`, `cadernos::renomear`); o app mudou ou os dois, vale o do app e o Drive é ajustado (criar, renomear, mover, lixeira, nessa ordem, mães antes das filhas). Pasta sumida do Drive (lixeira) sai do app se aqui nada mudou nela; o que estava dentro sobe para a mãe. Detalhes: o título gravado no `caderno.json` fica como a pessoa escreveu (o nome no Drive passa por `nome_seguro`, que troca `/ \\ : * ? " < > |` por espaço); o nome da pasta do caderno **não** é mais regravado quando o `caderno.json` sobe, para um nome mudado no Drive não ser desfeito; pasta com pai que o app não conhece conta como na raiz. Consequência: mandar para a lixeira uma pasta da biblioteca no Drive leva os cadernos dela junto, e eles vão para a lixeira do app (restaurável por 30 dias). Mandar para a lixeira do Drive um caderno funciona como antes.
+- Formato para o app de celular: o mesmo. A identidade é `fullpenId` (caderno) e `fullpenPasta` (pasta da biblioteca); o nome e o pai da pasta são só arrumação.
 
 ## Fora do primeiro corte
 

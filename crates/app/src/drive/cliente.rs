@@ -12,7 +12,7 @@ use super::Config;
 use super::cofre::Cofre;
 use super::oauth::{ErroLogin, Sessao};
 use app_core::error::Error;
-use app_core::sincronizar::{ID_PASTAS, Remoto};
+use app_core::sincronizar::{Estrutura, ID_PASTAS, Item, Mudanca, Remoto, nome_seguro};
 use reqwest::blocking::Client;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -35,6 +35,8 @@ struct Cache {
     raiz: Option<String>,
     /// caderno -> id da pasta no Drive
     pastas: BTreeMap<Uuid, String>,
+    /// pasta da biblioteca -> id da pasta no Drive
+    dirs: BTreeMap<Uuid, String>,
     /// (caderno, nome) -> id do arquivo no Drive
     arquivos: BTreeMap<(Uuid, String), String>,
 }
@@ -188,11 +190,15 @@ impl Drive {
         let raiz = self.raiz(itens)?;
         let mut c = self.cache.lock().map_err(|e| erro("interno", e))?;
         c.pastas.clear();
+        c.dirs.clear();
         c.arquivos.clear();
         c.pastas.insert(ID_PASTAS, raiz);
         for i in itens.iter().filter(|i| i["mimeType"] == PASTA) {
             if let (Some(id), Some(u)) = (i["id"].as_str(), uuid_de(i)) {
                 c.pastas.insert(u, id.to_string());
+            }
+            if let (Some(id), Some(u)) = (i["id"].as_str(), pasta_de(i)) {
+                c.dirs.insert(u, id.to_string());
             }
         }
         let pasta_para_caderno: BTreeMap<String, Uuid> =
@@ -255,24 +261,29 @@ fn uuid_de(item: &Value) -> Option<Uuid> {
     Uuid::parse_str(item["appProperties"]["fullpenId"].as_str()?).ok()
 }
 
+fn pasta_de(item: &Value) -> Option<Uuid> {
+    Uuid::parse_str(item["appProperties"]["fullpenPasta"].as_str()?).ok()
+}
+
 fn nome_da_pasta(titulo: &str, id: Uuid) -> String {
-    let limpo: String = titulo
-        .chars()
-        .map(|c| {
-            if "/\\:*?\"<>|".contains(c) || c.is_control() {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
-    let limpo = limpo.trim();
-    let limpo = if limpo.is_empty() {
-        "Sem título"
-    } else {
-        limpo
-    };
-    format!("{limpo} [{}]", &id.simple().to_string()[..8])
+    format!(
+        "{} [{}]",
+        nome_seguro(titulo),
+        &id.simple().to_string()[..8]
+    )
+}
+
+/// O título que a pessoa vê no nome da pasta: sem o " [id curto]" do fim, se ele ainda estiver lá.
+fn titulo_do_nome(nome: &str) -> String {
+    let n = nome.trim_end();
+    if let Some(sem) = n.strip_suffix(']')
+        && let Some((resto, id)) = sem.rsplit_once(" [")
+        && id.len() == 8
+        && id.chars().all(|c| c.is_ascii_hexdigit())
+    {
+        return nome_seguro(resto);
+    }
+    nome_seguro(n)
 }
 
 impl Remoto for Drive {
@@ -339,11 +350,100 @@ impl Remoto for Drive {
             .map_err(|e| erro("interno", e))?
             .arquivos
             .insert((id, nome.to_string()), arq);
-        // o nome da pasta acompanha o título, que mora no caderno.json
-        if nome == "caderno.json" && id != ID_PASTAS {
-            self.renomear_pasta(id, bytes)?;
-        }
+        // o nome da pasta do caderno não é mexido aqui: renomear e mover vão pela estrutura, para
+        // uma troca de nome feita pelo Drive não ser desfeita por um novo `caderno.json` nosso
         Ok(md5)
+    }
+
+    fn estrutura(&self) -> app_core::Result<Estrutura> {
+        let itens = self.varrer()?;
+        self.atualizar_cache(&itens)?;
+        let dirs: BTreeMap<&str, Uuid> = itens
+            .iter()
+            .filter(|i| i["mimeType"] == PASTA)
+            .filter_map(|i| Some((i["id"].as_str()?, pasta_de(i)?)))
+            .collect();
+        // a pasta mãe; fora da árvore do app vale como a raiz (nada some por ter saído de lá)
+        let mae = |i: &Value| i["parents"][0].as_str().and_then(|p| dirs.get(p).copied());
+        let mut e = Estrutura::default();
+        for i in itens.iter().filter(|i| i["mimeType"] == PASTA) {
+            let nome = i["name"].as_str().unwrap_or_default();
+            if let Some(u) = pasta_de(i) {
+                e.pastas.insert(
+                    u,
+                    Item {
+                        nome: nome_seguro(nome),
+                        mae: mae(i),
+                    },
+                );
+            } else if let Some(u) = uuid_de(i) {
+                e.cadernos.insert(
+                    u,
+                    Item {
+                        nome: titulo_do_nome(nome),
+                        mae: mae(i),
+                    },
+                );
+            }
+        }
+        Ok(e)
+    }
+
+    fn aplicar(&self, mudancas: &[Mudanca]) -> app_core::Result<()> {
+        let raiz = self.raiz(&[])?;
+        for m in mudancas {
+            let (dir, cad) = {
+                let c = self.cache.lock().map_err(|e| erro("interno", e))?;
+                (c.dirs.clone(), c.pastas.clone())
+            };
+            let pai = |mae: &Option<Uuid>| match mae {
+                None => Some(raiz.clone()),
+                Some(u) => dir.get(u).cloned(),
+            };
+            match m {
+                Mudanca::CriarPasta { id, nome, mae } => {
+                    let Some(p) = pai(mae) else { continue };
+                    let nova =
+                        self.criar_pasta(nome, Some(&p), json!({"fullpenPasta": id.to_string()}))?;
+                    self.cache
+                        .lock()
+                        .map_err(|e| erro("interno", e))?
+                        .dirs
+                        .insert(*id, nova);
+                }
+                Mudanca::RenomearPasta { id, nome } => {
+                    if let Some(d) = dir.get(id) {
+                        self.mudar(d, &json!({"name": nome}), None)?;
+                    }
+                }
+                Mudanca::MoverPasta { id, mae } => {
+                    if let (Some(d), Some(p)) = (dir.get(id), pai(mae)) {
+                        self.mudar(d, &json!({}), Some(&p))?;
+                    }
+                }
+                Mudanca::MoverCaderno { id, pasta } => {
+                    if let (Some(d), Some(p)) = (cad.get(id), pai(pasta)) {
+                        self.mudar(d, &json!({}), Some(&p))?;
+                    }
+                }
+                Mudanca::RenomearCaderno { id, titulo } => {
+                    if let Some(d) = cad.get(id) {
+                        self.mudar(d, &json!({"name": nome_da_pasta(titulo, *id)}), None)?;
+                    }
+                }
+                Mudanca::ExcluirPasta { id } => {
+                    if let Some(d) = dir.get(id) {
+                        self.mudar(d, &json!({"trashed": true}), None)?;
+                        self.cache
+                            .lock()
+                            .map_err(|e| erro("interno", e))?
+                            .dirs
+                            .remove(id);
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn excluir(&self, id: Uuid) -> app_core::Result<()> {
@@ -405,25 +505,34 @@ impl Drive {
         Ok(pasta)
     }
 
-    fn renomear_pasta(&self, id: Uuid, caderno_json: &[u8]) -> Resultado<()> {
-        let Some(pasta) = self
-            .cache
-            .lock()
-            .map_err(|e| erro("interno", e))?
-            .pastas
-            .get(&id)
-            .cloned()
-        else {
-            return Ok(());
+    /// Muda nome, lixeira ou pasta mãe de um item. Para mover, olha onde ele está agora.
+    fn mudar(&self, item: &str, corpo: &Value, novo_pai: Option<&str>) -> Resultado<()> {
+        let remover = match novo_pai {
+            Some(_) => {
+                let v = self.json(|h, _| {
+                    h.get(format!("{}/files/{item}", self.cfg.api_url))
+                        .query(&[("fields", "parents")])
+                })?;
+                v["parents"].as_array().map(|p| {
+                    p.iter()
+                        .filter_map(|x| x.as_str())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+            }
+            None => None,
         };
-        let titulo = serde_json::from_slice::<Value>(caderno_json)
-            .ok()
-            .and_then(|v| v["titulo"].as_str().map(str::to_string))
-            .unwrap_or_default();
-        let nome = nome_da_pasta(&titulo, id);
         self.pedir(|h, _| {
-            h.patch(format!("{}/files/{pasta}", self.cfg.api_url))
-                .json(&json!({"name": nome}))
+            let mut r = h
+                .patch(format!("{}/files/{item}", self.cfg.api_url))
+                .json(corpo);
+            if let Some(p) = novo_pai {
+                r = r.query(&[("addParents", p)]);
+                if let Some(x) = &remover {
+                    r = r.query(&[("removeParents", x.as_str())]);
+                }
+            }
+            r
         })?;
         Ok(())
     }

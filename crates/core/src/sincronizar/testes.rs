@@ -4,7 +4,10 @@ use crate::pastas;
 use std::cell::RefCell;
 
 #[derive(Default)]
-struct Memoria(RefCell<BTreeMap<Uuid, BTreeMap<String, Vec<u8>>>>);
+struct Memoria(
+    RefCell<BTreeMap<Uuid, BTreeMap<String, Vec<u8>>>>,
+    RefCell<Estrutura>,
+);
 
 impl Remoto for Memoria {
     fn listar(&self) -> Result<BTreeMap<Uuid, BTreeMap<String, String>>> {
@@ -24,12 +27,63 @@ impl Remoto for Memoria {
             .ok_or_else(|| Error::NotFound(nome.into()))
     }
     fn gravar(&self, id: Uuid, nome: &str, bytes: &[u8]) -> Result<String> {
+        // como o Drive: a pasta do caderno nasce com o título que ele tinha ao subir
+        if id != ID_PASTAS && nome == "caderno.json" {
+            let titulo = serde_json::from_slice::<serde_json::Value>(bytes)
+                .ok()
+                .and_then(|v| v["titulo"].as_str().map(str::to_string))
+                .unwrap_or_default();
+            self.1.borrow_mut().cadernos.entry(id).or_insert(Item {
+                nome: nome_seguro(&titulo),
+                mae: None,
+            });
+        }
         self.0
             .borrow_mut()
             .entry(id)
             .or_default()
             .insert(nome.into(), bytes.to_vec());
         Ok(hash(bytes))
+    }
+    fn estrutura(&self) -> Result<Estrutura> {
+        let mut e = self.1.borrow().clone();
+        let tem = self.0.borrow();
+        e.cadernos.retain(|i, _| tem.contains_key(i));
+        Ok(e)
+    }
+    fn aplicar(&self, mudancas: &[Mudanca]) -> Result<()> {
+        let mut e = self.1.borrow_mut();
+        for m in mudancas {
+            match m {
+                Mudanca::CriarPasta { id, nome, mae } => {
+                    e.pastas.insert(
+                        *id,
+                        Item {
+                            nome: nome.clone(),
+                            mae: *mae,
+                        },
+                    );
+                }
+                Mudanca::RenomearPasta { id, nome } => {
+                    e.pastas.get_mut(id).unwrap().nome = nome.clone();
+                }
+                Mudanca::MoverPasta { id, mae } => e.pastas.get_mut(id).unwrap().mae = *mae,
+                Mudanca::MoverCaderno { id, pasta } => e.cadernos.get_mut(id).unwrap().mae = *pasta,
+                Mudanca::RenomearCaderno { id, titulo } => {
+                    e.cadernos.get_mut(id).unwrap().nome = titulo.clone()
+                }
+                Mudanca::ExcluirPasta { id } => {
+                    let mae = e.pastas.remove(id).and_then(|p| p.mae);
+                    for p in e.pastas.values_mut().filter(|p| p.mae == Some(*id)) {
+                        p.mae = mae;
+                    }
+                    for c in e.cadernos.values_mut().filter(|c| c.mae == Some(*id)) {
+                        c.mae = mae;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
     fn excluir(&self, id: Uuid) -> Result<()> {
         self.0.borrow_mut().remove(&id);
@@ -288,4 +342,147 @@ fn caderno_aberto_nao_recebe_mudanca_do_remoto_mas_envia_a_sua() {
         cadernos::ler_tinta(&sb, id).unwrap(),
         cadernos::ler_tinta(&sa, id).unwrap()
     );
+}
+
+fn rodar_dois(sa: &Store, sb: &Store, r: &Memoria, ea: &mut Estado, eb: &mut Estado) {
+    for _ in 0..2 {
+        rodar(sa, r, ea);
+        rodar(sb, r, eb);
+    }
+}
+
+#[test]
+fn renomear_no_drive_muda_o_titulo_no_app() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Rascunho");
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    r.1.borrow_mut().cadernos.get_mut(&id).unwrap().nome = "Aula 1".into();
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    assert_eq!(cadernos::ler(&sa, id).unwrap().titulo, "Aula 1");
+    assert_eq!(cadernos::ler(&sb, id).unwrap().titulo, "Aula 1");
+    assert_eq!(r.1.borrow().cadernos[&id].nome, "Aula 1");
+}
+
+#[test]
+fn renomear_no_app_muda_o_nome_no_drive() {
+    let a = tempfile::tempdir().unwrap();
+    let sa = Store::open(a.path());
+    let (r, mut ea) = (Memoria::default(), Estado::default());
+    let id = caderno(&sa, "Rascunho");
+    rodar(&sa, &r, &mut ea);
+    cadernos::renomear(&sa, id, "Cálculo: prova 1/2", 5).unwrap();
+    rodar(&sa, &r, &mut ea);
+    assert_eq!(r.1.borrow().cadernos[&id].nome, "Cálculo  prova 1 2");
+    // o título guardado continua o que a pessoa escreveu
+    assert_eq!(cadernos::ler(&sa, id).unwrap().titulo, "Cálculo: prova 1/2");
+    rodar(&sa, &r, &mut ea);
+    assert_eq!(cadernos::ler(&sa, id).unwrap().titulo, "Cálculo: prova 1/2");
+}
+
+#[test]
+fn pasta_do_app_vira_pasta_no_drive_e_o_caderno_entra_nela() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Física");
+    let aulas = pastas::criar(&sa, "Aulas", None).unwrap();
+    let aulas = aulas.itens[0].id;
+    let sub = pastas::criar(&sa, "2027", Some(aulas)).unwrap();
+    let sub = sub.itens.iter().find(|p| p.nome == "2027").unwrap().id;
+    pastas::guardar(&sa, id, Some(sub)).unwrap();
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    let e = r.1.borrow().clone();
+    assert_eq!(
+        e.pastas[&aulas],
+        Item {
+            nome: "Aulas".into(),
+            mae: None
+        }
+    );
+    assert_eq!(
+        e.pastas[&sub],
+        Item {
+            nome: "2027".into(),
+            mae: Some(aulas)
+        }
+    );
+    assert_eq!(e.cadernos[&id].mae, Some(sub));
+    // o outro aparelho recebe a árvore inteira
+    assert_eq!(pastas::ler(&sb).unwrap().onde.get(&id), Some(&sub));
+}
+
+#[test]
+fn mover_no_drive_move_no_app() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Física");
+    let p1 = pastas::criar(&sa, "Escola", None).unwrap().itens[0].id;
+    let p2 = pastas::criar(&sa, "Casa", None).unwrap();
+    let p2 = p2.itens.iter().find(|p| p.nome == "Casa").unwrap().id;
+    pastas::guardar(&sa, id, Some(p1)).unwrap();
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    // a pessoa arrasta o caderno e a pasta no Drive
+    r.1.borrow_mut().cadernos.get_mut(&id).unwrap().mae = Some(p2);
+    r.1.borrow_mut().pastas.get_mut(&p2).unwrap().mae = Some(p1);
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    for s in [&sa, &sb] {
+        let p = pastas::ler(s).unwrap();
+        assert_eq!(p.onde.get(&id), Some(&p2));
+        assert_eq!(p.itens.iter().find(|x| x.id == p2).unwrap().mae, Some(p1));
+    }
+}
+
+#[test]
+fn pasta_renomeada_e_excluida_no_drive() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Física");
+    let p1 = pastas::criar(&sa, "Escola", None).unwrap().itens[0].id;
+    pastas::guardar(&sa, id, Some(p1)).unwrap();
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    r.1.borrow_mut().pastas.get_mut(&p1).unwrap().nome = "Faculdade".into();
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    assert_eq!(pastas::ler(&sb).unwrap().itens[0].nome, "Faculdade");
+    // some do Drive (lixeira de lá): a pasta sai daqui e o caderno volta para a raiz
+    r.1.borrow_mut().pastas.remove(&p1);
+    r.1.borrow_mut().cadernos.get_mut(&id).unwrap().mae = None;
+    rodar_dois(&sa, &sb, &r, &mut ea, &mut eb);
+    for s in [&sa, &sb] {
+        let p = pastas::ler(s).unwrap();
+        assert!(p.itens.is_empty());
+        assert!(!p.onde.contains_key(&id));
+    }
+}
+
+#[test]
+fn pasta_excluida_no_app_some_do_drive() {
+    let a = tempfile::tempdir().unwrap();
+    let sa = Store::open(a.path());
+    let (r, mut ea) = (Memoria::default(), Estado::default());
+    let id = caderno(&sa, "Física");
+    let p1 = pastas::criar(&sa, "Escola", None).unwrap().itens[0].id;
+    pastas::guardar(&sa, id, Some(p1)).unwrap();
+    rodar(&sa, &r, &mut ea);
+    pastas::excluir(&sa, p1).unwrap();
+    rodar(&sa, &r, &mut ea);
+    assert!(r.1.borrow().pastas.is_empty());
+    assert_eq!(r.1.borrow().cadernos[&id].mae, None);
+}
+
+#[test]
+fn mudou_nos_dois_lados_vale_o_do_app() {
+    let a = tempfile::tempdir().unwrap();
+    let sa = Store::open(a.path());
+    let (r, mut ea) = (Memoria::default(), Estado::default());
+    let id = caderno(&sa, "Rascunho");
+    rodar(&sa, &r, &mut ea);
+    cadernos::renomear(&sa, id, "Do app", 5).unwrap();
+    r.1.borrow_mut().cadernos.get_mut(&id).unwrap().nome = "Do Drive".into();
+    rodar(&sa, &r, &mut ea);
+    assert_eq!(cadernos::ler(&sa, id).unwrap().titulo, "Do app");
+    assert_eq!(r.1.borrow().cadernos[&id].nome, "Do app");
 }

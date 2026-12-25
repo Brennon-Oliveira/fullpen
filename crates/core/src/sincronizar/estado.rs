@@ -33,6 +33,9 @@ pub struct Estado {
     version: u32,
     #[serde(default)]
     cadernos: BTreeMap<Uuid, BTreeMap<String, Base>>,
+    /// A arrumação (pastas e títulos) em que o app e o Drive concordaram da última vez.
+    #[serde(default)]
+    estrutura: super::Estrutura,
 }
 
 fn arquivo(store: &Store) -> PathBuf {
@@ -70,6 +73,14 @@ impl Estado {
 
     pub fn base(&self, id: Uuid, nome: &str) -> Option<&Base> {
         self.cadernos.get(&id)?.get(nome)
+    }
+
+    pub fn estrutura(&self) -> &super::Estrutura {
+        &self.estrutura
+    }
+
+    pub fn definir_estrutura(&mut self, e: super::Estrutura) {
+        self.estrutura = e;
     }
 
     pub fn ids(&self) -> Vec<Uuid> {
