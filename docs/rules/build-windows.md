@@ -66,7 +66,7 @@ O hook `Stop` do Claude Code (`.claude/settings.json`) roda `node "$CLAUDE_PROJE
 
 ## Ícones
 
-O ícone vem de uma imagem quadrada (de preferência 1024x1024, PNG) passada a `cargo tauri icon <imagem>`, que gera `crates/app/icons/` (`32x32.png`, `128x128.png`, `icon.ico`, entre outros). Refaça o comando ao trocar a imagem e rode o build de novo.
+O ícone vem de uma imagem quadrada (de preferência 1024x1024, PNG) passada a `cargo tauri icon <imagem>`, que gera `crates/app/icons/` (`32x32.png`, `128x128.png`, `icon.ico`, entre outros). Refaça o comando ao trocar a imagem e rode o build de novo. A fonte do desenho é `crates/app/icons/fullpen.svg` (logo aprovado, no padrão da BranaOS): exporte-o em 1024x1024 com fundo transparente e passe esse PNG ao comando. O `cargo tauri icon` também cria as pastas `android/` e `ios/`; apague-as, o app é só de Windows. O ícone do build de desenvolvimento (`icons-dev/`) continua vermelho, de propósito.
 
 ## Instalador
 
