@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { buildCommand, buildEnv, devExePath, exePath } from "./lib/host.mjs";
+import { buildCommand, buildEnv, detectHost, devExePath, exePath } from "./lib/host.mjs";
 import { checkPending, isIgnored, parseBuildArgs, parseHookInput, restartDev } from "./windows-build.mjs";
 
 const PASTA_SCRIPTS = dirname(fileURLToPath(import.meta.url));
@@ -84,6 +84,10 @@ test("hook: exit 2 com pendência, exit 0 com stop_hook_active, exit 0 em dia", 
   cpSync(PASTA_SCRIPTS, join(p.root, "scripts"), { recursive: true });
   // o cpSync trouxe o config REAL do projeto por cima do de teste: regrava o de teste
   p.w("scripts/windows-build.config.json", JSON.stringify({ exe: "app.exe", package: "app", watch: ["crates", "ui/src", "ui/index.html"], ignore: ["ui/src/gerado"] }));
+  // o script roda no host real (não no simulado): o exe de desenvolvimento fica onde ele procura
+  const exeReal = exePath(detectHost(), "app.exe", { dev: true });
+  p.w(exeReal);
+  p.quando(exeReal, VELHO + 100);
   p.w("crates/app/src/novo.rs");
   p.quando("crates/app/src/novo.rs", VELHO + 500);
   const a = hook(p.root, '{"hook_event_name":"Stop"}');
