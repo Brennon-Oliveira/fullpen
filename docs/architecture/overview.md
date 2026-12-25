@@ -46,7 +46,7 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Exportar em PDF e imagem | `crates/core/src/exportar/`, `crates/app/src/imagem.rs`, `commands/exportar.rs`, `ui/src/cadernos/exportar.ts` | ver "Exportar" em `tinta.md` |
 | Pastas da biblioteca | `crates/core/src/pastas.rs`, `commands/pastas.rs`, `ui/src/cadernos/{pastas,acoes-pastas,biblioteca}.ts` | ver "Pastas" em `tinta.md` |
 | Importar PDF e notas do Samsung Notes | `crates/core/src/{importar.rs,sdocx/}`, `commands/cadernos.rs`, `ui/src/cadernos/importar.ts` | leitor próprio; ver "Importar" em `tinta.md` |
-| Sincronização com o Google Drive | `crates/core/src/sincronizar/` (motor, trait `Remoto`, estado), futuro `crates/app/src/drive/` | ver `sincronizacao.md`; o hash dos arquivos é FNV-1a, nunca crc32 (o diário termina cada registro com o próprio crc) |
+| Sincronização com o Google Drive | `crates/core/src/sincronizar/` (motor, arrumação em `estrutura.rs`, trait `Remoto`, estado), `crates/app/src/drive/` (cliente do Drive, login, Drive falso) | ver `sincronizacao.md`; o hash dos arquivos é FNV-1a, nunca crc32 (o diário termina cada registro com o próprio crc) |
 | Site de divulgação | `site/`, `.github/workflows/pages.yml` | página estática no GitHub Pages; ver `site/README.md` |
 
 Funcionalidade nova entra aqui como uma linha, não como parágrafo em `docs/AGENTS.md`.
