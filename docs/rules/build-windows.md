@@ -78,3 +78,7 @@ O ícone vem de uma imagem quadrada (de preferência 1024x1024, PNG) passada a `
 - Fica fora do repositório, em `~/.tauri/fullpen.key`, **sem senha**: quem tiver o arquivo consegue assinar uma atualização. Não o copie para lugar compartilhado. O caminho está em `scripts/windows-build.config.json` (`release.keyPath`); a chave pública está em `plugins.updater.pubkey` do `tauri.conf.json`.
 - Guarde uma cópia segura e **nunca gere outra**: sem a original, quem já instalou não recebe mais atualização.
 - Instalador assinado, sem publicar: `node scripts/release.mjs --dry-run`. O `build --installer` também assina, mas exige `TAURI_SIGNING_PRIVATE_KEY` (o caminho da chave) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` vazia no ambiente.
+
+## Login do Google (sincronização com o Drive)
+
+O ID de cliente do projeto do Google entra na compilação pelas variáveis `FULLPEN_GOOGLE_CLIENT_ID` e `FULLPEN_GOOGLE_CLIENT_SECRET` (`crates/app/src/drive/mod.rs`); o script de build as herda do ambiente. Sem elas o app compila e a sincronização fica indisponível (o botão não aparece). Como criar o ID: `docs/architecture/sincronizacao.md`. O build de desenvolvimento usa a pasta **FullPen (dev)** no Drive e outro serviço no Gerenciador de Credenciais.

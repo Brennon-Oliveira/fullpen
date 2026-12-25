@@ -1,6 +1,6 @@
 # Sincronização com o Google Drive
 
-Rascunho de desenho (ainda sem código). Vale para o FullPen do computador e para o do celular: o que está aqui é o **contrato** entre os dois.
+Estado: motor, cliente do Drive, login e botão na barra prontos e testados contra um Drive falso; falta o teste com uma conta de verdade e o ID de cliente (ver o passo a passo abaixo). Vale para o FullPen do computador e para o do celular: o que está aqui é o **contrato** entre os dois.
 
 ## O que a pessoa vê
 
@@ -38,7 +38,7 @@ FullPen/
 
 Estado local por caderno em `<dados>/sync/<id>.json`: id das pastas e arquivos no Drive, hash do que foi sincronizado por último e a revisão do Drive.
 
-1. **Mudanças do Drive**: `changes.list` com `pageToken` guardado (mais barato que varrer). A cada 60 s com a janela em foco, ao abrir, ao focar e depois de gravar (2,5 s sem traço novo, como a leitura da escrita).
+1. **Mudanças do Drive**: uma rodada a cada 60 s com o app aberto, ao abrir e por "Sincronizar agora"; cada rodada lista os arquivos do app no Drive (`files.list`, sem lixeira). O `changes.list` com `pageToken` fica para quando houver muitos cadernos.
 2. **Por arquivo, três lados** (local agora, base da última sincronização, remoto agora):
    - só o local mudou: sobe;
    - só o remoto mudou: baixa para um temporário e troca com `write_atomic`;
@@ -79,11 +79,19 @@ Consequência: pastas novas e arquivos soltos pelo Drive não valem. Para a pess
 
 | O quê | Onde |
 |---|---|
-| Regras (três lados, conflito, fila, formato do estado) | `crates/core/src/sincronizar/`, sem rede: fala com o trait `Remoto` |
-| Cliente do Drive e login | `crates/app/src/drive/` (implementa `Remoto`) |
-| Comandos IPC | `crates/app/src/commands/sincronizacao.rs` |
-| Estado e botão na barra | `ui/src/sincronizacao.ts` |
-| Teste sem rede | um `Remoto` em pasta local, nos testes do core |
+| Regras (três lados, conflito, pastas, exclusão, formato do estado) | `crates/core/src/sincronizar/`, sem rede: fala com o trait `Remoto` |
+| Cliente do Drive (`cliente.rs`), login PKCE (`oauth.rs`), cofre do token (`cofre.rs`), estado e rodada (`servico.rs`) | `crates/app/src/drive/` |
+| Comandos IPC e o fio das rodadas | `crates/app/src/commands/sincronizacao.rs` |
+| Estado e botão na barra | `ui/src/sincronizacao.ts`, `menubar.ts` (`setSync`) |
+| Testes sem rede | `Remoto` em memória (core) e `drive/fake.rs`, um Drive falso em HTTP (app) |
+
+Decisões do que está pronto:
+
+- O **ID de cliente** entra na compilação por `FULLPEN_GOOGLE_CLIENT_ID` (e `FULLPEN_GOOGLE_CLIENT_SECRET`, que no app instalado não é segredo). Sem ele, o botão nem aparece.
+- O `refresh_token` fica no Gerenciador de Credenciais do Windows (serviço `fullpen` ou `fullpen-dev`). Fora do Windows fica só na memória.
+- Caderno **aberto em aba** não recebe mudança do Drive (os ids de traço de dois aparelhos podem colidir); o que vai para o Drive segue. Chega quando a aba fecha.
+- Subida em uma requisição só (multipart). PDF muito grande pode falhar; envio retomável fica para depois.
+- Por enquanto todas as pastas de caderno ficam direto na pasta FullPen; as pastas da biblioteca viajam em `pastas.json`, e **ainda não** viram pastas do Drive. Renomear o caderno renomeia a pasta no Drive, mas renomear ou mover pelo Drive ainda não muda o app. Mandar para a lixeira do Drive funciona.
 
 ## Fora do primeiro corte
 

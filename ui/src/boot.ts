@@ -11,6 +11,7 @@ import { botaoFeedback, registerFeedbackCommands } from "./feedback";
 import { installKeyboard } from "./keyboard";
 import { mountMenuBar } from "./menubar";
 import { topMenus } from "./menus";
+import { ligarSincronizacao, registerSincronizacaoCommands } from "./sincronizacao";
 import { mountStatusBar } from "./statusbar";
 import { errorMessage, t } from "./texto";
 import { initTheme } from "./theme";
@@ -42,6 +43,7 @@ export async function boot(): Promise<void> {
   registerBaseCommands();
   registerAtualizacaoCommands();
   registerFeedbackCommands();
+  registerSincronizacaoCommands();
   registerCadernosCommands(telaAtual);
   setCommandErrorHandler((_id, err) => showToast(errorMessage(err), "error"));
 
@@ -67,7 +69,6 @@ export async function boot(): Promise<void> {
   installKeyboard();
 
   if (getCurrentWindow().label !== "main") document.body.classList.add("floating");
-  void menubar; // sem tradução, nada mais usa o controle da barra
 
   await montarTela(byId("app"));
   installZoomWheel(); // depois da tela: sobre a folha, Ctrl + roda é zoom da folha e não chega aqui
@@ -78,5 +79,6 @@ export async function boot(): Promise<void> {
   if (getCurrentWindow().label === "main") {
     setTimeout(() => void api.prewarm().catch(() => {}), 1500);
     iniciarAtualizacao();
+    void ligarSincronizacao(menubar.setSync, () => void telaAtual()?.aposSincronizar()).catch(() => {});
   }
 }

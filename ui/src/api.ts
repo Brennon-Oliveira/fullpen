@@ -29,6 +29,22 @@ export interface UpdateInfo {
   notes: string | null;
 }
 
+/** Estado da sincronização com o Google Drive (vem do Rust; `codigo` é `rede`, `login`, `cota`, `drive` ou `interno`). */
+export type SyncStatus =
+  | { estado: "indisponivel" }
+  | { estado: "desligada" }
+  | { estado: "sem_login" }
+  | { estado: "ocioso"; ultima: number | null }
+  | { estado: "sincronizando" }
+  | { estado: "erro"; codigo: string };
+
+export interface SyncMudou {
+  subiu: number;
+  baixou: number;
+  conflitos: number;
+  para_lixeira: number;
+}
+
 export interface Notes {
   version: string;
   markdown: string;
@@ -188,6 +204,12 @@ export const api = {
   installUpdate: () => call<void>("install_update"),
   startupReleaseNotes: () => call<Notes | null>("startup_release_notes"),
   openChangelog: () => call<Notes>("open_changelog"),
+
+  syncEstado: () => call<SyncStatus>("sync_estado"),
+  /** Abre o login do Google no navegador e espera a volta (até 3 minutos). */
+  syncEntrar: () => call<SyncStatus>("sync_entrar"),
+  syncSair: () => call<SyncStatus>("sync_sair"),
+  syncAgora: () => call<void>("sync_agora"),
 
   cadernosListar: () => call<Caderno[]>("cadernos_listar"),
   cadernoCriar: (titulo: string, tipo: TipoCaderno, papel: Papel) =>
