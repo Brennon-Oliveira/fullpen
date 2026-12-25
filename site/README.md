@@ -4,7 +4,7 @@ Página única estática (HTML, CSS e JS puros, sem build), publicada pelo GitHu
 
 - `index.html`, `style.css`, `script.js`: a página. Fontes Geist e Caveat pelo Google Fonts. Tokens do design system BranaOS, tema Labs.
 - As demonstrações (área de escrita, tela infinita, pressão, gestos, diário) são código da página, sem imagem. As capturas reais do app ainda não entraram.
-- O botão de baixar está desabilitado ("em breve") até existir o repositório de releases. Preço e licença ficam de fora até a decisão.
+- O botão de baixar está desabilitado ("em breve") até existir o repositório de releases. O site diz gratuito e MIT, como decidido; o arquivo `LICENSE` está na raiz.
 
 Testar local: `python3 -m http.server -d site 8000`.
 
