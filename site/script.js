@@ -185,3 +185,11 @@ requestAnimationFrame(()=>{fitPad();drawPen()});
     if(a)links.forEach(l=>{l.href=a.browser_download_url;const m=l.querySelector('small');if(m&&j.tag_name)m.textContent=j.tag_name});
   }).catch(()=>{});
 })();
+
+/* vídeos: tocam só quando aparecem; com "reduzir movimento" ficam parados no último quadro, com controles */
+(function(){
+  const vs=[...document.querySelectorAll('.vf video')];
+  if(RM){vs.forEach(v=>v.setAttribute('controls',''));return}
+  const o=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting)v.play().catch(()=>{});else v.pause()}),{threshold:.4});
+  vs.forEach(v=>o.observe(v));
+})();
