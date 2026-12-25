@@ -50,6 +50,8 @@ pub struct Relatorio {
     pub para_lixeira: Vec<Uuid>,
     /// Cadernos excluídos aqui e mandados à lixeira do remoto.
     pub excluidos_no_remoto: Vec<Uuid>,
+    /// Cadernos abertos na tela com mudança a baixar: ficam para quando fecharem.
+    pub adiados: Vec<Uuid>,
 }
 
 /// Identifica o conteúdo de um arquivo local: FNV-1a de 64 bits e tamanho. Não serve crc32: o diário
@@ -134,7 +136,15 @@ fn decidir(local: Option<&str>, remoto: Option<&str>, base: Option<&Base>) -> Pa
     }
 }
 
-/// Uma rodada para todos os cadernos. `sufixo` é o texto que a interface põe no título da cópia de
+#[derive(Clone, Copy)]
+struct Opcoes<'a> {
+    sufixo: &'a str,
+    agora_ms: u64,
+    abertos: &'a [Uuid],
+}
+
+/// Uma rodada para todos os cadernos. `abertos` são os que a pessoa tem abertos: o que viria do
+/// remoto para eles espera (`Relatorio::adiados`), o que vai para o remoto segue. `sufixo` é o texto que a interface põe no título da cópia de
 /// um conflito. Erro em um caderno não impede os outros: ele sai em `falhas` junto do id.
 pub fn sincronizar(
     store: &Store,
@@ -142,6 +152,7 @@ pub fn sincronizar(
     estado: &mut Estado,
     sufixo: &str,
     agora_ms: u64,
+    abertos: &[Uuid],
 ) -> Result<(Relatorio, Vec<(Uuid, Error)>)> {
     let mut rel = Relatorio::default();
     let mut falhas = Vec::new();
@@ -179,7 +190,9 @@ pub fn sincronizar(
                     locais_h.iter().map(|(n, h)| (n.as_str(), h.as_str())),
                     false,
                 );
-                if intacto {
+                if intacto && abertos.contains(&id) {
+                    rel.adiados.push(id);
+                } else if intacto {
                     cadernos::excluir(store, id, agora_ms)?;
                     estado.esquecer(id);
                     rel.para_lixeira.push(id);
@@ -202,7 +215,18 @@ pub fn sincronizar(
     while i < fila.len() {
         let id = fila[i];
         i += 1;
-        match um_caderno(store, remoto, estado, id, sufixo, agora_ms, &mut rel) {
+        match um_caderno(
+            store,
+            remoto,
+            estado,
+            id,
+            &Opcoes {
+                sufixo,
+                agora_ms,
+                abertos,
+            },
+            &mut rel,
+        ) {
             Ok(novos) => fila.extend(novos),
             Err(e) => falhas.push((id, e)),
         }
@@ -216,10 +240,14 @@ fn um_caderno(
     remoto: &dyn Remoto,
     estado: &mut Estado,
     id: Uuid,
-    sufixo: &str,
-    agora_ms: u64,
+    op: &Opcoes,
     rel: &mut Relatorio,
 ) -> Result<Vec<Uuid>> {
+    let Opcoes {
+        sufixo,
+        agora_ms,
+        abertos,
+    } = *op;
     let revs = remoto.listar()?.remove(&id).unwrap_or_default();
     if let Some(bytes) = revs
         .get("caderno.json")
@@ -274,6 +302,12 @@ fn um_caderno(
                 let rev = remoto.gravar(id, nome, &b)?;
                 estado.definir(id, nome, Base::nova(hash(&b), &rev));
                 rel.subiu += 1;
+            }
+            Passo::Baixar if existe && abertos.contains(&id) => {
+                // quem está escrevendo nele tem ids de traço que podem colidir com os de lá
+                if !rel.adiados.contains(&id) {
+                    rel.adiados.push(id);
+                }
             }
             Passo::Baixar => {
                 let b = remoto.ler(id, nome)?;

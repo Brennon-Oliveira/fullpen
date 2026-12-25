@@ -117,7 +117,13 @@ impl Servico {
     }
 
     /// Uma rodada. Duas ao mesmo tempo não existem: a segunda volta com o estado de agora.
-    pub fn rodar(&self, store: &Store, cfg: Option<&Config>, agora_ms: u64) -> (Status, Mudou) {
+    pub fn rodar(
+        &self,
+        store: &Store,
+        cfg: Option<&Config>,
+        agora_ms: u64,
+        abertos: &[uuid::Uuid],
+    ) -> (Status, Mudou) {
         let nada = Mudou::default();
         let Some(cfg) = cfg else {
             return (self.definir(Status::Indisponivel), nada);
@@ -129,7 +135,7 @@ impl Servico {
             return (self.status(), nada);
         }
         self.definir(Status::Sincronizando);
-        let r = self.uma_rodada(store, cfg, agora_ms);
+        let r = self.uma_rodada(store, cfg, agora_ms, abertos);
         self.rodando.store(false, Ordering::Release);
         match r {
             Ok(rel) => {
@@ -150,7 +156,13 @@ impl Servico {
         }
     }
 
-    fn uma_rodada(&self, store: &Store, cfg: &Config, agora_ms: u64) -> Result<Relatorio, Status> {
+    fn uma_rodada(
+        &self,
+        store: &Store,
+        cfg: &Config,
+        agora_ms: u64,
+        abertos: &[uuid::Uuid],
+    ) -> Result<Relatorio, Status> {
         let drive = Drive::restaurar(cfg.clone(), self.cofre.clone()).map_err(|e| match e {
             ErroLogin::SemLogin | ErroLogin::Recusado => Status::SemLogin,
             _ => Status::Erro {
@@ -158,11 +170,18 @@ impl Servico {
             },
         })?;
         let mut estado = Estado::ler(store).map_err(|e| Status::Erro { codigo: codigo(&e) })?;
-        let (rel, falhas) = sincronizar(store, &drive, &mut estado, SUFIXO_CONFLITO, agora_ms)
-            .map_err(|e| match codigo(&e).as_str() {
-                "login" => Status::SemLogin,
-                c => Status::Erro { codigo: c.into() },
-            })?;
+        let (rel, falhas) = sincronizar(
+            store,
+            &drive,
+            &mut estado,
+            SUFIXO_CONFLITO,
+            agora_ms,
+            abertos,
+        )
+        .map_err(|e| match codigo(&e).as_str() {
+            "login" => Status::SemLogin,
+            c => Status::Erro { codigo: c.into() },
+        })?;
         // a falha de um caderno não esconde o sucesso dos outros, mas fica à vista
         match falhas.first() {
             Some((_, e)) => Err(Status::Erro { codigo: codigo(e) }),

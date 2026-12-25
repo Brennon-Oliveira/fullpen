@@ -46,7 +46,7 @@ fn lote(id: u32) -> Vec<u8> {
 }
 
 fn rodar(s: &Store, d: &Drive, e: &mut Estado) -> Relatorio {
-    let (rel, falhas) = sincronizar(s, d, e, "(conflito)", 9).unwrap();
+    let (rel, falhas) = sincronizar(s, d, e, "(conflito)", 9, &[]).unwrap();
     assert!(falhas.is_empty(), "{falhas:?}");
     rel
 }
@@ -276,28 +276,28 @@ fn servico_percorre_os_estados() {
     let sv = Servico::novo(cofre.clone());
     assert_eq!(sv.repouso(&store, None), Status::Indisponivel);
     assert_eq!(sv.repouso(&store, Some(&c)), Status::Desligada);
-    assert_eq!(sv.rodar(&store, Some(&c), 5).0, Status::Desligada);
+    assert_eq!(sv.rodar(&store, Some(&c), 5, &[]).0, Status::Desligada);
     definir_ligada(&store, true).unwrap();
-    assert_eq!(sv.rodar(&store, Some(&c), 5).0, Status::SemLogin);
+    assert_eq!(sv.rodar(&store, Some(&c), 5, &[]).0, Status::SemLogin);
     cofre.gravar("rt-ok").unwrap();
     cadernos::criar(&store, "Inventado", Tipo::Infinita, Papel::Liso, 1).unwrap();
-    let (st, mudou) = sv.rodar(&store, Some(&c), 7);
+    let (st, mudou) = sv.rodar(&store, Some(&c), 7, &[]);
     assert_eq!(st, Status::Ocioso { ultima: Some(7) });
     assert!(mudou.subiu >= 1);
     // token revogado: pede login de novo e esquece o guardado
     cofre.gravar("revogado").unwrap();
-    assert_eq!(sv.rodar(&store, Some(&c), 8).0, Status::SemLogin);
+    assert_eq!(sv.rodar(&store, Some(&c), 8, &[]).0, Status::SemLogin);
     assert_eq!(cofre.ler(), None);
     // sem rede
     cofre.gravar("rt-ok").unwrap();
     let mut fora = cfg(&f);
     fora.token_url = "http://127.0.0.1:1/token".into();
     assert_eq!(
-        sv.rodar(&store, Some(&fora), 9).0,
+        sv.rodar(&store, Some(&fora), 9, &[]).0,
         Status::Erro {
             codigo: "rede".into()
         }
     );
     definir_ligada(&store, false).unwrap();
-    assert_eq!(sv.rodar(&store, Some(&c), 10).0, Status::Desligada);
+    assert_eq!(sv.rodar(&store, Some(&c), 10, &[]).0, Status::Desligada);
 }

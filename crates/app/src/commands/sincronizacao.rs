@@ -68,11 +68,25 @@ fn config() -> Option<Config> {
     Config::google(DEV_BUILD)
 }
 
+/// Os cadernos abertos em abas de qualquer janela (a sessão guarda a id de cada um).
+fn abertos(st: &AppState) -> Vec<uuid::Uuid> {
+    st.with_session(|s| {
+        s.workspace
+            .items
+            .iter()
+            .filter_map(|i| uuid::Uuid::parse_str(i.extra.get("caderno")?.as_str()?).ok())
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 /// Uma rodada, avisando as janelas.
 fn rodada(app: &AppHandle) -> Status {
     let (s, st) = (app.state::<Sincronia>(), app.state::<AppState>());
     let _ = app.emit(EVENTO_ESTADO, Status::Sincronizando);
-    let (status, mudou) = s.servico.rodar(&st.store, config().as_ref(), agora_ms());
+    let (status, mudou) = s
+        .servico
+        .rodar(&st.store, config().as_ref(), agora_ms(), &abertos(&st));
     let _ = app.emit(EVENTO_ESTADO, &status);
     if mudou.baixou + mudou.conflitos + mudou.para_lixeira > 0 {
         let _ = app.emit(EVENTO_MUDOU, &mudou);

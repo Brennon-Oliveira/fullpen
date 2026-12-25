@@ -60,7 +60,7 @@ fn caderno(s: &Store, titulo: &str) -> Uuid {
 }
 
 fn rodar(s: &Store, r: &Memoria, e: &mut Estado) -> Relatorio {
-    let (rel, falhas) = sincronizar(s, r, e, "(conflito)", 9).unwrap();
+    let (rel, falhas) = sincronizar(s, r, e, "(conflito)", 9, &[]).unwrap();
     assert!(falhas.is_empty(), "{falhas:?}");
     rel
 }
@@ -173,7 +173,7 @@ fn tinta_invalida_do_remoto_e_recusada() {
         id
     };
     r.gravar(c, "tinta", b"lixo").unwrap();
-    let (rel, falhas) = sincronizar(&sa, &r, &mut Estado::default(), "", 1).unwrap();
+    let (rel, falhas) = sincronizar(&sa, &r, &mut Estado::default(), "", 1, &[]).unwrap();
     assert_eq!(falhas.len(), 1);
     assert_eq!(rel.baixou, 0);
     assert!(cadernos::ler(&sa, c).is_err());
@@ -266,4 +266,26 @@ fn pastas_se_juntam_sem_perder_nenhuma() {
     };
     assert_eq!(nomes(&sa), vec!["Casa", "Faculdade", "Trabalho"]);
     assert_eq!(nomes(&sa), nomes(&sb));
+}
+
+#[test]
+fn caderno_aberto_nao_recebe_mudanca_do_remoto_mas_envia_a_sua() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Aberto");
+    rodar(&sa, &r, &mut ea);
+    rodar(&sb, &r, &mut eb);
+    cadernos::acrescentar_tinta(&sa, id, &lote(2)).unwrap();
+    rodar(&sa, &r, &mut ea);
+    let antes = cadernos::ler_tinta(&sb, id).unwrap();
+    let (rel, _) = sincronizar(&sb, &r, &mut eb, "", 9, &[id]).unwrap();
+    assert_eq!(rel.adiados, vec![id]);
+    assert_eq!(cadernos::ler_tinta(&sb, id).unwrap(), antes);
+    // fechado, chega
+    rodar(&sb, &r, &mut eb);
+    assert_eq!(
+        cadernos::ler_tinta(&sb, id).unwrap(),
+        cadernos::ler_tinta(&sa, id).unwrap()
+    );
 }
