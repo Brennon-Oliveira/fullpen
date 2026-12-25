@@ -8,11 +8,12 @@ import { showToast } from "./toast";
 /**
  * O formulário público de bugs e sugestões (respostas vão para uma planilha do Drive). Os campos
  * são preenchidos pelo link; os `entry.*` vêm de "Obter link pré-preenchido" do próprio formulário.
- * Vazio enquanto o formulário não existe: o botão avisa em vez de abrir um link quebrado.
+ * Se algum valor ficar vazio, o botão avisa em vez de abrir um link quebrado.
  */
-const FORM: string = "";
-const FIELD_TYPE: string = ""; // "Tipo"
-const FIELD_VERSION: string = ""; // "Versão ou dispositivo"
+const FORM: string =
+  "https://docs.google.com/forms/d/e/1FAIpQLSfhRCMr75R-CggX1ZeMhKIpcf3_N_agBwhAqylk-4j0vp_sNQ/viewform";
+const FIELD_TYPE: string = "entry.1038613989"; // "Tipo"
+const FIELD_VERSION: string = "entry.50479888"; // "Versão ou dispositivo"
 
 /** O texto tem de ser igual ao da opção no formulário, senão ela não vem marcada. */
 export type FeedbackType = "Bug" | "Sugestão de recurso";
