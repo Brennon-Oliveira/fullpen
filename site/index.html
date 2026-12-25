@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fullpen: cadernos de escrita à mão para Windows</title>
+<meta name="description" content="Cadernos para caneta no Windows, com tela infinita, pressão que muda o traço e anotação de PDF. Um projeto BranaOS Labs.">
+<link rel="canonical" href="https://fullpen.branaos.com.br/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fullpen: o traço sai onde a caneta está">
+<meta property="og:description" content="Cadernos para caneta no Windows, com tela infinita, pressão que muda o traço e anotação de PDF.">
+<meta property="og:url" content="https://fullpen.branaos.com.br/">
+<meta name="theme-color" content="#0e0f14">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="v-site">
+<div class="paper">
+<div class="site-nav"><div class="wrap">
+  <a class="brand" href="#topo" aria-label="Fullpen">
+    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26 L10 14 L22 3 L29 10 L18 22 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 14 L18 22" stroke="currentColor" stroke-width="1.8"/><path d="M22 3 L18 22" stroke="currentColor" stroke-width="1" opacity=".5"/><circle cx="6" cy="26" r="2.6" fill="var(--accent)"/></svg>
+    Fullpen
+  </a>
+  <nav class="nav-links" aria-label="Seções">
+    <a href="#v-tela">Tela infinita</a><a href="#v-caneta">Caneta</a><a href="#v-maos">Gestos</a><a href="#v-pdf">PDF</a><a href="#v-garantia">Segurança dos dados</a><a href="#v-faq">Dúvidas</a>
+  </nav>
+  <a class="btn primary" href="#v-baixar" style="min-height:42px;padding:0 16px">Baixar</a>
+</div></div>
+
+<section class="hero" id="topo">
+  <div class="facets" id="facets" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div>
+      <span class="label">BranaOS Labs · cadernos de escrita à mão</span>
+      <h1>O traço sai onde a caneta <span class="u">está.<svg viewBox="0 0 200 20" preserveAspectRatio="none"><path d="M3 12 C 40 4, 80 16, 120 9 S 180 7, 197 11"/></svg></span></h1>
+      <p class="lead">Cadernos para caneta no Windows. A folha pode ser uma página, uma rolagem sem fim ou uma tela livre, e o PDF que você precisa marcar abre como um caderno.</p>
+      <div class="cta">
+        <a class="btn primary" href="#v-baixar">Baixar para Windows <small>em breve</small></a>
+        <a class="btn" href="#v-tela">Ver como funciona</a>
+      </div>
+    </div>
+    <div class="pad" id="pad">
+      <div class="pad-bar"><span class="dots"><i></i><i></i><i></i></span><span>caderno de teste</span><button id="padUndo" type="button">desfazer</button><button id="padClear" type="button">limpar</button></div>
+      <canvas id="padCv" aria-label="Área para rabiscar com mouse, dedo ou caneta"></canvas>
+      <span class="tip" id="padTip"></span>
+      <div class="hint" id="padHint">Escreva ou desenhe aqui. Pare a mão no fim de um círculo ou de uma reta.</div>
+    </div>
+  </div>
+</section>
+</div>
+
+<section class="s" id="v-tela"><div class="wrap">
+  <span class="label rv">Tela infinita</span>
+  <h2 class="rv" style="--i:1">Uma folha que não acaba antes da sua ideia.</h2>
+  <p class="intro rv" style="--i:2">Arraste para andar pela mesa. Use os botões para aproximar. No Fullpen a tinta é redesenhada a cada zoom, por isso a letra pequena continua nítida de perto.</p>
+  <div class="rv" style="--i:3;margin-top:40px;position:relative">
+    <div class="cam paper" id="cam" aria-label="Tela infinita de exemplo. Arraste para mover.">
+      <div class="zoomnum" id="zn">100%</div>
+      <div class="world" id="world">
+        <svg viewBox="0 0 1600 1000" aria-hidden="true">
+          <rect class="hl" x="152" y="150" width="300" height="46" rx="6"/>
+          <text x="160" y="186">Memória de longo prazo</text>
+          <path class="st" d="M150 210 C 260 222, 380 214, 458 206"/>
+          <path class="st" d="M300 230 C 300 300, 420 330, 520 360"/>
+          <text x="470" y="400">sono ajuda a fixar</text>
+          <path class="st" d="M470 412 L690 412"/>
+          <path class="st" d="M700 400 l16 12 -16 12"/>
+          <circle class="st" cx="900" cy="410" r="90"/>
+          <text x="846" y="418">revisar</text>
+          <text x="846" y="452">quinta</text>
+          <path class="st" d="M990 410 C 1100 330, 1200 330, 1280 280"/>
+          <rect class="st" x="1260" y="230" width="250" height="110" rx="8"/>
+          <text x="1290" y="296">prova dia 14</text>
+          <path class="st" d="M200 560 q40 -50 80 0 t80 0 t80 0 t80 0"/>
+          <text x="200" y="640">exercícios 3 a 9</text>
+          <path class="st" d="M200 656 L 440 656 M 200 668 L 400 668"/>
+          <text x="1000" y="760">dúvida: slide 22?</text>
+          <path class="st" d="M1000 774 C 1100 800, 1180 800, 1240 760"/>
+          <path class="st" d="M1236 746 l10 16 -18 6"/>
+        </svg>
+      </div>
+      <div class="cam-ctl"><button id="zIn" aria-label="Aproximar">+</button><button id="zOut" aria-label="Afastar">−</button><button id="zFit" aria-label="Ver tudo" style="font-size:12px">tudo</button></div>
+      <div class="mini" aria-hidden="true"><b></b><i id="miniV"></i></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="s" id="v-caneta"><div class="wrap">
+  <span class="label rv">Caneta</span>
+  <h2 class="rv" style="--i:1">Aperte mais, o traço engorda.</h2>
+  <div class="split">
+    <div>
+      <p class="intro rv" style="--i:2">A pressão que chega da caneta passa por um filtro que tira o tremor quando você escreve devagar e quase não mexe quando escreve rápido. Cada caneta guarda o quanto a força muda o traço.</p>
+      <div class="ctl rv" style="--i:3;margin-top:36px">
+        <label for="rSize"><span>tamanho <output id="oSize">40</output></span><input id="rSize" type="range" min="1" max="100" value="40"></label>
+        <label for="rPress"><span>efeito da pressão <output id="oPress">50</output></span><input id="rPress" type="range" min="0" max="100" value="50"></label>
+      </div>
+    </div>
+    <div class="card rv" style="--i:2">
+      <canvas id="penCv" aria-label="Traço de exemplo que muda com os controles"></canvas>
+      <div class="legend"><span>leve</span><span>pressão ao longo do traço</span><span>forte</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="s" id="v-maos"><div class="wrap" id="gestos">
+  <span class="label rv">Gestos</span>
+  <h2 class="rv" style="--i:1">A caneta corrige o que a mão errou.</h2>
+  <p class="intro rv" style="--i:2">Três atalhos de quem escreve muito. Cada um vale como uma edição só, então um desfazer devolve o que você tinha feito.</p>
+  <div class="trio">
+    <article class="card rv g g1" style="--i:1">
+      <div class="stage"><svg viewBox="0 0 300 210" aria-hidden="true">
+        <circle class="ring" cx="150" cy="105" r="6"/>
+        <path class="ink wob" d="M150 40 C 205 36, 238 78, 232 112 C 226 152, 170 172, 128 160 C 82 148, 62 104, 84 72 C 100 50, 130 44, 150 52"/>
+        <ellipse class="ink perf" cx="150" cy="105" rx="82" ry="64"/>
+        <circle class="acc" cx="150" cy="52" r="5"/>
+      </svg></div>
+      <div class="txt"><h3>Segure parada e a forma se ajeita</h3><p>Reta, polígono de até seis lados ou elipse, depois de 450 ms com a caneta imóvel. O que não parece com nada fica como você escreveu.</p></div>
+    </article>
+    <article class="card rv g g2" style="--i:2">
+      <div class="stage"><svg viewBox="0 0 300 210" aria-hidden="true">
+        <path class="ink line" d="M30 105 C 90 60, 150 150, 270 90"/>
+        <g class="gapg"><path class="gap" d="M60 70 L240 140"/></g>
+        <circle class="er" cx="150" cy="105" r="18" style="transform:translate(0,0)"/>
+      </svg></div>
+      <div class="txt"><h3>A borracha apaga o trecho, não o traço</h3><p>Só o pedaço por onde ela passa some. As pontas que sobram continuam a ser traços comuns, com cor e ordem de antes.</p></div>
+    </article>
+    <article class="card rv g g3" style="--i:3">
+      <div class="stage"><svg viewBox="0 0 300 210" aria-hidden="true">
+        <text class="word" x="62" y="122">engano</text>
+        <path class="ink scr" d="M50 130 L250 96 L56 112 L252 120 L58 98 L248 140 L60 125 L246 108"/>
+      </svg></div>
+      <div class="txt"><h3>Rabiscar por cima apaga</h3><p>Vai e volta quatro vezes, com as passadas juntas, e a palavra sai. Cruzar marca-texto não conta, porque escrever sobre ele é o uso normal.</p></div>
+    </article>
+  </div>
+</div></section>
+
+<section class="s" id="v-pdf"><div class="wrap">
+  <span class="label rv">PDF e importação</span>
+  <h2 class="rv" style="--i:1">O PDF vira caderno. O original fica como veio.</h2>
+  <div class="split flip">
+    <div class="pdfbox rv" id="pdfbox" style="--i:2;position:relative">
+      <div class="page" aria-label="Página de PDF de exemplo, anotada">
+        <h4>3. Revisão espaçada</h4>
+        <div class="ln" style="width:92%"></div><div class="ln" style="width:97%"></div><div class="ln" style="width:70%"></div>
+        <div class="hlb" style="top:98px"></div>
+        <div class="ln" style="width:95%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:94%"></div><div class="ln" style="width:60%"></div>
+        <div class="ln" style="width:96%;margin-top:22px"></div><div class="ln" style="width:91%"></div><div class="ln" style="width:42%"></div>
+        <svg viewBox="0 0 100 130" preserveAspectRatio="none" aria-hidden="true"><path d="M70 40 C 80 36, 90 46, 84 58" vector-effect="non-scaling-stroke"/><path d="M40 112 C 55 104, 70 118, 90 108" vector-effect="non-scaling-stroke"/></svg>
+        <span class="note" style="left:36px;bottom:36px">cai na prova!</span>
+      </div>
+      <div class="card conv">
+        <span class="label">Escrita em texto</span>
+        <div class="hand-box" id="hbox"><div class="lasso"></div>
+          <div class="a">reunião com a Marta quinta, levar o contrato revisado</div>
+          <div class="b">Reunião com a Marta na quinta. Levar o contrato revisado.</div>
+        </div>
+        <button class="btn" id="conv" type="button" style="min-height:44px;align-self:flex-start">Converter seleção em texto</button>
+        <p class="def" style="font-size:13px">Exemplo ilustrativo. A conversão e a pesquisa leem a escrita no seu computador.</p>
+      </div>
+    </div>
+    <div>
+      <p class="intro rv" style="--i:2">Abra um PDF e escreva por cima, página por página. O caderno guarda uma cópia, então o arquivo que você recebeu nunca é tocado.</p>
+      <div class="rv" style="--i:3;margin-top:28px;display:grid;gap:18px">
+        <div><h3 style="font-size:18px">Pesquisa na escrita à mão</h3><p class="def">Procure uma palavra em todos os cadernos, em qualquer pasta, e veja onde cada resultado está.</p></div>
+        <div><h3 style="font-size:18px">Exportar</h3><p class="def">PDF ou imagem, da folha inteira ou da tela infinita em volta do que você escreveu.</p></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="s" id="v-formas"><div class="wrap">
+  <span class="label rv">Tipos de caderno</span>
+  <h2 class="rv" style="--i:1">Escolha o formato da folha na hora de criar.</h2>
+  <div class="split">
+    <div>
+      <div class="seg rv" id="nbTabs" style="--i:2;width:max-content;max-width:100%;flex-wrap:wrap">
+        <button data-m="folhas" aria-pressed="true">Folhas</button><button data-m="rolagem" aria-pressed="false">Rolagem</button><button data-m="infinita" aria-pressed="false">Infinita</button>
+      </div>
+      <p class="nb-desc" id="nbDesc"></p>
+      <p class="def rv" style="--i:3;margin-top:8px">Organize tudo em pastas. Mover um caderno de pasta não mexe em nada no disco.</p>
+    </div>
+    <div class="nb-stage rv paper" id="nbStage" data-m="folhas" style="--i:2"><div class="infinite paper"></div></div>
+  </div>
+</div></section>
+
+<section class="s" id="v-garantia"><div class="wrap">
+  <span class="label rv">Segurança dos dados</span>
+  <h2 class="rv" style="--i:1">Cada traço é gravado enquanto você escreve.</h2>
+  <p class="intro rv" style="--i:2">Se o computador cair no meio de uma frase, você perde no máximo o último pedaço. O resto do caderno abre normalmente.</p>
+  <div class="fichas">
+    <div class="card rv" style="--i:1"><div class="label" style="margin-bottom:14px">diário · exemplo ao vivo</div><div class="logbox" id="log"></div></div>
+    <div class="ficha rv" style="--i:2">
+      <div class="row"><span class="k">gravação</span><span>Diário só com acréscimos. Cada registro leva tamanho e CRC.</span></div>
+      <div class="row"><span class="k">se algo quebrar</span><span>A leitura para no primeiro registro inválido e guarda o arquivo defeituoso ao lado.</span></div>
+      <div class="row"><span class="k">PDF</span><span>O caderno guarda uma cópia. O original nunca é gravado.</span></div>
+      <div class="row"><span class="k">lixeira</span><span>Excluir move o caderno. O app apaga de vez depois de 30 dias.</span></div>
+      <div class="row"><span class="k">onde ficam</span><span>Uma pasta por caderno, no seu computador.</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="s" id="v-baixar"><div class="wrap final">
+  <span class="label rv">Baixar</span>
+  <h2 class="rv" style="--i:1">Abra um caderno e escreva.</h2>
+  <p class="intro rv" style="--i:2">O Fullpen roda no Windows. Instalação sem administrador e atualização avisada por um botão na barra, sem interromper o que você está fazendo. O instalador sai em breve.</p>
+  <div class="cta rv" style="--i:3">
+    <span class="btn primary" aria-disabled="true" style="cursor:default">Baixar para Windows <small>em breve</small></span>
+    <a class="btn" href="#v-faq">Ler as dúvidas</a>
+  </div>
+</div></section>
+
+<section class="s" id="v-faq"><div class="wrap">
+  <span class="label rv">Dúvidas</span>
+  <h2 class="rv" style="--i:1">O que costumam perguntar.</h2>
+  <div class="faq rv" style="--i:2">
+    <details><summary>Funciona no Mac, no Linux ou no celular?</summary><div class="ans">Hoje só no Windows. O leitor de PDF usa o que o próprio sistema já tem.</div></details>
+    <details><summary>Preciso de caneta?</summary><div class="ans">A caneta dá o melhor resultado, com pressão. Com o dedo, o toque move a tela; ligue "Desenhar com o dedo" para escrever com ele.</div></details>
+    <details><summary>Onde ficam meus cadernos?</summary><div class="ans">Numa pasta do seu computador, um diretório por caderno. Você pode excluir e recuperar da lixeira por 30 dias.</div></details>
+  </div>
+</div></section>
+
+<footer class="site"><div class="wrap">
+  <span>Fullpen · um projeto <strong style="color:var(--ink)">BranaOS Labs</strong></span>
+  <span class="mono">contato@branaos.com.br · @branaos</span>
+</div></footer>
+</main>
+<script src="script.js"></script>
+</body>
+</html>
