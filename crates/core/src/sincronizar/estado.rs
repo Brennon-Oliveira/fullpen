@@ -72,6 +72,18 @@ impl Estado {
         self.cadernos.get(&id)?.get(nome)
     }
 
+    pub fn ids(&self) -> Vec<Uuid> {
+        self.cadernos.keys().copied().collect()
+    }
+
+    pub fn arquivos(&self, id: Uuid) -> Option<&BTreeMap<String, Base>> {
+        self.cadernos.get(&id)
+    }
+
+    pub fn esquecer(&mut self, id: Uuid) {
+        self.cadernos.remove(&id);
+    }
+
     pub fn definir(&mut self, id: Uuid, nome: &str, base: Base) {
         self.cadernos
             .entry(id)

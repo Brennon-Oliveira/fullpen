@@ -16,6 +16,7 @@ pub use estado::{Base, Estado};
 use crate::atomic::write_atomic;
 use crate::cadernos::{self, Caderno, VERSAO_ATUAL};
 use crate::error::{Error, IoContext, Result};
+use crate::pastas;
 use crate::store::Store;
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -28,7 +29,13 @@ pub trait Remoto {
     fn ler(&self, id: Uuid, nome: &str) -> Result<Vec<u8>>;
     /// Cria ou substitui o arquivo e devolve a `rev` nova.
     fn gravar(&self, id: Uuid, nome: &str, bytes: &[u8]) -> Result<String>;
+    /// Manda o caderno para a lixeira do remoto (recuperável lá). Nunca apaga de vez.
+    fn excluir(&self, id: Uuid) -> Result<()>;
 }
+
+/// As pastas da biblioteca viajam como um "caderno" de id nula, com o arquivo `pastas.json`.
+pub const ID_PASTAS: Uuid = Uuid::nil();
+const ARQ_PASTAS: &str = "pastas.json";
 
 /// O que uma rodada fez. Contagens e ids, nunca texto para o usuário.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -39,6 +46,10 @@ pub struct Relatorio {
     pub conflitos: Vec<(Uuid, Uuid)>,
     /// Cadernos gravados por uma versão mais nova do app: não são tocados.
     pub versao_nova: Vec<Uuid>,
+    /// Cadernos que a pessoa excluiu no outro aparelho e foram para a lixeira daqui.
+    pub para_lixeira: Vec<Uuid>,
+    /// Cadernos excluídos aqui e mandados à lixeira do remoto.
+    pub excluidos_no_remoto: Vec<Uuid>,
 }
 
 /// Identifica o conteúdo de um arquivo local: FNV-1a de 64 bits e tamanho. Não serve crc32: o diário
@@ -134,15 +145,59 @@ pub fn sincronizar(
 ) -> Result<(Relatorio, Vec<(Uuid, Error)>)> {
     let mut rel = Relatorio::default();
     let mut falhas = Vec::new();
-    let mut fila: Vec<Uuid> = {
-        let mut ids: Vec<Uuid> = cadernos::listar(store)?.into_iter().map(|c| c.id).collect();
-        for id in remoto.listar()?.keys() {
-            if !ids.contains(id) {
-                ids.push(*id);
-            }
+    let locais: Vec<Uuid> = cadernos::listar(store)?.into_iter().map(|c| c.id).collect();
+    let remotos = remoto.listar()?;
+    let mut tratados = Vec::new();
+    for id in estado.ids() {
+        if id == ID_PASTAS {
+            continue;
         }
-        ids
-    };
+        match (locais.contains(&id), remotos.get(&id)) {
+            (false, None) => estado.esquecer(id),
+            (false, Some(revs))
+                if igual_a_base(
+                    estado,
+                    id,
+                    revs.iter().map(|(n, r)| (n.as_str(), r.as_str())),
+                    true,
+                ) =>
+            {
+                remoto.excluir(id)?;
+                estado.esquecer(id);
+                rel.excluidos_no_remoto.push(id);
+                tratados.push(id);
+            }
+            (true, None) => {
+                let mut locais_h = Vec::new();
+                for n in nomes_locais(store, id)? {
+                    let b = ler_local(store, id, &n)?.unwrap_or_default();
+                    locais_h.push((n, hash(&b)));
+                }
+                let intacto = igual_a_base(
+                    estado,
+                    id,
+                    locais_h.iter().map(|(n, h)| (n.as_str(), h.as_str())),
+                    false,
+                );
+                if intacto {
+                    cadernos::excluir(store, id, agora_ms)?;
+                    estado.esquecer(id);
+                    rel.para_lixeira.push(id);
+                    tratados.push(id);
+                }
+            }
+            _ => {}
+        }
+    }
+    estado.gravar(store)?;
+    pastas_do_motor(store, remoto, estado, &mut rel)?;
+    let mut fila: Vec<Uuid> = locais;
+    for id in remotos.keys() {
+        if !fila.contains(id) && *id != ID_PASTAS {
+            fila.push(*id);
+        }
+    }
+    fila.retain(|i| !tratados.contains(i));
     let mut i = 0;
     while i < fila.len() {
         let id = fila[i];
@@ -284,4 +339,79 @@ fn copiar_do_remoto(
         return Err(e);
     }
     Ok(novo)
+}
+
+/// Os arquivos de agora são exatamente os da última sincronização, sem nenhum a mais, a menos ou
+/// mudado: só então uma exclusão do outro lado pode ser seguida sem perder trabalho.
+fn igual_a_base<'a>(
+    estado: &Estado,
+    id: Uuid,
+    atuais: impl Iterator<Item = (&'a str, &'a str)>,
+    remoto: bool,
+) -> bool {
+    let Some(base) = estado.arquivos(id) else {
+        return false;
+    };
+    let atuais: BTreeMap<&str, &str> = atuais.filter(|(n, _)| sincronizavel(n)).collect();
+    atuais.len() == base.len()
+        && base.iter().all(|(n, b)| {
+            atuais
+                .get(n.as_str())
+                .is_some_and(|v| *v == if remoto { &b.remoto } else { &b.local })
+        })
+}
+
+/// `pastas.json`: igual aos cadernos, mas um conflito não vira cópia: as duas listas se juntam.
+fn pastas_do_motor(
+    store: &Store,
+    remoto: &dyn Remoto,
+    estado: &mut Estado,
+    rel: &mut Relatorio,
+) -> Result<()> {
+    let local = pastas::ler(store)?;
+    let bytes_l = if local == pastas::Pastas::default() {
+        None
+    } else {
+        Some(serde_json::to_vec_pretty(&local)?)
+    };
+    let rev_r = remoto
+        .listar()?
+        .remove(&ID_PASTAS)
+        .and_then(|mut f| f.remove(ARQ_PASTAS));
+    let hash_l = bytes_l.as_deref().map(hash);
+    let base = estado.base(ID_PASTAS, ARQ_PASTAS).cloned();
+    let baixar = |rev: &str| -> Result<pastas::Pastas> {
+        let _ = rev;
+        Ok(serde_json::from_slice(&remoto.ler(ID_PASTAS, ARQ_PASTAS)?)?)
+    };
+    let subir = |p: &pastas::Pastas, estado: &mut Estado, rel: &mut Relatorio| -> Result<()> {
+        let b = serde_json::to_vec_pretty(p)?;
+        let rev = remoto.gravar(ID_PASTAS, ARQ_PASTAS, &b)?;
+        estado.definir(ID_PASTAS, ARQ_PASTAS, Base::nova(hash(&b), &rev));
+        rel.subiu += 1;
+        Ok(())
+    };
+    match decidir(hash_l.as_deref(), rev_r.as_deref(), base.as_ref()) {
+        Passo::Nada => {}
+        Passo::Subir => subir(&local, estado, rel)?,
+        Passo::Baixar => {
+            let r = baixar(rev_r.as_deref().unwrap_or_default())?;
+            pastas::gravar(store, &r)?;
+            estado.definir(
+                ID_PASTAS,
+                ARQ_PASTAS,
+                Base::nova(
+                    hash(&serde_json::to_vec_pretty(&r)?),
+                    rev_r.as_deref().unwrap_or_default(),
+                ),
+            );
+            rel.baixou += 1;
+        }
+        Passo::Conflito => {
+            let junto = local.unir(&baixar(rev_r.as_deref().unwrap_or_default())?);
+            pastas::gravar(store, &junto)?;
+            subir(&junto, estado, rel)?;
+        }
+    }
+    Ok(())
 }

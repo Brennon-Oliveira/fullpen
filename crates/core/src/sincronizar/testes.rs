@@ -1,5 +1,6 @@
 use super::*;
 use crate::cadernos::{Papel, Tipo};
+use crate::pastas;
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -29,6 +30,10 @@ impl Remoto for Memoria {
             .or_default()
             .insert(nome.into(), bytes.to_vec());
         Ok(hash(bytes))
+    }
+    fn excluir(&self, id: Uuid) -> Result<()> {
+        self.0.borrow_mut().remove(&id);
+        Ok(())
     }
 }
 
@@ -181,4 +186,84 @@ fn hash_distingue_diarios_de_mesmo_tamanho() {
         hash(&[crate::tinta::MAGICO.as_slice(), &lote(2)].concat()),
         hash(&[crate::tinta::MAGICO.as_slice(), &lote(3)].concat())
     );
+}
+
+#[test]
+fn excluir_num_aparelho_manda_para_a_lixeira_do_outro() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Rascunho");
+    rodar(&sa, &r, &mut ea);
+    rodar(&sb, &r, &mut eb);
+    cadernos::excluir(&sa, id, 5).unwrap();
+    let rel = rodar(&sa, &r, &mut ea);
+    assert_eq!(rel.excluidos_no_remoto, vec![id]);
+    assert!(!r.listar().unwrap().contains_key(&id));
+    let rel = rodar(&sb, &r, &mut eb);
+    assert_eq!(rel.para_lixeira, vec![id]);
+    assert!(cadernos::ler(&sb, id).is_err());
+    // foi para a lixeira daqui: dá para restaurar
+    assert!(cadernos::restaurar(&sb, id).is_ok());
+}
+
+#[test]
+fn exclusao_no_remoto_nao_apaga_o_que_mudou_aqui() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Importante");
+    rodar(&sa, &r, &mut ea);
+    rodar(&sb, &r, &mut eb);
+    cadernos::excluir(&sa, id, 5).unwrap();
+    rodar(&sa, &r, &mut ea);
+    cadernos::acrescentar_tinta(&sb, id, &lote(7)).unwrap();
+    let rel = rodar(&sb, &r, &mut eb);
+    assert!(rel.para_lixeira.is_empty());
+    assert!(r.listar().unwrap().contains_key(&id), "voltou ao remoto");
+    assert!(cadernos::ler(&sb, id).is_ok());
+}
+
+#[test]
+fn exclusao_aqui_nao_vale_se_o_outro_lado_mudou() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Importante");
+    rodar(&sa, &r, &mut ea);
+    rodar(&sb, &r, &mut eb);
+    cadernos::acrescentar_tinta(&sb, id, &lote(7)).unwrap();
+    rodar(&sb, &r, &mut eb);
+    cadernos::excluir(&sa, id, 5).unwrap();
+    let rel = rodar(&sa, &r, &mut ea);
+    assert!(rel.excluidos_no_remoto.is_empty());
+    assert!(cadernos::ler(&sa, id).is_ok(), "o caderno volta");
+}
+
+#[test]
+fn pastas_se_juntam_sem_perder_nenhuma() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Memoria::default(), Estado::default(), Estado::default());
+    pastas::criar(&sa, "Faculdade", None).unwrap();
+    rodar(&sa, &r, &mut ea);
+    rodar(&sb, &r, &mut eb);
+    assert_eq!(pastas::ler(&sb).unwrap().itens.len(), 1);
+    pastas::criar(&sa, "Casa", None).unwrap();
+    pastas::criar(&sb, "Trabalho", None).unwrap();
+    rodar(&sa, &r, &mut ea);
+    rodar(&sb, &r, &mut eb);
+    rodar(&sa, &r, &mut ea);
+    let nomes = |s: &Store| {
+        let mut n: Vec<String> = pastas::ler(s)
+            .unwrap()
+            .itens
+            .into_iter()
+            .map(|p| p.nome)
+            .collect();
+        n.sort();
+        n
+    };
+    assert_eq!(nomes(&sa), vec!["Casa", "Faculdade", "Trabalho"]);
+    assert_eq!(nomes(&sa), nomes(&sb));
 }
