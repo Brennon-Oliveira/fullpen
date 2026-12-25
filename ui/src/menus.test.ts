@@ -8,6 +8,7 @@ import { registerAtualizacaoCommands } from "./atualizacao";
 import { registerCadernosCommands } from "./cadernos/comandos";
 import { findShortcutConflicts, getCommand } from "./commands";
 import { registerBaseCommands } from "./commands-base";
+import { registerFeedbackCommands } from "./feedback";
 import { type MenuSpec, referencedCommands, resolveMenu } from "./menubar";
 import { topMenus } from "./menus";
 import type { MenuItem } from "./popup";
@@ -19,6 +20,7 @@ describe("menus e comandos base", () => {
   beforeAll(() => {
     registerBaseCommands();
     registerAtualizacaoCommands();
+    registerFeedbackCommands();
     registerCadernosCommands(() => null);
   });
 

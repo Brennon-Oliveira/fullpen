@@ -161,6 +161,8 @@ const callBytes = (cmd: string, corpo: Uint8Array) => call<void>(cmd, corpo as u
 export const api = {
   /** Abre um endereço no navegador padrão (só esquemas permitidos pelo Rust). */
   openUrl: (url: string) => call<void>("open_url", { url }),
+  /** Versão do app (a de `[workspace.package]`). */
+  appVersion: () => call<string>("app_version"),
   /** Verdadeiro no build de desenvolvimento (ver `dev-mark.ts`). */
   isDevBuild: () => call<boolean>("is_dev_build"),
 

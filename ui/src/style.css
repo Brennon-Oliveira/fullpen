@@ -197,6 +197,24 @@ kbd {
 .menubtn.open {
   background: var(--tab);
 }
+.feedbackbtn {
+  margin-left: auto;
+}
+.updatebtn {
+  margin: 2px 4px 2px auto;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 12px;
+}
+.updatebtn:hover {
+  background: var(--accent);
+  filter: brightness(1.12);
+}
+.updatebtn + .feedbackbtn {
+  margin-left: 0;
+}
 .menu {
   position: fixed;
   z-index: 100;
