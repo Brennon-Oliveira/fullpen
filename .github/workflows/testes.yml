@@ -1,0 +1,73 @@
+name: Testes
+
+# Roda em todo PR e em todo push na main: a mesclagem acontece com os testes, mas sem gerar versão.
+# A versão só sai quando a versão do Cargo.toml sobe na main (versao.yml), que chama este mesmo
+# arquivo antes de compilar. O Fullpen é um app de Windows: o Rust roda no runner de Windows.
+
+on:
+  pull_request:
+    paths-ignore: [docs/**]
+  push:
+    branches: [main]
+    paths-ignore: [docs/**]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  interface:
+    name: Interface (tsc, biome, vitest, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm --dir ui install --frozen-lockfile
+      - run: pnpm --dir ui run typecheck
+      - run: pnpm --dir ui run lint
+      - run: pnpm --dir ui run test
+      - run: pnpm --dir ui run build
+
+  rust:
+    name: Rust (core e app), scripts e licenças
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: testes
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm --dir ui install --frozen-lockfile
+      # o app embute ui/dist (frontendDist): sem ele o crate do app não compila
+      - name: UI para o app
+        run: pnpm --dir ui run build
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: Testes dos scripts
+        shell: bash
+        run: node --test 'scripts/**/*.test.mjs'
+      - name: Licenças em dia
+        run: node scripts/gerar-licencas.mjs --check

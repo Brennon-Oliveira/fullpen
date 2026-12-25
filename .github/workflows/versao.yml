@@ -1,0 +1,210 @@
+name: Versão
+
+# Gera e publica uma versão quando a `version` de [workspace.package] do Cargo.toml raiz sobe na main
+# (push na main que mexe no Cargo.toml). Se a versão já tem a tag vX.Y.Z, não há versão nova e nada
+# roda além da conferência. Também dá para disparar à mão (Actions > Versão > Run workflow, ou
+# `gh workflow run versao.yml --ref main`), por exemplo depois de corrigir um secret.
+# A tag vX.Y.Z é criada pelo próprio Action no commit publicado, logo antes de publicar.
+# Faz o mesmo que `node scripts/release.mjs` na máquina do mantenedor: confere, roda os testes
+# (testes.yml), compila o instalador de Windows, assina a atualização e publica o release em
+# Brennon-Oliveira/fullpen-releases, com o latest.json. Nada é publicado se qualquer etapa falhar.
+#
+# Secrets (Settings > Secrets and variables > Actions > Repository secrets):
+#   TAURI_SIGNING_PRIVATE_KEY           conteúdo de ~/.tauri/fullpen.key (a mesma chave de sempre)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  senha da chave; a atual não tem senha, então pode ficar sem
+#   FULLPEN_RELEASES_TOKEN              token fine-grained só do fullpen-releases, Contents: Read and write
+
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versao
+  cancel-in-progress: false
+
+env:
+  RELEASES_REPO: Brennon-Oliveira/fullpen-releases
+
+jobs:
+  conferir:
+    name: Conferir versão e secrets
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.versao.outputs.version }}
+      publicar: ${{ steps.versao.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Versão nova no Cargo.toml
+        id: versao
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A versão só sai da main (este run é de $GITHUB_REF_NAME)."
+            exit 1
+          fi
+          version=$(awk '/^\[/ { dentro = ($0 == "[workspace.package]") } dentro && /^version *= *"/ { gsub(/^version *= *"|".*$/, ""); print; exit }' Cargo.toml)
+          if [ -z "$version" ]; then
+            echo "::error::Não achei a versão em [workspace.package] do Cargo.toml."
+            exit 1
+          fi
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::notice::A $version já tem a tag $tag: não há versão nova para publicar."
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! awk -v v="$version" '$1 == "##" && $2 == v { achou = 1 } END { exit !achou }' crates/app/CHANGELOG.md; then
+            echo "::error::O crates/app/CHANGELOG.md não tem a seção \"## $version\". Escreva as notas (release-notes.md e CHANGELOG.md) na PR da versão."
+            exit 1
+          fi
+          if [ -z "$(tr -d '[:space:]' < crates/app/release-notes.md)" ]; then
+            echo "::error::crates/app/release-notes.md está vazio."
+            exit 1
+          fi
+          echo "publicar=true" >> "$GITHUB_OUTPUT"
+      - name: Secrets configurados
+        if: steps.versao.outputs.publicar == 'true'
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TOKEN: ${{ secrets.FULLPEN_RELEASES_TOKEN }}
+        run: |
+          falta=
+          [ -n "$KEY" ] || falta="$falta TAURI_SIGNING_PRIVATE_KEY"
+          [ -n "$TOKEN" ] || falta="$falta FULLPEN_RELEASES_TOKEN"
+          if [ -n "$falta" ]; then
+            echo "::error::Faltam os secrets:$falta (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - name: Versão nova e ainda não publicada
+        if: steps.versao.outputs.publicar == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FULLPEN_RELEASES_TOKEN }}
+          TAG: ${{ steps.versao.outputs.tag }}
+        run: |
+          if ! gh release list -R "$RELEASES_REPO" --limit 1 >/dev/null; then
+            echo "::error::O FULLPEN_RELEASES_TOKEN não consegue ler $RELEASES_REPO (expirado ou sem acesso ao repositório)."
+            exit 1
+          fi
+          if gh release view "$TAG" -R "$RELEASES_REPO" >/dev/null 2>&1; then
+            echo "::error::$TAG já foi publicada em $RELEASES_REPO."
+            exit 1
+          fi
+          atual=$(gh release view -R "$RELEASES_REPO" --json tagName -q .tagName 2>/dev/null || true)
+          if [ -n "$atual" ] && [ "$(printf '%s\n%s\n' "${atual#v}" "${TAG#v}" | sort -V | tail -1)" != "${TAG#v}" ]; then
+            echo "::error::$TAG não é maior que a versão publicada ($atual): o atualizador só oferece versão maior."
+            exit 1
+          fi
+          echo "versão anterior: ${atual:-nenhuma}; nova: $TAG"
+
+  testes:
+    needs: conferir
+    if: needs.conferir.outputs.publicar == 'true'
+    uses: ./.github/workflows/testes.yml
+
+  windows:
+    name: Instalador de Windows
+    needs: [conferir, testes]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.conferir.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: versao-windows
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm --dir ui install --frozen-lockfile
+      # o CLI do Tauri vem do cargo (a UI não o tem como dependência); o rust-cache guarda o ~/.cargo/bin
+      - name: CLI do Tauri
+        run: cargo install tauri-cli --version "^2" --locked
+      # roda em crates/app como o `cargo tauri build` local; o beforeBuildCommand compila a UI.
+      # Sem TAURI_CONFIG: é o build de produção.
+      - name: Compilar e assinar
+        shell: bash
+        working-directory: crates/app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: cargo tauri build --bundles nsis
+      - name: Conferir saída
+        shell: bash
+        run: |
+          d=target/release/bundle/nsis
+          ls -l "$d"
+          [ -f "$d/Fullpen_${VERSION}_x64-setup.exe" ] && [ -f "$d/Fullpen_${VERSION}_x64-setup.exe.sig" ] || { echo "::error::faltou o instalador ou o .sig"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            target/release/bundle/nsis/Fullpen_${{ env.VERSION }}_x64-setup.exe
+            target/release/bundle/nsis/Fullpen_${{ env.VERSION }}_x64-setup.exe.sig
+          if-no-files-found: error
+          retention-days: 7
+
+  publicar:
+    name: Publicar no fullpen-releases
+    needs: [conferir, windows]
+    runs-on: windows-latest
+    permissions:
+      contents: write   # só para criar a tag vX.Y.Z neste repositório
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: target/release/bundle/nsis
+      # a tag marca o commit publicado (as próximas notas contam a partir dela). Criada pelo
+      # GITHUB_TOKEN, não dispara outro workflow. Se já existe (re-run deste job), segue.
+      - name: Criar a tag
+        env:
+          VERSION: ${{ needs.conferir.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "a tag $tag já existe"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" "$GITHUB_SHA" -m "Fullpen $VERSION" -m "$(cat crates/app/release-notes.md)"
+          git push origin "$tag"
+      # o mesmo script da publicação local, sem compilar: monta o latest.json e cria o release
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ secrets.FULLPEN_RELEASES_TOKEN }}
+          # o release.mjs exige a chave definida (não a usa com --skip-build, o .sig já existe)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: node scripts/release.mjs --skip-build
+      - name: Conferir o latest.json publicado
+        env:
+          VERSION: ${{ needs.conferir.outputs.version }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            v=$(curl -sfL "https://github.com/$RELEASES_REPO/releases/latest/download/latest.json?n=$RANDOM" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))' || true)
+            [ "$v" = "$VERSION" ] && { echo "latest.json na $v"; exit 0; }
+            sleep 10
+          done
+          echo "::error::o latest.json do release mais recente não mostra a $VERSION (mostra: ${v:-nada})"
+          exit 1
