@@ -6,6 +6,7 @@
 // gera aviso de código morto.
 pub mod commands;
 pub mod dev;
+pub mod drive;
 pub mod embedded_notes;
 pub mod error;
 pub mod escrita;
