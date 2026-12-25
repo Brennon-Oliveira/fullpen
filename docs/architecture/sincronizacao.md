@@ -24,7 +24,7 @@ FullPen/
   <pasta da biblioteca>/…
     <título> [<id curto>]/
       caderno.json     o mesmo arquivo do disco (versão do formato incluída)
-      tinta            o diário compactado (FPTINTA1, sem registros mortos)
+      tinta            o diário (FPTINTA1) como está no disco
       textos           texto digitado
       documento.pdf    cópia do PDF anotado (documento-2.pdf… se houver)
       miniatura        imagem da biblioteca
