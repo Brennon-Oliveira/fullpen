@@ -52,10 +52,10 @@ pub async fn caderno_exportar(
             Formato::Pdf => "pdf",
             Formato::Png => "png",
         };
-        let escolhido = app
-            .dialog()
-            .file()
-            .set_parent(&window)
+        let dialogo = app.dialog().file();
+        #[cfg(desktop)]
+        let dialogo = dialogo.set_parent(&window);
+        let escolhido = dialogo
             .add_filter(filtro, &[extensao])
             .set_file_name(format!("{}.{extensao}", nome_de_arquivo(&nome)))
             .blocking_save_file()

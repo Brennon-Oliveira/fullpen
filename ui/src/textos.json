@@ -17,7 +17,8 @@
     },
     "tools": {
       "title": "Ferramentas"
-    }
+    },
+    "movel": "Menu"
   },
   "commands": {
     "exit": "Sair",
@@ -161,6 +162,7 @@
     "foraPdfs": "PDFs que não abriram ({{n}})",
     "semTitulo": "Sem título",
     "vazio": "Nenhum caderno ainda",
+    "vazioDicaMovel": "Crie um caderno para começar a escrever com a caneta ou com o dedo.",
     "vazioDica": "Crie um caderno para escrever, ou importe um PDF ou uma nota do Samsung Notes (.sdocx). Também dá para arrastar o arquivo para esta janela.",
     "opcoes": "Opções de {{nome}}",
     "renomear": "Renomear…",

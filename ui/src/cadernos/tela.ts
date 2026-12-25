@@ -3,7 +3,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type Caderno, type CorPapel, type Papel } from "../api";
 import { abrirDialogo } from "../dialogo";
 import { ESCRITA_LIDA, listenHere } from "../events";
-import { registrarGravacao } from "../gravacoes";
+import { gravarTudo, registrarGravacao } from "../gravacoes";
+import { naMovel } from "../movel";
 import { watchOpenPaths } from "../open-paths";
 import { type MenuItem, showMenu } from "../popup";
 import type { TabState } from "../tab-state";
@@ -27,6 +28,18 @@ import { abrirSessao, gravarMiniatura, type SessaoAberta } from "./sessao";
 /** Aba de caderno. O Rust protege `caderno`: uma aba nunca troca de caderno. */
 interface Aba extends TabState {
   caderno: string;
+}
+
+/**
+ * No celular o app não recebe "fechar": o sistema o manda para o fundo e pode encerrá-lo sem aviso.
+ * Por isso tudo é gravado quando a tela sai de vista.
+ */
+function gravarAoSair(): void {
+  const gravar = () => void gravarTudo().catch(() => {});
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") gravar();
+  });
+  window.addEventListener("pagehide", gravar);
 }
 
 const erro = (err: unknown) => void showToast(errorMessage(err), "error");
@@ -93,7 +106,7 @@ export class Tela {
           this.abas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
           this.mostrar();
         },
-        canTear: () => true,
+        canTear: () => !naMovel(),
         onTearStart: (id, p) => {
           const a = this.aba(id);
           this.arrastada = a?.title ?? "";
@@ -155,9 +168,11 @@ export class Tela {
       else this.raiz.classList.remove("soltar-arquivo");
       if (payload.type === "drop") void this.abrirArquivos(payload.paths);
     });
-    await instalarEncerramento(async () => {
-      for (const a of [...this.abas]) await api.closeItem(a.id);
-    });
+    if (naMovel()) gravarAoSair();
+    else
+      await instalarEncerramento(async () => {
+        for (const a of [...this.abas]) await api.closeItem(a.id);
+      });
 
     const { workspace } = await api.loadWindow();
     this.abas = workspace.items.filter((i): i is Aba => typeof i.caderno === "string");

@@ -1,4 +1,5 @@
 import { api, type Caderno, type Pasta, type Pastas } from "../api";
+import { naMovel } from "../movel";
 import { type MenuItem, showMenu } from "../popup";
 import { t } from "../texto";
 import { AcoesPastas } from "./acoes-pastas";
@@ -67,7 +68,8 @@ export class Biblioteca {
       this.titulo,
       this.pesquisa.campo,
       botao("btn", "pasta", t("cadernos.novaPasta"), () => this.novaPasta()),
-      botao("btn", "importar", t("cadernos.importar"), () => acoes.importar()),
+      // importar PDF e notas abre o seletor de arquivos do computador: ainda não existe no celular
+      ...(naMovel() ? [] : [botao("btn", "importar", t("cadernos.importar"), () => acoes.importar())]),
       botao("btn primary", "adicionar", t("cadernos.novo"), () => acoes.novo()),
     );
     this.lista.className = "pastas";
@@ -173,7 +175,9 @@ export class Biblioteca {
       const a = document.createElement("strong");
       a.textContent = t(this.aberta ? "cadernos.pastaVazia" : "cadernos.vazio");
       const b = document.createElement("p");
-      b.textContent = t(this.aberta ? "cadernos.pastaVaziaDica" : "cadernos.vazioDica");
+      b.textContent = t(
+        this.aberta ? "cadernos.pastaVaziaDica" : naMovel() ? "cadernos.vazioDicaMovel" : "cadernos.vazioDica",
+      );
       v.append(a, b);
       this.grade.replaceChildren(v);
       return;

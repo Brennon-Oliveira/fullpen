@@ -11,6 +11,8 @@
     "Cargo.lock"
   ],
   "ignore": [
+    "crates/app/gen",
+    "crates/app/icons/android",
     "ui/public/gerado",
     "AGENTS.md"
   ],

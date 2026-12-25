@@ -1,3 +1,4 @@
+import { naMovel } from "./movel";
 export type MenuItem =
   | "sep"
   | {
@@ -52,7 +53,7 @@ export function showMenu(
       label.textContent = it.label;
       const key = document.createElement("span");
       key.className = "menu-key";
-      key.textContent = it.submenu ? "▸" : (it.shortcut ?? "");
+      key.textContent = it.submenu ? "▸" : naMovel() ? "" : (it.shortcut ?? "");
       row.append(check, label, key);
       const closeDeeper = () => {
         while (open.length > depth + 1) open.pop()?.remove();
