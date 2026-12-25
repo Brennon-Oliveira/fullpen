@@ -101,9 +101,7 @@ fn login_troca_o_codigo_e_guarda_so_o_refresh_token() {
     let codigo = t.aguardar(Duration::from_secs(5)).unwrap();
     navegador.join().unwrap();
     assert_eq!(codigo, "codigo-ok");
-    // (a Tentativa foi consumida: repete o início só para trocar)
-    let t2 = oauth::iniciar(&c).unwrap();
-    t2.trocar(&c, &codigo, &cofre).unwrap();
+    t.trocar(&c, &codigo, &cofre).unwrap();
     assert_eq!(cofre.ler().as_deref(), Some("rt-ok"));
 }
 
@@ -265,4 +263,41 @@ fn caderno_grande_sobe_inteiro() {
         .find(|i| i.meta["name"] == "documento.pdf")
         .map(|i| i.conteudo.clone());
     assert_eq!(guardado.as_deref(), Some(pdf.as_slice()));
+}
+
+#[test]
+fn servico_percorre_os_estados() {
+    use super::servico::{Servico, Status, definir_ligada};
+    let f = Fake::iniciar();
+    let c = cfg(&f);
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path());
+    let cofre = Arc::new(CofreMemoria::default());
+    let sv = Servico::novo(cofre.clone());
+    assert_eq!(sv.repouso(&store, None), Status::Indisponivel);
+    assert_eq!(sv.repouso(&store, Some(&c)), Status::Desligada);
+    assert_eq!(sv.rodar(&store, Some(&c), 5).0, Status::Desligada);
+    definir_ligada(&store, true).unwrap();
+    assert_eq!(sv.rodar(&store, Some(&c), 5).0, Status::SemLogin);
+    cofre.gravar("rt-ok").unwrap();
+    cadernos::criar(&store, "Inventado", Tipo::Infinita, Papel::Liso, 1).unwrap();
+    let (st, mudou) = sv.rodar(&store, Some(&c), 7);
+    assert_eq!(st, Status::Ocioso { ultima: Some(7) });
+    assert!(mudou.subiu >= 1);
+    // token revogado: pede login de novo e esquece o guardado
+    cofre.gravar("revogado").unwrap();
+    assert_eq!(sv.rodar(&store, Some(&c), 8).0, Status::SemLogin);
+    assert_eq!(cofre.ler(), None);
+    // sem rede
+    cofre.gravar("rt-ok").unwrap();
+    let mut fora = cfg(&f);
+    fora.token_url = "http://127.0.0.1:1/token".into();
+    assert_eq!(
+        sv.rodar(&store, Some(&fora), 9).0,
+        Status::Erro {
+            codigo: "rede".into()
+        }
+    );
+    definir_ligada(&store, false).unwrap();
+    assert_eq!(sv.rodar(&store, Some(&c), 10).0, Status::Desligada);
 }

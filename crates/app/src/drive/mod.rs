@@ -54,3 +54,5 @@ impl Config {
 
 /// Escopo pedido: só os arquivos que o próprio app cria.
 pub const ESCOPO: &str = "https://www.googleapis.com/auth/drive.file";
+
+pub mod servico;

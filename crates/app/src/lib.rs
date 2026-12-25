@@ -47,6 +47,7 @@ pub fn run() {
         .manage(janelas::JanelasState::default())
         .manage(pdf::Pdfs::default())
         .manage(escrita::Leitor::default())
+        .manage(commands::sincronizacao::Sincronia::novo())
         .manage(commands::updater::UpdaterState::new(
             previous_version,
             just_updated,
@@ -54,6 +55,7 @@ pub fn run() {
         .setup(|app| {
             janelas::restore_windows(app.handle())?;
             escrita::comecar(app.handle().clone())?;
+            commands::sincronizacao::comecar(app.handle().clone());
             let app = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 let agora = commands::cadernos::agora_ms();

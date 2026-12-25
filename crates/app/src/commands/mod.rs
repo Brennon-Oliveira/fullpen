@@ -10,6 +10,7 @@ pub mod exportar;
 pub mod instancia_unica;
 pub mod janelas;
 pub mod pastas;
+pub mod sincronizacao;
 pub mod system;
 pub mod updater;
 // [PONTO DE EXTENSÃO] `pub mod <assunto>;` das features e módulos
@@ -34,6 +35,10 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         janelas::drop_tab,
         janelas::drag_accept,
         janelas::window_ready,
+        sincronizacao::sync_estado,
+        sincronizacao::sync_entrar,
+        sincronizacao::sync_sair,
+        sincronizacao::sync_agora,
         updater::check_update,
         updater::download_update,
         updater::install_update,

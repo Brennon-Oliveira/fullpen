@@ -278,6 +278,11 @@ fn um_caderno(
             Passo::Baixar => {
                 let b = remoto.ler(id, nome)?;
                 conferir(nome, &b)?;
+                // a pessoa pode ter escrito enquanto o arquivo descia: então não se grava por cima
+                if existe && ler_local(store, id, nome)?.as_deref().map(hash) != hash_l {
+                    conflito = true;
+                    continue;
+                }
                 let p = dir.join(nome);
                 std::fs::create_dir_all(&dir).at(&dir)?;
                 write_atomic(&p, &b)?;

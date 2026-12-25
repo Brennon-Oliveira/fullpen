@@ -124,7 +124,7 @@ const PAGINA: &str = "<!doctype html><meta charset=utf-8><title>FullPen</title><
 impl Tentativa {
     /// Espera o navegador voltar. Confere o `state`; qualquer outro pedido (favicon, sondagem) é
     /// respondido e ignorado.
-    pub fn aguardar(self, limite: Duration) -> Result<String, ErroLogin> {
+    pub fn aguardar(&self, limite: Duration) -> Result<String, ErroLogin> {
         self.listener
             .set_nonblocking(true)
             .map_err(|e| ErroLogin::Rede(e.to_string()))?;
