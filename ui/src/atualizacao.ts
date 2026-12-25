@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { api } from "./api";
+import { api, type UpdateInfo } from "./api";
 import { defineCommand } from "./commands";
 import { abrirDialogo } from "./dialogo";
 import { gravarTudo } from "./gravacoes";
@@ -58,18 +58,40 @@ async function baixarEInstalar(): Promise<void> {
   }
 }
 
-/** `avisar`: a pessoa pediu, então "já está em dia" e falhas também aparecem. */
+type MostrarAviso = (texto: string | null, dica: string, aoClicar: () => void) => void;
+let botaoAviso: MostrarAviso | null = null;
+
+/** Liga o botão da barra de menus: a procura automática avisa por ele, sem abrir diálogo. */
+export function ligarAvisoAtualizacao(mostrar: MostrarAviso): void {
+  botaoAviso = mostrar;
+}
+
+function mostrarDisponivel(nova: UpdateInfo): void {
+  abrirDialogo(t("atualizacao.disponivel", { versao: nova.version }), notasParaDom(nova.notes ?? ""), [
+    { texto: t("atualizacao.depois") },
+    { texto: t("atualizacao.instalar"), principal: true, aoClicar: () => void baixarEInstalar() },
+  ]);
+}
+
+/**
+ * `avisar`: a pessoa pediu, então o diálogo abre direto e "já está em dia" e falhas também
+ * aparecem. Na procura automática só surge o botão na barra: ela decide quando ver.
+ */
 export async function procurarAtualizacao(avisar: boolean): Promise<void> {
   try {
     const nova = await api.checkUpdate();
     if (!nova) {
+      botaoAviso?.(null, "", () => {});
       if (avisar) showToast(t("atualizacao.emDia"));
       return;
     }
-    abrirDialogo(t("atualizacao.disponivel", { versao: nova.version }), notasParaDom(nova.notes ?? ""), [
-      { texto: t("atualizacao.depois") },
-      { texto: t("atualizacao.instalar"), principal: true, aoClicar: () => void baixarEInstalar() },
-    ]);
+    if (!avisar && botaoAviso) {
+      botaoAviso(t("atualizacao.botao", { versao: nova.version }), t("atualizacao.botaoDica"), () =>
+        mostrarDisponivel(nova),
+      );
+      return;
+    }
+    mostrarDisponivel(nova);
   } catch (err) {
     if (avisar) showToast(errorMessage(err), "error");
   }

@@ -33,6 +33,8 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Arquivo aberto pelo sistema | módulo `instancia-unica` | fila `open_paths` e evento `open-paths` |
 | Instalador do Windows | `crates/app/windows/` e opções NSIS em `tauri.conf.json` | associação de arquivos |
 | Versão publicada | `scripts/release.mjs` e 3 comandos do updater | `latest.json` e assinatura |
+| Aviso de versão nova (botão na barra, sem interromper) | `ui/src/atualizacao.ts`, `menubar.ts` (`setUpdate`) | procura 5 s após abrir; o diálogo só abre no clique |
+| Bugs e sugestões (formulário do Drive) | `ui/src/feedback.ts`, botão fixo em `menubar.ts` | link pré-preenchido com versão e `userAgent` |
 | Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
 | Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
 | Cursor e laço (selecionar e mover) | `ui/src/cadernos/selecao.ts`, ligado em `editor.ts` | ver "Cursor e laço" em `tinta.md` |

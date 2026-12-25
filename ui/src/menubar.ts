@@ -71,7 +71,15 @@ export function referencedCommands(specs: MenuSpec[]): string[] {
   return ids;
 }
 
-export function mountMenuBar(root: HTMLElement, menus: TopMenu[]) {
+/** Botão fixo à direita da barra, fora dos menus (e por isso fora da paleta). */
+export interface BotaoFim {
+  texto: () => string;
+  dica: () => string;
+  /** Recebe o botão para ancorar um menu, se for o caso. */
+  aoClicar: (botao: HTMLElement) => void;
+}
+
+export function mountMenuBar(root: HTMLElement, menus: TopMenu[], fim?: BotaoFim) {
   let open: HTMLElement | null = null;
   const buttons = menus.map((m) => {
     const b = document.createElement("button");
@@ -96,11 +104,35 @@ export function mountMenuBar(root: HTMLElement, menus: TopMenu[]) {
     });
     return b;
   });
-  root.replaceChildren(...buttons);
+  const botaoFim = document.createElement("button");
+  botaoFim.className = "menubtn feedbackbtn";
+  botaoFim.addEventListener("mousedown", (e) => e.preventDefault());
+  botaoFim.addEventListener("click", () => fim?.aoClicar(botaoFim));
+  const rotularFim = () => {
+    if (!fim) return;
+    botaoFim.textContent = fim.texto();
+    botaoFim.title = fim.dica();
+  };
+  rotularFim();
+  root.replaceChildren(...buttons, ...(fim ? [botaoFim] : []));
+
+  // Aviso discreto de versão nova, antes do botão do fim: não interrompe o que a pessoa faz.
+  const atualizar = document.createElement("button");
+  atualizar.className = "menubtn updatebtn";
+  atualizar.addEventListener("mousedown", (e) => e.preventDefault());
 
   return {
+    /** Mostra o botão de atualização (`null` o tira). */
+    setUpdate(texto: string | null, dica: string, aoClicar: () => void) {
+      if (!texto) return atualizar.remove();
+      atualizar.textContent = texto;
+      atualizar.title = dica;
+      atualizar.onclick = aoClicar;
+      root.insertBefore(atualizar, fim ? botaoFim : null);
+    },
     /** Reescreve os nomes dos menus (troca de idioma). Os itens já são lidos a cada abertura. */
     refresh() {
+      rotularFim();
       menus.forEach((m, i) => {
         const text = m.label();
         const b = buttons[i];

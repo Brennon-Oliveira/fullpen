@@ -84,6 +84,12 @@ export const topMenus: TopMenu[] = [
   },
   {
     label: () => t("menu.help.title"),
-    items: [{ command: "app.update" }, { command: "app.changelog" }],
+    items: [
+      { command: "app.update" },
+      { command: "app.changelog" },
+      "sep",
+      { command: "app.relatar-bug" },
+      { command: "app.sugerir" },
+    ],
   },
 ];

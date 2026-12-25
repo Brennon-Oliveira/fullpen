@@ -32,6 +32,8 @@
     },
     "atualizar": "Verificar atualizações",
     "historico": "Histórico de versões",
+    "relatarBug": "Relatar um bug",
+    "sugerir": "Sugerir uma melhoria",
     "cadernos": {
       "novo": "Novo caderno…",
       "importar": "Importar…",
@@ -129,7 +131,14 @@
     "no_webgl": "Este computador não oferece a aceleração gráfica (WebGL 2) de que a folha precisa. Atualize o driver de vídeo.",
     "handwriting_unavailable": "Este Windows não tem o reconhecimento de escrita à mão instalado. Em Configurações, Hora e idioma, abra as opções do seu idioma e instale a escrita à mão."
   },
+  "feedback": {
+    "botao": "Bug ou sugestão",
+    "dica": "Relatar um bug ou sugerir uma melhoria (abre no navegador)",
+    "indisponivel": "O formulário de bugs e sugestões ainda não está configurado."
+  },
   "atualizacao": {
+    "botao": "Atualizar para {{versao}}",
+    "botaoDica": "Há uma versão nova: clique para ver o que mudou e atualizar",
     "emDia": "Você já tem a versão mais recente.",
     "disponivel": "Versão {{versao}} disponível",
     "instalar": "Atualizar agora",

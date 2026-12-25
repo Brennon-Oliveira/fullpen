@@ -1,12 +1,13 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
 import { APP_NAME } from "./app-info";
-import { iniciarAtualizacao, registerAtualizacaoCommands } from "./atualizacao";
+import { iniciarAtualizacao, ligarAvisoAtualizacao, registerAtualizacaoCommands } from "./atualizacao";
 import { registerCadernosCommands } from "./cadernos/comandos";
 import { montarTela, telaAtual } from "./cadernos/tela";
 import { setCommandErrorHandler } from "./commands";
 import { registerBaseCommands } from "./commands-base";
 import { markDevBuild } from "./dev-mark";
+import { botaoFeedback, registerFeedbackCommands } from "./feedback";
 import { installKeyboard } from "./keyboard";
 import { mountMenuBar } from "./menubar";
 import { topMenus } from "./menus";
@@ -40,10 +41,12 @@ export async function boot(): Promise<void> {
 
   registerBaseCommands();
   registerAtualizacaoCommands();
+  registerFeedbackCommands();
   registerCadernosCommands(telaAtual);
   setCommandErrorHandler((_id, err) => showToast(errorMessage(err), "error"));
 
-  const menubar = mountMenuBar(byId("menubar"), topMenus);
+  const menubar = mountMenuBar(byId("menubar"), topMenus, botaoFeedback);
+  ligarAvisoAtualizacao(menubar.setUpdate);
 
   const status = mountStatusBar(byId("status"));
   const renderZoom = () => {
