@@ -176,3 +176,12 @@ $('#conv').addEventListener('click',()=>{
 })();
 
 requestAnimationFrame(()=>{fitPad();drawPen()});
+
+/* baixar: o instalador da última versão publicada; se a API falhar, o link segue para a página da versão */
+(function(){
+  const links=[...document.querySelectorAll('a.dl')];
+  fetch('https://api.github.com/repos/Brennon-Oliveira/fullpen-releases/releases/latest').then(r=>r.ok?r.json():null).then(j=>{
+    const a=j&&(j.assets||[]).find(x=>/_x64-setup\.exe$/.test(x.name)&&x.browser_download_url.startsWith('https://github.com/Brennon-Oliveira/fullpen-releases/releases/download/'));
+    if(a)links.forEach(l=>{l.href=a.browser_download_url;const m=l.querySelector('small');if(m&&j.tag_name)m.textContent=j.tag_name});
+  }).catch(()=>{});
+})();
