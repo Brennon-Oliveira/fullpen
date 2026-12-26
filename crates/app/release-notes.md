@@ -1,4 +1,4 @@
 ## Correções
 
-- No celular, o botão "Entrar no Drive" não abria o navegador e mostrava um erro. Agora abre a tela de login do Google.
-- No celular, os avisos não ficam mais atrás da barra de navegação do Android.
+- No celular, o login do Drive falhava depois de você aprovar no Google, porque o app não conseguia validar a conexão segura. Agora usa os certificados do próprio Android.
+- Se o login falhar, o aviso diz em que etapa parou e por quê.
