@@ -70,10 +70,26 @@ describe("entrada", () => {
     expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true, false);
   });
 
+  it("Samsung: no ar o botão chega como buttons 1 com pressão 0 e o toque seguinte apaga", () => {
+    const { alvo, p } = montar();
+    p("pointermove", "pen", 1, 0, 0, { buttons: 0, pressure: 0 });
+    p("pointermove", "pen", 1, 1, 0, { buttons: 1, pressure: 0 });
+    p("pointerdown", "pen", 1, 1, 0, { buttons: 1, pressure: 0.3 });
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true, false);
+  });
+
+  it("Samsung: soltar o botão no ar volta a escrever", () => {
+    const { alvo, p } = montar();
+    p("pointermove", "pen", 1, 0, 0, { buttons: 1, pressure: 0 });
+    p("pointermove", "pen", 1, 1, 0, { buttons: 0, pressure: 0 });
+    p("pointerdown", "pen", 1, 1, 0, { buttons: 1, pressure: 0.3 });
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), false, false);
+  });
+
   it("passado o instante, o toque sem botão volta a escrever", () => {
     const { alvo, p } = montar();
     p("pointermove", "pen", 1, 0, 0, { buttons: 2 });
-    agora += 400;
+    agora += 600;
     p("pointerdown", "pen", 1, 0, 0, { buttons: 1 });
     expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), false, false);
   });

@@ -43,7 +43,7 @@ const PALMA_MS = 500;
 /** Com o cadeado, um contato mais largo que isto (px) é palma, não ponta de dedo. */
 const CONTATO_PALMA = 30;
 /** Depois de ver o botão lateral apertado, por quanto tempo (ms) um toque novo ainda apaga. */
-const APAGA_MS = 150;
+const APAGA_MS = 300;
 
 type Acao = "escrever" | "mover";
 
@@ -51,8 +51,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   let ativo: { id: number; acao: Acao; dedo: boolean; x: number; y: number; apaga?: boolean } | null = null;
   const dedos = new Map<number, { x: number; y: number }>();
   let canetaVistaEm = -Infinity;
-  /** Quando o botão lateral (ou a ponta de trás) foi visto apertado, com a caneta no ar ou na folha. */
-  let lateralVistoEm = -Infinity;
+  /** O último sinal do botão lateral com a caneta no ar: apertado ou não, e quando. */
+  let botaoNoAr = { apertado: false, em: -Infinity };
   let espaco = false;
   let rastro: { t: number; dx: number; dy: number }[] = [];
   const temBruto = "onpointerrawupdate" in window;
@@ -77,9 +77,13 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   const palma = () => performance.now() - canetaVistaEm < PALMA_MS || (ativo?.acao === "escrever" && !ativo.dedo);
   /** O botão lateral (2) ou a ponta de trás (32, `button` 5) está apertado neste evento. */
   const lateral = (e: PointerEvent) => e.pointerType === "pen" && ((e.buttons & 34) !== 0 || e.button === 5);
-  // alguns aparelhos mandam o botão só com a caneta no ar, e o toque chega sem ele: vale por um instante
+  /**
+   * Com a caneta no ar (pressão 0), o Samsung avisa o botão como `buttons` 1, o mesmo bit do contato; no
+   * toque o bit já não o distingue. Por isso se lembra o último sinal do ar, por um instante.
+   */
+  const botaoVistoNoAr = (e: PointerEvent) => lateral(e) || (e.buttons & 1) !== 0;
   const apaga = (e: PointerEvent) =>
-    lateral(e) || (e.pointerType === "pen" && performance.now() - lateralVistoEm < APAGA_MS);
+    lateral(e) || (e.pointerType === "pen" && botaoNoAr.apertado && performance.now() - botaoNoAr.em < APAGA_MS);
   const marcar = () => el.classList.toggle("movendo", espaco || ativo?.acao === "mover" || dedos.size > 0);
 
   function anotar(dx: number, dy: number): void {
@@ -159,7 +163,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
 
   function andar(e: PointerEvent): void {
     if (e.pointerType === "pen") canetaVistaEm = performance.now();
-    if (lateral(e)) lateralVistoEm = performance.now();
+    if (e.pointerType === "pen" && !ativo && e.pressure === 0)
+      botaoNoAr = { apertado: botaoVistoNoAr(e), em: performance.now() };
     if (e.pointerType === "touch" && dedos.has(e.pointerId)) {
       const p = local(e);
       if (dedos.size >= 2) {

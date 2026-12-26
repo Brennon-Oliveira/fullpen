@@ -3,7 +3,17 @@
  * (tipo, `button`, `buttons`, pressão). Serve para descobrir como o botão lateral chega no aparelho;
  * fica desligado até a pessoa ligá-lo e não grava nada.
  */
-const EVENTOS = ["pointerdown", "pointermove", "pointerup", "pointercancel", "contextmenu"] as const;
+const EVENTOS = [
+  "pointerdown",
+  "pointermove",
+  "pointerup",
+  "pointercancel",
+  "contextmenu",
+  "touchstart",
+  "touchend",
+  "mousedown",
+  "mouseup",
+] as const;
 const MAX_LINHAS = 12;
 
 let painel: HTMLElement | null = null;
@@ -29,7 +39,7 @@ export function alternarDiagnostico(): void {
   const ouvir = (e: Event) => {
     const p = e as PointerEvent;
     if (e.type === "pointermove" && p.pointerType === "touch") return;
-    const l = `${e.type.replace("pointer", "")} ${p.pointerType ?? "-"} b${p.button ?? "-"} bs${p.buttons ?? "-"} p${(p.pressure ?? 0).toFixed(2)}`;
+    const l = `${e.type.replace("pointer", "")} ${p.pointerType ?? "-"} b${p.button ?? "-"} bs${p.buttons ?? "-"} p${(p.pressure ?? 0).toFixed(2)}${p.pointerType === "touch" ? ` w${Math.round(p.width)}` : ""}`;
     if (l === ultimo) return;
     ultimo = l;
     linhas.push(l);
