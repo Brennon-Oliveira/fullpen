@@ -109,6 +109,18 @@ jobs:
             echo "::error::Faltam os secrets:$falta (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+          # o Google aceita o par ID e chave? Um código inválido responde invalid_grant se o par
+          # está certo e invalid_client se está errado. Só o nome do erro é mostrado, nunca a chave.
+          erro=$(curl -s https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=$GID" --data-urlencode "client_secret=$GSEC" \
+            --data-urlencode "code=codigo-de-teste-invalido" --data-urlencode "grant_type=authorization_code" \
+            --data-urlencode "redirect_uri=http://127.0.0.1:9/" --data-urlencode "code_verifier=0123456789012345678901234567890123456789012345" \
+            | sed -n 's/.*"error": *"\([a-z_]*\)".*/\1/p' | head -1)
+          echo "Google, par ID e chave do computador: ${erro:-sem resposta}"
+          if [ "$erro" != "invalid_grant" ]; then
+            echo "::error::O Google não reconheceu o par FULLPEN_GOOGLE_CLIENT_ID e FULLPEN_GOOGLE_CLIENT_SECRET (resposta: ${erro:-nenhuma}). Regrave os dois secrets."
+            exit 1
+          fi
       - name: Versão nova e ainda não publicada
         if: steps.versao.outputs.publicar == 'true'
         env:
