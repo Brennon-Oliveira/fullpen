@@ -5,12 +5,13 @@ use super::cadernos::{agora_ms, em_segundo_plano};
 use crate::dev::DEV_BUILD;
 use crate::drive::Config;
 use crate::drive::cofre::Cofre;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, mobile)))]
 use crate::drive::cofre::CofreMemoria;
 use crate::drive::oauth;
 use crate::drive::servico::{Servico, Status, definir_ligada};
 use crate::error::{IpcError, IpcResult};
 use crate::state::AppState;
+use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -28,16 +29,12 @@ pub struct Sincronia {
     acordar: (Mutex<bool>, Condvar),
 }
 
-impl Default for Sincronia {
-    fn default() -> Self {
-        Self::novo()
-    }
-}
-
 impl Sincronia {
-    pub fn novo() -> Self {
+    /// `dados` é a pasta de dados do app: no celular, onde o token fica (no Windows, ele vai para o
+    /// Gerenciador de Credenciais e a pasta não é usada).
+    pub fn novo(dados: &Path) -> Self {
         Self {
-            servico: Servico::novo(cofre()),
+            servico: Servico::novo(cofre(dados)),
             acordar: (Mutex::new(false), Condvar::new()),
         }
     }
@@ -51,7 +48,7 @@ impl Sincronia {
 }
 
 #[cfg(windows)]
-fn cofre() -> Arc<dyn Cofre> {
+fn cofre(_dados: &Path) -> Arc<dyn Cofre> {
     Arc::new(crate::drive::cofre::CofreWindows::novo(if DEV_BUILD {
         "fullpen-dev"
     } else {
@@ -59,8 +56,15 @@ fn cofre() -> Arc<dyn Cofre> {
     }))
 }
 
-#[cfg(not(windows))]
-fn cofre() -> Arc<dyn Cofre> {
+#[cfg(mobile)]
+fn cofre(dados: &Path) -> Arc<dyn Cofre> {
+    Arc::new(crate::drive::cofre::CofreArquivo::novo(
+        dados.join("drive.token"),
+    ))
+}
+
+#[cfg(not(any(windows, mobile)))]
+fn cofre(_dados: &Path) -> Arc<dyn Cofre> {
     Arc::new(CofreMemoria::default())
 }
 
@@ -123,11 +127,25 @@ pub fn sync_estado(app: AppHandle) -> Status {
     }
 }
 
+/// Celular: o Google volta para este endereço do próprio app (o cliente Android não aceita 127.0.0.1).
+#[cfg(mobile)]
+pub const REDIRECT_CELULAR: &str = "com.branaos.fullpen:/oauth2redirect";
+
+#[cfg(mobile)]
+fn tentar(cfg: &Config) -> IpcResult<oauth::Tentativa> {
+    Ok(oauth::iniciar_esquema(cfg, REDIRECT_CELULAR))
+}
+
+#[cfg(not(mobile))]
+fn tentar(cfg: &Config) -> IpcResult<oauth::Tentativa> {
+    oauth::iniciar(cfg).map_err(|e| IpcError::internal(format!("{e:?}")))
+}
+
 /// Abre o navegador no login do Google, espera a volta e liga a sincronização.
 #[tauri::command]
 pub async fn sync_entrar(app: AppHandle) -> IpcResult<Status> {
     let cfg = config().ok_or_else(|| IpcError::invalid("sync_indisponivel"))?;
-    let tentativa = oauth::iniciar(&cfg).map_err(|e| IpcError::internal(format!("{e:?}")))?;
+    let tentativa = tentar(&cfg)?;
     crate::util::open_url(&tentativa.url)?;
     em_segundo_plano(app, move |app| {
         let s = app.state::<Sincronia>();

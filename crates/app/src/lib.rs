@@ -38,6 +38,32 @@ fn abrir_store(app: &tauri::AppHandle) -> Result<app_core::Store, Box<dyn std::e
     }
 }
 
+/// A pasta de dados do app (onde o celular guarda o token do Drive). No computador não é usada: o
+/// token vai para o Gerenciador de Credenciais.
+fn dados_do_app(app: &tauri::AppHandle) -> std::path::PathBuf {
+    #[cfg(mobile)]
+    {
+        app.path().app_data_dir().unwrap_or_default()
+    }
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        std::path::PathBuf::new()
+    }
+}
+
+/// O Google devolve o login para um endereço do próprio app; o sistema o entrega aqui e o login que
+/// espera o recebe (`drive::oauth::entregar`).
+#[cfg(mobile)]
+fn ligar_retorno_do_login(app: &tauri::AppHandle) {
+    use tauri_plugin_deep_link::DeepLinkExt;
+    app.deep_link().on_open_url(|evento| {
+        for url in evento.urls() {
+            drive::oauth::entregar(url.as_str());
+        }
+    });
+}
+
 // `mobile_entry_point` gera a função que o Android chama ao carregar a biblioteca; no computador
 // o atributo não faz nada e `main.rs` chama `run()`.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -52,6 +78,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
     // [PONTO DE EXTENSÃO] demais plugins (os...).
 
     builder
@@ -59,7 +87,6 @@ pub fn run() {
         .manage(janelas::JanelasState::default())
         .manage(pdf::Pdfs::default())
         .manage(escrita::Leitor::default())
-        .manage(commands::sincronizacao::Sincronia::novo())
         .setup(|app| {
             // o estado depende do `Store`, e no celular a pasta só existe depois que o app nasce
             let store = abrir_store(app.handle())?;
@@ -71,6 +98,11 @@ pub fn run() {
                     false
                 });
             app.manage(AppState::new(store));
+            app.manage(commands::sincronizacao::Sincronia::novo(&dados_do_app(
+                app.handle(),
+            )));
+            #[cfg(mobile)]
+            ligar_retorno_do_login(app.handle());
             app.manage(commands::updater::UpdaterState::new(
                 previous_version,
                 just_updated,
