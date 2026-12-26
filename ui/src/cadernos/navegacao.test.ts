@@ -8,6 +8,7 @@ import {
   limitar,
   MARGEM,
   mostrarTrecho,
+  prenderNaFolha,
   Roda,
   TOPO,
   vizinha,
@@ -117,5 +118,16 @@ describe("mostrar um trecho achado", () => {
     expect(30 * longe.escala).toBeCloseTo(28);
     const perto = mostrarTrecho({ ...c, escala: 20 }, [300, 300, 380, 330], 1000, 800);
     expect(80 * perto.escala).toBeLessThanOrEqual(600);
+  });
+});
+
+describe("prenderNaFolha", () => {
+  const folha: [number, number, number, number] = [0, 0, 100, 200];
+  it("deixa passar o que mantém o centro na folha", () => {
+    expect(prenderNaFolha([10, 10, 30, 30], 20, 50, folha)).toEqual({ dx: 20, dy: 50 });
+  });
+  it("não deixa o centro sair da folha", () => {
+    expect(prenderNaFolha([10, 10, 30, 30], 500, 500, folha)).toEqual({ dx: 80, dy: 180 });
+    expect(prenderNaFolha([10, 10, 30, 30], -500, -500, folha)).toEqual({ dx: -20, dy: -20 });
   });
 });

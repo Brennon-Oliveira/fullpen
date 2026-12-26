@@ -68,6 +68,16 @@ export function vizinha(folhas: readonly Folha[], i: number, j: number, larguraT
 }
 
 /**
+ * Prende o deslocamento de um grupo de itens na vista lateral: o centro da caixa `sel` não sai da
+ * folha, porque abaixo ou ao lado dela, em coluna, está a vizinha e o item pertenceria a ela.
+ */
+export function prenderNaFolha(sel: Caixa, dx: number, dy: number, folha: Caixa): { dx: number; dy: number } {
+  const [cx, cy] = [(sel[0] + sel[2]) / 2, (sel[1] + sel[3]) / 2];
+  const preso = (c: number, d: number, de: number, ate: number) => Math.min(ate, Math.max(de, c + d)) - c;
+  return { dx: preso(cx, dx, folha[0], folha[2]), dy: preso(cy, dy, folha[1], folha[3]) };
+}
+
+/**
  * Onde a câmera para na folha `para` ao rolar além da borda de `de`: avançando, no começo dela;
  * voltando, no fim, para a leitura seguir de onde a outra começava. O lado que se via continua à vista.
  */

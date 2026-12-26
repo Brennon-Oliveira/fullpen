@@ -33,6 +33,7 @@ import {
   limitar,
   mostrarTrecho,
   PUXAR,
+  prenderNaFolha,
   Roda,
   TOPO,
   vizinha,
@@ -87,6 +88,9 @@ interface RastroDoSistema {
 const SEGURAR_MS = 450;
 /** Px na tela. A mão nunca fica imóvel: menos que `TREMOR` é parada. */
 const TREMOR = 5;
+/** Na vista lateral, a faixa da borda da tela em que esperar, com a seleção na mão, leva à folha do lado. */
+const BORDA_MOVER = 48;
+const ESPERA_BORDA_MS = 600;
 const FORMA_MIN = 24;
 const RETA_SOLTA_MIN = 120;
 const RABISCO_MIN = 14;
@@ -165,6 +169,8 @@ export class Editor {
   private area: { x: number; y: number; ax: number; ay: number; base: Selecao } | null = null;
   /** `sob`: o que estava sob a ponta ao encostar. Sem sair do lugar, é um toque nele. */
   private movendo: { x: number; y: number; dx: number; dy: number; solta: boolean; sob: Selecao | null } | null = null;
+  /** Movendo a seleção na vista lateral: onde a ponta está na tela e o relógio de quem espera na borda. */
+  private ponta = { x: 0, y: 0, borda: 0 };
   private ultimoToque = { x: 0, y: 0, t: -Infinity };
   private pairando = 0;
   private escolha: Selecao = NADA;
@@ -678,7 +684,8 @@ export class Editor {
   private paraMundo(x: number, y: number): { x: number; y: number } {
     const c = this.camera;
     const p = { x: c.x + x / c.escala, y: c.y + y / c.escala };
-    if (!this.lateral) return p;
+    // movendo a seleção, a ponta pode ir às vizinhas: quem prende é `prenderMovendo`
+    if (!this.lateral || this.movendo) return p;
     // abaixo desta folha, em coluna, está a próxima: o traço não pode vazar para ela
     const [x0, y0, x1, y1] = caixaDe(this.folhas[this.daVez]);
     return { x: Math.min(x1, Math.max(x0, p.x)), y: Math.min(y1, Math.max(y0, p.y)) };
@@ -873,6 +880,7 @@ export class Editor {
       const entre = (a: number, b: number) => a + (b - a) * k;
       if (u === 1) this.virando = null;
       this.camera = { ...v.para, x: entre(v.de.x, v.para.x), y: entre(v.de.y, v.para.y) };
+      if (this.movendo) this.seguirPonta();
       this.desenharMoldura();
       this.secaSuja = true;
       this.avisos.mudou();
@@ -965,6 +973,7 @@ export class Editor {
       this.sessao?.doc.textos ?? new Map(),
       (t) => {
         const caixa = caixaDoTexto(t);
+        if (movendo && this.escolha.textos.some((x) => x.id === t.id)) return this.camera;
         const v = vistas?.find(({ j }) => ladoDaFolha(this.folhas, j, caixa) === 0);
         const c = vistas ? v?.c : this.camera;
         // o que está sendo movido pode vir de fora da tela
@@ -1112,11 +1121,72 @@ export class Editor {
       const andou = Math.hypot(a.x - this.movendo.x, a.y - this.movendo.y) * this.camera.escala;
       if (!this.movendo.solta && andou < TREMOR) return;
       this.movendo.solta = true;
-      this.movendo.dx = a.x - this.movendo.x;
-      this.movendo.dy = a.y - this.movendo.y;
-      this.desenharMoldura();
-      this.sujar();
+      const { escala } = this.camera;
+      this.ponta = { ...this.ponta, x: (a.x - this.camera.x) * escala, y: (a.y - this.camera.y) * escala };
+      this.seguirPonta();
     }
+  }
+
+  /** Movendo a seleção: leva-a até a ponta, trocando de folha na vista lateral quando a ponta passa a uma vizinha. */
+  private seguirPonta(): void {
+    const m = this.movendo;
+    if (!m) return;
+    if (this.lateral && !this.virando) this.cruzarFolha();
+    const { escala } = this.camera;
+    const p = { x: this.camera.x + this.ponta.x / escala, y: this.camera.y + this.ponta.y / escala };
+    m.dx = p.x - m.x;
+    m.dy = p.y - m.y;
+    const sel = caixaDaEscolha(this.escolha);
+    if (this.lateral && sel) Object.assign(m, prenderNaFolha(sel, m.dx, m.dy, caixaDe(this.folhas[this.daVez])));
+    this.desenharMoldura();
+    this.sujar();
+  }
+
+  /** A ponta entrou numa vizinha à vista, ou esperou na borda da tela: ela passa a ser a folha da vez. */
+  private cruzarFolha(): void {
+    const { camera: c, ponta } = this;
+    const [px, py] = [c.x + ponta.x / c.escala, c.y + ponta.y / c.escala];
+    for (const j of [this.daVez - 1, this.daVez + 1]) {
+      const f = this.folhas[j];
+      if (!f) continue;
+      const d = vizinha(this.folhas, this.daVez, j, this.w / c.escala);
+      const [x0, y0, x1, y1] = caixaDe(f);
+      if (px + d.x >= x0 && px + d.x <= x1 && py + d.y >= y0 && py + d.y <= y1) {
+        this.passarMovendo(j, false);
+        return;
+      }
+    }
+    const lado = ponta.x < BORDA_MOVER ? -1 : ponta.x > this.w - BORDA_MOVER ? 1 : 0;
+    if (!lado || !this.folhas[this.daVez + lado]) {
+      clearTimeout(this.ponta.borda);
+      this.ponta.borda = 0;
+    } else if (!this.ponta.borda)
+      this.ponta.borda = window.setTimeout(() => {
+        this.ponta.borda = 0;
+        const j = this.daVez + lado;
+        if (this.movendo && this.lateral && this.folhas[j]) this.passarMovendo(j, true);
+      }, ESPERA_BORDA_MS);
+  }
+
+  /** A selecionada em mãos muda de folha da vez sem sair do lugar na tela; `levar` leva a câmera até a nova. */
+  private passarMovendo(j: number, levar: boolean): void {
+    const m = this.movendo;
+    if (!m) return;
+    const d = vizinha(this.folhas, this.daVez, j, this.w / this.camera.escala);
+    this.daVez = j;
+    this.camera = { ...this.camera, x: this.camera.x + d.x, y: this.camera.y + d.y };
+    // o mesmo ponto da tela, agora com a câmera da nova folha: o deslocamento absorve a diferença
+    m.dx += d.x;
+    m.dy += d.y;
+    if (levar) {
+      const f = this.folhas[j];
+      const { escala } = this.camera;
+      this.virar(
+        limitar({ x: f.x + f.largura / 2 - this.w / 2 / escala, y: this.camera.y, escala }, caixaDe(f), this.w, this.h),
+      );
+    }
+    this.secaSuja = true;
+    this.sujar();
   }
 
   // ---- formas ----
@@ -1283,6 +1353,8 @@ export class Editor {
     this.laco = null;
     this.area = null;
     this.movendo = null;
+    clearTimeout(this.ponta.borda);
+    this.ponta.borda = 0;
     this.tocando = null;
     this.previstas = [];
     this.borracha.hidden = true;
