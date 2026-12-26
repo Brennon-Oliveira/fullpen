@@ -1,6 +1,7 @@
 import type { CorPapel, Papel } from "../api";
 import { type CommandDef, defineCommand } from "../commands";
 import { t } from "../texto";
+import { alternarDiagnostico, diagnosticoLigado } from "./diagnostico-caneta";
 import {
   ajeitaFormas,
   alternarApagaInteiro,
@@ -136,6 +137,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   def("barra.personalizar", "personalizarBarra", (x) => x.personalizarBarra());
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
   def("folha.so-caneta", "soCaneta", alternarSoCaneta, { checked: soCaneta });
+  def("folha.diagnostico-caneta", "diagnosticoCaneta", alternarDiagnostico, { checked: diagnosticoLigado });
   def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
   def("folha.opcoes", "opcoesFerramenta", (x) => x.opcoesDaFerramenta(), {
     ...naFolha(() => temOpcoes(ferramenta())),

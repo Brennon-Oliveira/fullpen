@@ -3,7 +3,7 @@ import type { Amostra } from "./pena";
 /**
  * Traduz ponteiros em intenções: escrever, apagar, mover, aproximar.
  *
- * - Caneta escreve; a ponta de trás e o botão lateral apagam.
+ * - Caneta escreve; a ponta de trás e o botão lateral apagam (também se o botão é apertado com a caneta já na folha).
  * - Dedo move a tela, com inércia (com o cadeado "Só a caneta", só dois dedos movem e aproximam); dois dedos aproximam. A palma é ignorada: enquanto a caneta toca,
  *   paira ou acabou de sair, nenhum toque conta.
  * - Mouse escreve; botão do meio ou espaço movem. Roda move, Ctrl + roda aproxima.
@@ -42,13 +42,17 @@ export interface Alvo {
 const PALMA_MS = 500;
 /** Com o cadeado, um contato mais largo que isto (px) é palma, não ponta de dedo. */
 const CONTATO_PALMA = 30;
+/** Depois de ver o botão lateral apertado, por quanto tempo (ms) um toque novo ainda apaga. */
+const APAGA_MS = 150;
 
 type Acao = "escrever" | "mover";
 
 export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
-  let ativo: { id: number; acao: Acao; dedo: boolean; x: number; y: number } | null = null;
+  let ativo: { id: number; acao: Acao; dedo: boolean; x: number; y: number; apaga?: boolean } | null = null;
   const dedos = new Map<number, { x: number; y: number }>();
   let canetaVistaEm = -Infinity;
+  /** Quando o botão lateral (ou a ponta de trás) foi visto apertado, com a caneta no ar ou na folha. */
+  let lateralVistoEm = -Infinity;
   let espaco = false;
   let rastro: { t: number; dx: number; dy: number }[] = [];
   const temBruto = "onpointerrawupdate" in window;
@@ -71,8 +75,11 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     return (todos.length ? todos : [e]).map(amostra);
   };
   const palma = () => performance.now() - canetaVistaEm < PALMA_MS || (ativo?.acao === "escrever" && !ativo.dedo);
+  /** O botão lateral (2) ou a ponta de trás (32, `button` 5) está apertado neste evento. */
+  const lateral = (e: PointerEvent) => e.pointerType === "pen" && ((e.buttons & 34) !== 0 || e.button === 5);
+  // alguns aparelhos mandam o botão só com a caneta no ar, e o toque chega sem ele: vale por um instante
   const apaga = (e: PointerEvent) =>
-    e.pointerType === "pen" && (e.buttons & 32 || e.button === 5 || e.buttons & 2) !== 0;
+    lateral(e) || (e.pointerType === "pen" && performance.now() - lateralVistoEm < APAGA_MS);
   const marcar = () => el.classList.toggle("movendo", espaco || ativo?.acao === "mover" || dedos.size > 0);
 
   function anotar(dx: number, dy: number): void {
@@ -127,11 +134,12 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     if (!mover && e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
-    ativo = { id: e.pointerId, acao: mover ? "mover" : "escrever", dedo: false, ...p };
+    const apagar = !mover && apaga(e);
+    ativo = { id: e.pointerId, acao: mover ? "mover" : "escrever", dedo: false, ...p, apaga: apagar };
     rastro = [];
     if (!mover) {
       alvo.pousar(p.x, p.y);
-      alvo.comecar(amostra(e), apaga(e), e.shiftKey);
+      alvo.comecar(amostra(e), apagar, e.shiftKey);
     }
     marcar();
   }
@@ -151,6 +159,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
 
   function andar(e: PointerEvent): void {
     if (e.pointerType === "pen") canetaVistaEm = performance.now();
+    if (lateral(e)) lateralVistoEm = performance.now();
     if (e.pointerType === "touch" && dedos.has(e.pointerId)) {
       const p = local(e);
       if (dedos.size >= 2) {
@@ -180,6 +189,15 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
       anotar(p.x - ativo.x, p.y - ativo.y);
       ativo.x = p.x;
       ativo.y = p.y;
+      return;
+    }
+    if (ativo.acao === "escrever" && !ativo.apaga && !ativo.dedo && lateral(e)) {
+      // o botão foi apertado com a caneta já na folha: o traço até aqui fica e daqui em diante apaga
+      ativo.apaga = true;
+      const p = local(e);
+      alvo.terminar();
+      alvo.pousar(p.x, p.y);
+      alvo.comecar(amostra(e), true, false);
       return;
     }
     if (!temBruto) alvo.continuar(lote(e));

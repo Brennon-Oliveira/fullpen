@@ -63,6 +63,31 @@ describe("entrada", () => {
     }
   });
 
+  it("botão lateral apertado só com a caneta no ar ainda apaga o toque seguinte", () => {
+    const { alvo, p } = montar();
+    p("pointermove", "pen", 1, 0, 0, { buttons: 2 });
+    p("pointerdown", "pen", 1, 0, 0, { buttons: 1, pressure: 0.5 });
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true, false);
+  });
+
+  it("passado o instante, o toque sem botão volta a escrever", () => {
+    const { alvo, p } = montar();
+    p("pointermove", "pen", 1, 0, 0, { buttons: 2 });
+    agora += 400;
+    p("pointerdown", "pen", 1, 0, 0, { buttons: 1 });
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), false, false);
+  });
+
+  it("botão lateral apertado no meio do traço: o traço termina e passa a apagar", () => {
+    const { alvo, p } = montar();
+    p("pointerdown", "pen", 1, 0, 0, { buttons: 1 });
+    p("pointermove", "pen", 1, 10, 0, { buttons: 3 });
+    expect(alvo.terminar).toHaveBeenCalledOnce();
+    expect(alvo.comecar).toHaveBeenLastCalledWith(expect.objectContaining({ x: 10 }), true, false);
+    p("pointermove", "pen", 1, 20, 0, { buttons: 3 });
+    expect(alvo.comecar).toHaveBeenCalledTimes(2);
+  });
+
   it("o sistema tomar o ponteiro não perde o traço", () => {
     const { alvo, p } = montar();
     p("pointerdown", "pen", 1, 0, 0);
