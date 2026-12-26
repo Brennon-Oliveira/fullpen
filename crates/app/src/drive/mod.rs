@@ -9,6 +9,7 @@
 
 pub mod cliente;
 pub mod cofre;
+pub mod http;
 pub mod oauth;
 
 #[cfg(test)]

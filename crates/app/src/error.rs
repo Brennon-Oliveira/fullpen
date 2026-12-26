@@ -42,6 +42,12 @@ pub enum IpcError {
     UnsupportedFile,
     /// O Windows não tem o reconhecimento de escrita à mão de nenhum idioma.
     HandwritingUnavailable,
+    /// O login do Google falhou: `etapa` diz onde (`abrir`, `volta`, `troca`, `guardar`, `ligar`) e
+    /// `detail` é o motivo técnico, mostrado ao lado para quem precisa dizer o que aconteceu.
+    Login {
+        etapa: String,
+        detail: String,
+    },
     Internal {
         detail: String,
     },
@@ -59,6 +65,13 @@ impl IpcError {
 
     pub fn invalid(detail: impl ToString) -> Self {
         Self::Invalid {
+            detail: detail.to_string(),
+        }
+    }
+
+    pub fn login(etapa: impl ToString, detail: impl ToString) -> Self {
+        Self::Login {
+            etapa: etapa.to_string(),
             detail: detail.to_string(),
         }
     }

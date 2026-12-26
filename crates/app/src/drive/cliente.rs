@@ -54,7 +54,7 @@ pub struct Drive {
 
 impl Drive {
     pub fn novo(cfg: Config, cofre: Arc<dyn Cofre>, sessao: Sessao) -> Resultado<Self> {
-        let http = Client::builder()
+        let http = super::http::construtor()
             .timeout(Duration::from_secs(120))
             .build()
             .map_err(|e| erro("rede", e))?;
