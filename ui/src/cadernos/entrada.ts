@@ -264,11 +264,46 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     marcar();
   };
   const semMenu = (e: Event) => e.preventDefault();
+
+  /**
+   * Android (`MainActivity.dispatchTouchEvent`): a caneta com o botão apertado, que a WebView às vezes não
+   * entrega como ponteiro, chega daqui como `fp-pen` e vira um traço de borracha. Se os eventos de
+   * ponteiro chegaram (há `ativo`), os daqui são ignorados.
+   */
+  function nativa(ev: Event): void {
+    const d = (ev as CustomEvent<{ a: number; k: boolean; x: number; y: number; p: number }>).detail;
+    if (!d?.k) return;
+    const escala = window.devicePixelRatio || 1;
+    caixa = el.getBoundingClientRect();
+    const p = local({ clientX: d.x / escala, clientY: d.y / escala });
+    const amostraNativa = (): Amostra => ({
+      ...alvo.paraMundo(p.x, p.y),
+      pressao: alvo.pressao(d.p),
+      inclinacao: 0,
+      t: performance.now(),
+    });
+    // ação do Android: 0 toque, 2 mover, 1 e 3 soltar (as próprias do Samsung, 211 a 213, seguem a mesma ordem)
+    const fase = d.a === 0 || d.a === 211 ? "baixo" : d.a === 2 || d.a === 213 ? "andar" : "soltar";
+    if (fase === "baixo") {
+      if (ativo) return;
+      alvo.parar();
+      ativo = { id: -1, acao: "escrever", dedo: false, x: p.x, y: p.y, apaga: true };
+      alvo.pousar(p.x, p.y);
+      alvo.comecar(amostraNativa(), true, false);
+    } else if (ativo?.id === -1) {
+      if (fase === "andar") alvo.continuar([amostraNativa()]);
+      else {
+        ativo = null;
+        alvo.terminar();
+      }
+    }
+  }
   // a roda precisa chegar antes do zoom da janela, que ouve no `window` em captura
   const rodaJanela = (e: WheelEvent) => {
     if (e.target instanceof Node && el.contains(e.target)) roda(e);
   };
 
+  window.addEventListener("fp-pen", nativa);
   el.addEventListener("pointerdown", baixar);
   el.addEventListener("pointermove", andar);
   if (temBruto) el.addEventListener("pointerrawupdate", bruto);
@@ -280,6 +315,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   window.addEventListener("keyup", tecla);
   window.addEventListener("blur", perdeuFoco);
   return () => {
+    window.removeEventListener("fp-pen", nativa);
     window.removeEventListener("wheel", rodaJanela, { capture: true });
     window.removeEventListener("keydown", tecla);
     window.removeEventListener("keyup", tecla);

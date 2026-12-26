@@ -104,6 +104,28 @@ describe("entrada", () => {
     expect(alvo.comecar).toHaveBeenCalledTimes(2);
   });
 
+  it("Android: a caneta com o botão, que só chega pelo repasse nativo, apaga", () => {
+    const { alvo } = montar();
+    const nat = (a: number, x: number) =>
+      window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a, k: true, x, y: 5, p: 0.5 } }));
+    nat(0, 10);
+    nat(2, 20);
+    nat(1, 20);
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.objectContaining({ x: 10 }), true, false);
+    expect(alvo.continuar).toHaveBeenCalledOnce();
+    expect(alvo.terminar).toHaveBeenCalledOnce();
+  });
+
+  it("Android: o repasse é ignorado quando o ponteiro chegou, e sem botão não faz nada", () => {
+    const { alvo, p } = montar();
+    p("pointerdown", "pen", 1, 0, 0, { pressure: 0.5 });
+    window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a: 0, k: true, x: 1, y: 1, p: 0.5 } }));
+    expect(alvo.comecar).toHaveBeenCalledOnce();
+    p("pointerup", "pen", 1, 0, 0, { buttons: 0 });
+    window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a: 0, k: false, x: 1, y: 1, p: 0.5 } }));
+    expect(alvo.comecar).toHaveBeenCalledOnce();
+  });
+
   it("o sistema tomar o ponteiro não perde o traço", () => {
     const { alvo, p } = montar();
     p("pointerdown", "pen", 1, 0, 0);

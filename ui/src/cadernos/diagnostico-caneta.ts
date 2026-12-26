@@ -46,8 +46,19 @@ export function alternarDiagnostico(): void {
     if (linhas.length > MAX_LINHAS) linhas.shift();
     el.textContent = linhas.join("\n");
   };
+  const nativo = (e: Event) => {
+    const d = (e as CustomEvent<{ a: number; b: number; k: boolean; p: number }>).detail;
+    const l = `nat a${d.a} bs${d.b} p${d.p.toFixed(2)}`;
+    if (l === ultimo) return;
+    ultimo = l;
+    linhas.push(l);
+    if (linhas.length > MAX_LINHAS) linhas.shift();
+    el.textContent = linhas.join("\n");
+  };
+  window.addEventListener("fp-pen", nativo);
   for (const t of EVENTOS) document.addEventListener(t, ouvir, { capture: true, passive: true });
   parar = () => {
+    window.removeEventListener("fp-pen", nativo);
     for (const t of EVENTOS) document.removeEventListener(t, ouvir, { capture: true });
   };
 }
