@@ -12,6 +12,7 @@ pub mod migrate;
 pub mod model;
 pub mod pastas;
 pub mod sdocx;
+pub mod sincronizar;
 pub mod store;
 pub mod textos;
 pub mod tinta;

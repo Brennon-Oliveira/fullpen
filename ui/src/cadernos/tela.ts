@@ -231,6 +231,11 @@ export class Tela {
 
   // ---- trocar de aba ----
 
+  /** Uma rodada da sincronização trouxe ou tirou cadernos. */
+  async aposSincronizar(): Promise<void> {
+    if (this.ativa === null) await this.biblioteca.atualizar().catch(erro);
+  }
+
   async ativar(id: string | null): Promise<void> {
     if (id !== null && id === this.ativa && this.aberto) return;
     this.deixarAtual();

@@ -22,6 +22,9 @@ tauri-plugin-opener = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 png = { workspace = true }
 uuid = { workspace = true }
+reqwest = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
 # Módulos opcionais acrescentam aqui o que precisam (single-instance, updater,
 # os...), sempre pela tabela [workspace.dependencies] da raiz.
 
@@ -31,6 +34,7 @@ tauri-plugin-single-instance = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+keyring = { workspace = true }
 windows = { workspace = true }
 windows-collections = { workspace = true }
 

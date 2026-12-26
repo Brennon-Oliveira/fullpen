@@ -83,7 +83,42 @@ fn limpar_nome(nome: &str) -> Result<String> {
     Ok(nome.to_string())
 }
 
+/// Grava as pastas como estão (a sincronização grava o que juntou).
+pub fn gravar(store: &Store, pastas: &Pastas) -> Result<()> {
+    mudar(store, |p| {
+        *p = pastas.clone();
+        Ok(())
+    })
+    .map(|_| ())
+}
+
 impl Pastas {
+    /// Junta duas listas sem perder nada de nenhuma: as pastas das duas (a daqui vale quando a id
+    /// repete) e o lugar de cada caderno (o daqui vale; o lá só entra se não há aqui). Mãe que não
+    /// existe depois de juntar vira a raiz.
+    pub fn unir(&self, outra: &Pastas) -> Pastas {
+        let mut itens = self.itens.clone();
+        for p in &outra.itens {
+            if !itens.iter().any(|i| i.id == p.id) {
+                itens.push(p.clone());
+            }
+        }
+        let ids: Vec<Uuid> = itens.iter().map(|p| p.id).collect();
+        for p in &mut itens {
+            if p.mae.is_some_and(|m| !ids.contains(&m) || m == p.id) {
+                p.mae = None;
+            }
+        }
+        let mut onde = outra.onde.clone();
+        onde.extend(self.onde.iter().map(|(c, p)| (*c, *p)));
+        onde.retain(|_, p| ids.contains(p));
+        Pastas {
+            version: VERSAO,
+            itens,
+            onde,
+        }
+    }
+
     fn achar(&mut self, id: Uuid) -> Result<&mut Pasta> {
         self.itens
             .iter_mut()

@@ -12,6 +12,7 @@ import { registerFeedbackCommands } from "./feedback";
 import { type MenuSpec, referencedCommands, resolveMenu } from "./menubar";
 import { topMenus } from "./menus";
 import type { MenuItem } from "./popup";
+import { registerSincronizacaoCommands } from "./sincronizacao";
 
 const viewItems = (): MenuItem[] =>
   resolveMenu((topMenus.find((m) => m.label() === "Exibir")?.items ?? []) as MenuSpec[]);
@@ -21,6 +22,7 @@ describe("menus e comandos base", () => {
     registerBaseCommands();
     registerAtualizacaoCommands();
     registerFeedbackCommands();
+    registerSincronizacaoCommands();
     registerCadernosCommands(() => null);
   });
 

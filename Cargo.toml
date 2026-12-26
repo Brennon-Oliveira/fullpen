@@ -38,6 +38,13 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 
+# sincronização com o Drive (docs/architecture/sincronizacao.md): a mesma reqwest que o atualizador já traz
+reqwest = { version = "0.13", features = ["blocking", "json", "query", "form"] }
+sha2 = "0.11"
+base64 = "0.23"
+# guarda o token de login no Gerenciador de Credenciais do Windows
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+
 # PDF e reconhecimento de escrita pela API do sistema; a mesma versão que o Tauri já usa (docs/architecture/tinta.md)
 windows = { version = "0.62", features = ["Data_Pdf", "Foundation", "Foundation_Collections", "Graphics_Imaging", "Storage_Streams", "UI_Input_Inking", "UI_Input_Inking_Analysis"] }
 # as listas que essa API recebe; é a versão que o próprio `windows` usa

@@ -1,6 +1,7 @@
 import { api, type Caderno, type Pasta, type Pastas } from "../api";
 import { naMovel } from "../movel";
 import { type MenuItem, showMenu } from "../popup";
+import { criarBotaoDaBiblioteca } from "../sincronizacao";
 import { t } from "../texto";
 import { AcoesPastas } from "./acoes-pastas";
 import { botaoIcone, icone } from "./icones";
@@ -67,6 +68,7 @@ export class Biblioteca {
     topo.append(
       this.titulo,
       this.pesquisa.campo,
+      criarBotaoDaBiblioteca(),
       botao("btn", "pasta", t("cadernos.novaPasta"), () => this.novaPasta()),
       // importar PDF e notas abre o seletor de arquivos do computador: ainda não existe no celular
       ...(naMovel() ? [] : [botao("btn", "importar", t("cadernos.importar"), () => acoes.importar())]),

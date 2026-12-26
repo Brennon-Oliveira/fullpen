@@ -1,5 +1,6 @@
 import { getCommand, isEnabled, runCommand, shortcutOf } from "./commands";
 import { closeMenu, type MenuItem, showMenu } from "./popup";
+import { menuDoBotao } from "./sincronizacao";
 
 /**
  * Menus declarativos: a estrutura é dado (ids de comando, separadores, submenus) e cada item é
@@ -121,7 +122,24 @@ export function mountMenuBar(root: HTMLElement, menus: TopMenu[], fim?: BotaoFim
   atualizar.className = "menubtn updatebtn";
   atualizar.addEventListener("mousedown", (e) => e.preventDefault());
 
+  // Estado da sincronização com o Drive, à esquerda do aviso de versão.
+  const sincronia = document.createElement("button");
+  sincronia.className = "menubtn syncbtn";
+  sincronia.addEventListener("mousedown", (e) => e.preventDefault());
+
   return {
+    /** Mostra o botão da sincronização (`null` o tira). */
+    setSync(texto: string | null, dica: string, aoClicar: (botao: HTMLElement) => void) {
+      if (!texto) return sincronia.remove();
+      sincronia.textContent = texto;
+      sincronia.title = dica;
+      sincronia.onclick = () => aoClicar(sincronia);
+      sincronia.oncontextmenu = (e) => {
+        e.preventDefault();
+        menuDoBotao(sincronia);
+      };
+      root.insertBefore(sincronia, atualizar.isConnected ? atualizar : fim ? botaoFim : null);
+    },
     /** Mostra o botão de atualização (`null` o tira). */
     setUpdate(texto: string | null, dica: string, aoClicar: () => void) {
       if (!texto) return atualizar.remove();
@@ -129,6 +147,7 @@ export function mountMenuBar(root: HTMLElement, menus: TopMenu[], fim?: BotaoFim
       atualizar.title = dica;
       atualizar.onclick = aoClicar;
       root.insertBefore(atualizar, fim ? botaoFim : null);
+      if (sincronia.isConnected) root.insertBefore(sincronia, atualizar);
     },
     /** Reescreve os nomes dos menus (troca de idioma). Os itens já são lidos a cada abertura. */
     refresh() {

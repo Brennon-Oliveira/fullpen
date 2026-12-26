@@ -6,6 +6,7 @@
 // gera aviso de código morto.
 pub mod commands;
 pub mod dev;
+pub mod drive;
 pub mod embedded_notes;
 pub mod error;
 pub mod escrita;
@@ -58,6 +59,7 @@ pub fn run() {
         .manage(janelas::JanelasState::default())
         .manage(pdf::Pdfs::default())
         .manage(escrita::Leitor::default())
+        .manage(commands::sincronizacao::Sincronia::novo())
         .setup(|app| {
             // o estado depende do `Store`, e no celular a pasta só existe depois que o app nasce
             let store = abrir_store(app.handle())?;
@@ -75,6 +77,7 @@ pub fn run() {
             ));
             janelas::restore_windows(app.handle())?;
             escrita::comecar(app.handle().clone())?;
+            commands::sincronizacao::comecar(app.handle().clone());
             let app = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 let agora = commands::cadernos::agora_ms();

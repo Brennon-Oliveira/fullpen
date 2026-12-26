@@ -215,6 +215,35 @@ kbd {
   background: var(--accent);
   filter: brightness(1.12);
 }
+.syncbtn {
+  margin: 2px 4px 2px auto;
+  padding: 2px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.syncbtn:hover {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.syncbtn-lib {
+  white-space: nowrap;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.syncbtn-lib[hidden] {
+  display: none;
+}
+.syncbtn-lib.girando {
+  opacity: 0.7;
+}
+.syncbtn + .updatebtn,
+.syncbtn + .feedbackbtn {
+  margin-left: 0;
+}
 .updatebtn + .feedbackbtn {
   margin-left: 0;
 }
