@@ -6,10 +6,22 @@
 <title>Termos de uso · Fullpen</title>
 <link rel="canonical" href="https://fullpen.branaos.com.br/termos.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="labs-site.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="v-site">
+<header class="lb-top">
+<div class="lb-wrap">
+<a class="lb-brand" href="/" aria-label="FullPen, início"><img class="lb-mk" src="favicon.svg" width="28" height="28" alt=""><span>FullPen</span><i class="lb-caret" aria-hidden="true"></i></a>
+<nav class="lb-nav" aria-label="Seções"><a href="/#v-uso">Em uso</a><a href="/#v-tela">Tela infinita</a><a href="/#v-caneta">Caneta</a><a href="/#v-maos">Gestos</a><a href="/#v-pdf">PDF</a><a href="/#v-faq">Dúvidas</a></nav>
+<div class="lb-act"><a class="lb-btn" href="https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest">Baixar</a><button class="lb-burger" id="lb-burger" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="lb-drawer"><span></span><span></span><span></span></button></div>
+</div>
+<div class="lb-drawer" id="lb-drawer"><a href="/#v-uso">Em uso</a><a href="/#v-tela">Tela infinita</a><a href="/#v-caneta">Caneta</a><a href="/#v-maos">Gestos</a><a href="/#v-pdf">PDF</a><a href="/#v-faq">Dúvidas</a><a href="https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest">Baixar</a></div>
+</header>
 <div class="paper">
 <div class="wrap" style="max-width:720px;padding:48px 20px 80px;line-height:1.65">
 <p><a href="/">← Fullpen</a></p>
@@ -27,11 +39,19 @@
 <p>Contato: contato@branaos.com.br. Veja também a <a href="privacidade.html">política de privacidade</a>.</p>
 
 </div>
-<footer class="site"><div class="wrap">
-  <span>Fullpen · gratuito, licença MIT · um projeto <strong style="color:var(--ink)">BranaOS Labs</strong></span>
-  <span class="mono">contato@branaos.com.br</span>
-</div></footer>
+<footer class="lb-foot">
+<div class="lb-wrap">
+<div class="lb-foot-grid">
+<div class="lb-foot-brand"><a class="lb-brand" href="/"><img class="lb-mk" src="favicon.svg" width="28" height="28" alt=""><span>FullPen</span><i class="lb-caret" aria-hidden="true"></i></a><p>Um projeto da BranaOS Labs. Gratuito, código aberto sob licença MIT.</p></div>
+<nav aria-label="FullPen"><h2>FullPen</h2><ul><li><a href="/#v-uso">Em uso</a></li><li><a href="/#v-tela">Tela infinita</a></li><li><a href="/#v-caneta">Caneta</a></li><li><a href="/#v-maos">Gestos</a></li><li><a href="/#v-pdf">PDF</a></li><li><a href="/#v-garantia">Segurança dos dados</a></li></ul></nav>
+<nav aria-label="Projeto"><h2>Projeto</h2><ul><li><a href="https://github.com/Brennon-Oliveira/fullpen">GitHub</a></li><li><a href="https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest">Versões</a></li><li><a href="mailto:contato@branaos.com.br">Contato</a></li><li><a href="/privacidade.html">Privacidade</a></li><li><a href="/termos.html">Termos</a></li></ul></nav>
+<nav aria-label="Família Full"><h2>Família Full</h2><ul><li><a href="https://fullpad.branaos.com.br/">FullPad</a></li><li><a href="https://fullwriter.branaos.com.br/">FullWriter</a></li><li><a href="https://fullpen.branaos.com.br/" aria-current="true">FullPen</a></li></ul></nav>
+</div>
+<div class="lb-foot-base"><span>branaos<b>/</b>labs</span><span>contato@branaos.com.br</span></div>
+</div>
+</footer>
 </div>
 </main>
+<script src="labs-site.js"></script>
 </body>
 </html>
