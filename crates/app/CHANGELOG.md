@@ -2,6 +2,13 @@
 
 Uma seção por versão, da mais nova para a mais antiga, no formato `## x.y.z · aaaa-mm-dd` (a data é opcional). A versão nova entra no topo. O app embute este arquivo.
 
+## 0.3.0 · 2026-12-26
+
+### Novidades
+
+- Cadeado "Só a caneta" na barra de ferramentas: ligado, o dedo e a palma da mão não riscam nem movem a folha, e só a caneta escreve. Dois dedos ainda movem e dão zoom.
+- Na vista lateral, arraste a seleção até a borda da folha, espere um instante, e ela passa para a folha ao lado.
+
 ## 0.2.3 · 2026-12-26
 
 ### Correções

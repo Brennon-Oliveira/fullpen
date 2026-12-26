@@ -1,4 +1,4 @@
-## Correções
+## Novidades
 
-- No celular, o login do Drive falhava depois de você aprovar no Google, porque o app não conseguia validar a conexão segura. Agora usa os certificados do próprio Android.
-- Se o login falhar, o aviso diz em que etapa parou e por quê.
+- Cadeado "Só a caneta" na barra de ferramentas: ligado, o dedo e a palma da mão não riscam nem movem a folha, e só a caneta escreve. Dois dedos ainda movem e dão zoom.
+- Na vista lateral, arraste a seleção até a borda da folha, espere um instante, e ela passa para a folha ao lado.
