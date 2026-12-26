@@ -250,7 +250,16 @@ jobs:
         working-directory: crates/app
         env:
           FULLPEN_GOOGLE_CLIENT_ID: ${{ secrets.FULLPEN_GOOGLE_CLIENT_ID_ANDROID }}
-        run: cargo tauri android build --apk --target aarch64 --ci
+        # O Maven Central responde 429 (limite por IP dos runners) de vez em quando e o Gradle
+        # desiste na hora; sem repetir, uma versão inteira cai por isso. A compilação do Rust já
+        # está pronta na segunda tentativa, então só o Gradle refaz.
+        run: |
+          for tentativa in 1 2 3 4; do
+            cargo tauri android build --apk --target aarch64 --ci && exit 0
+            echo "::warning::tentativa $tentativa do APK falhou; esperando para repetir"
+            sleep $((tentativa * 45))
+          done
+          exit 1
       - name: Alinhar e assinar
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
