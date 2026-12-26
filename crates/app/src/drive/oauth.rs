@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 /// Erro de login ou de rede. Sem prosa: o app o converte em código.
@@ -86,10 +87,48 @@ fn decodificar(s: &str) -> String {
 /// Uma tentativa de login em andamento: o endereço para abrir no navegador e o servidor que espera.
 pub struct Tentativa {
     pub url: String,
-    listener: TcpListener,
+    retorno: Retorno,
     estado: String,
     verifier: String,
     redirect: String,
+}
+
+/// De onde vem a volta do navegador: um servidor em 127.0.0.1 (computador) ou o endereço do próprio
+/// app, entregue pelo sistema (celular: `entregar`).
+enum Retorno {
+    Porta(TcpListener),
+    Esquema(Receiver<String>),
+}
+
+/// Quem espera o endereço de volta no celular. Uma tentativa por vez: a nova troca a anterior.
+static ENTREGA: Mutex<Option<Sender<String>>> = Mutex::new(None);
+
+/// O sistema abriu o app por um endereço dele (`com.branaos.fullpen:/oauth2redirect?code=…`).
+/// Devolve `true` se havia um login esperando por ele.
+pub fn entregar(url: &str) -> bool {
+    let Ok(g) = ENTREGA.lock() else { return false };
+    g.as_ref()
+        .is_some_and(|tx| tx.send(url.to_string()).is_ok())
+}
+
+/// O valor de um parâmetro da consulta de um endereço de volta.
+pub fn parametro(url: &str, nome: &str) -> Option<String> {
+    let consulta = url.split_once('?')?.1.split('#').next()?;
+    consulta.split('&').find_map(|p| {
+        p.split_once('=')
+            .filter(|(n, _)| *n == nome)
+            .map(|(_, v)| decodificar(v))
+    })
+}
+
+/// Login do celular: o Google devolve para um endereço do próprio app (cliente do tipo Android, que
+/// não aceita 127.0.0.1), e o sistema o entrega por `entregar`.
+pub fn iniciar_esquema(cfg: &Config, redirect: &str) -> Tentativa {
+    let (tx, rx) = channel();
+    if let Ok(mut g) = ENTREGA.lock() {
+        *g = Some(tx);
+    }
+    montar(cfg, redirect.to_string(), Retorno::Esquema(rx))
 }
 
 pub fn iniciar(cfg: &Config) -> Result<Tentativa, ErroLogin> {
@@ -99,6 +138,10 @@ pub fn iniciar(cfg: &Config) -> Result<Tentativa, ErroLogin> {
         .map_err(|e| ErroLogin::Rede(e.to_string()))?
         .port();
     let redirect = format!("http://127.0.0.1:{porta}");
+    Ok(montar(cfg, redirect, Retorno::Porta(listener)))
+}
+
+fn montar(cfg: &Config, redirect: String, retorno: Retorno) -> Tentativa {
     let v = pkce();
     let estado = uuid::Uuid::new_v4().simple().to_string();
     let url = format!(
@@ -110,13 +153,13 @@ pub fn iniciar(cfg: &Config) -> Result<Tentativa, ErroLogin> {
         v.desafio,
         estado
     );
-    Ok(Tentativa {
+    Tentativa {
         url,
-        listener,
+        retorno,
         estado,
         verifier: v.verifier,
         redirect,
-    })
+    }
 }
 
 const PAGINA: &str = "<!doctype html><meta charset=utf-8><title>FullPen</title><body style=\"font-family:sans-serif;margin:3em\"><h2>Pronto.</h2><p>Pode fechar esta janela e voltar ao FullPen.</p>";
@@ -125,12 +168,16 @@ impl Tentativa {
     /// Espera o navegador voltar. Confere o `state`; qualquer outro pedido (favicon, sondagem) é
     /// respondido e ignorado.
     pub fn aguardar(&self, limite: Duration) -> Result<String, ErroLogin> {
-        self.listener
+        let listener = match &self.retorno {
+            Retorno::Porta(l) => l,
+            Retorno::Esquema(rx) => return self.aguardar_esquema(rx, limite),
+        };
+        listener
             .set_nonblocking(true)
             .map_err(|e| ErroLogin::Rede(e.to_string()))?;
         let fim = Instant::now() + limite;
         while Instant::now() < fim {
-            let Ok((mut s, _)) = self.listener.accept() else {
+            let Ok((mut s, _)) = listener.accept() else {
                 std::thread::sleep(Duration::from_millis(50));
                 continue;
             };
@@ -162,6 +209,27 @@ impl Tentativa {
             return match (par("code"), par("error")) {
                 (Some(c), _) => Ok(c),
                 _ => Err(ErroLogin::Cancelado),
+            };
+        }
+        Err(ErroLogin::Cancelado)
+    }
+
+    fn aguardar_esquema(
+        &self,
+        rx: &Receiver<String>,
+        limite: Duration,
+    ) -> Result<String, ErroLogin> {
+        let fim = Instant::now() + limite;
+        while let Some(resta) = fim.checked_duration_since(Instant::now()) {
+            let Ok(url) = rx.recv_timeout(resta) else {
+                break;
+            };
+            if parametro(&url, "state").as_deref() != Some(&self.estado) {
+                continue;
+            }
+            return match parametro(&url, "code") {
+                Some(c) => Ok(c),
+                None => Err(ErroLogin::Cancelado),
             };
         }
         Err(ErroLogin::Cancelado)
@@ -265,5 +333,79 @@ impl Sessao {
             .lock()
             .map(|a| a.0.clone())
             .map_err(|e| ErroLogin::Rede(e.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod testes_esquema {
+    use super::*;
+
+    // a entrega é uma só para o processo: os testes de login por esquema andam um de cada vez
+    static SERIE: Mutex<()> = Mutex::new(());
+
+    fn cfg() -> Config {
+        Config {
+            client_id: "id".into(),
+            client_secret: None,
+            auth_url: "https://exemplo/auth".into(),
+            token_url: "https://exemplo/token".into(),
+            api_url: String::new(),
+            upload_url: String::new(),
+            raiz_nome: "FullPen".into(),
+            espera_ms: 0,
+        }
+    }
+
+    #[test]
+    fn parametro_le_a_consulta_e_decodifica() {
+        let u = "com.branaos.fullpen:/oauth2redirect?state=ab&code=4%2F0AX#fim";
+        assert_eq!(parametro(u, "code").as_deref(), Some("4/0AX"));
+        assert_eq!(parametro(u, "state").as_deref(), Some("ab"));
+        assert_eq!(parametro(u, "nada"), None);
+    }
+
+    #[test]
+    fn login_por_esquema_recebe_o_codigo_pelo_endereco_do_app() {
+        let _s = SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let t = iniciar_esquema(&cfg(), "com.branaos.fullpen:/oauth2redirect");
+        assert!(
+            t.url
+                .contains("redirect_uri=com.branaos.fullpen%3A%2Foauth2redirect")
+        );
+        // um retorno de outra tentativa (state errado) é ignorado
+        assert!(entregar(
+            "com.branaos.fullpen:/oauth2redirect?state=outro&code=x"
+        ));
+        let certo = format!(
+            "com.branaos.fullpen:/oauth2redirect?state={}&code=4%2Fabc",
+            t.estado
+        );
+        assert!(entregar(&certo));
+        assert_eq!(t.aguardar(Duration::from_secs(2)).as_deref(), Ok("4/abc"));
+    }
+
+    #[test]
+    fn login_por_esquema_recusado_pela_pessoa_vira_cancelado() {
+        let _s = SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let t = iniciar_esquema(&cfg(), "com.branaos.fullpen:/oauth2redirect");
+        let url = format!(
+            "com.branaos.fullpen:/oauth2redirect?state={}&error=access_denied",
+            t.estado
+        );
+        assert!(entregar(&url));
+        assert_eq!(
+            t.aguardar(Duration::from_secs(2)),
+            Err(ErroLogin::Cancelado)
+        );
+    }
+
+    #[test]
+    fn sem_retorno_o_tempo_acaba_em_cancelado() {
+        let _s = SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let t = iniciar_esquema(&cfg(), "com.branaos.fullpen:/oauth2redirect");
+        assert_eq!(
+            t.aguardar(Duration::from_millis(100)),
+            Err(ErroLogin::Cancelado)
+        );
     }
 }

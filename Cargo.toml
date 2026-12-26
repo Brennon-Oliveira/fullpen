@@ -42,6 +42,8 @@ tauri-plugin-updater = "2"
 reqwest = { version = "0.13", features = ["blocking", "json", "query", "form"] }
 sha2 = "0.11"
 base64 = "0.23"
+# retorno do login do Google no celular (endereço do próprio app)
+tauri-plugin-deep-link = "2"
 # guarda o token de login no Gerenciador de Credenciais do Windows
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
 

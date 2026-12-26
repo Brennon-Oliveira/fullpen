@@ -43,7 +43,7 @@ O APK sai em `crates/app/gen/android/app/build/outputs/apk/universal/<perfil>/`.
 - **Importar e exportar** (PDF, imagem, `.sdocx`): o seletor do Android devolve `content://`, não caminho; precisa de leitura por URI. Os botões e itens ficam escondidos.
 - **PDF anotado**: o desenho do PDF usa a API do Windows; no Android precisaria do `PdfRenderer`.
 - **Pesquisar a escrita e converter em texto**: usa o reconhecimento do Windows; no celular a busca só vale para o título.
-- **Sincronização com o Drive**: ver `docs/architecture/sincronizacao.md`; o celular segue o mesmo formato de pasta e usa o mesmo `core`, só o login muda (ID de cliente Android).
+- **Sincronização com o Drive**: ver `docs/architecture/sincronizacao.md`. Mesmo motor e mesmo formato do computador; muda só o login e o cofre (seção abaixo). **Nunca foi executada num aparelho** (a nuvem não tem emulador nem navegador do Android): o que foi conferido é a compilação, os testes do login por endereço do app e o `intent-filter` no manifesto do APK.
 - Botão voltar do Android, teclado na tela sobre a caixa de texto e rotação da tela ainda sem tratamento próprio.
 
 ## Testar sem o aparelho
@@ -55,3 +55,10 @@ Não há emulador na nuvem (sem KVM). Para ver a interface em tamanho de celular
 - A barra da folha tem uma alça (seis pontos): arrastar e soltar a menos de 56 px de uma borda encaixa nela (embaixo, em cima, esquerda, direita); soltar longe das bordas deixa a barra flutuante. A conta é pura e testada em `ui/src/cadernos/barra-layout.ts`.
 - Menu "···" > "Personalizar a barra…" (comando `barra.personalizar`): posição e itens visíveis. Tudo vai por `readSetting`/`writeSetting`, chave `barra`; "Restaurar o padrão" volta ao original.
 - No celular, os submenus do `popup.ts` abrem em profundidade (o conteúdo é trocado, com "‹" para voltar) e o menu se posiciona abaixo ou acima do botão, conforme couber.
+
+## Sincronização com o Drive no celular
+
+- **Login**: cliente OAuth do tipo **Android** (pacote `com.branaos.fullpen` + SHA-1 da chave definitiva), PKCE, sem segredo. O Google não aceita `127.0.0.1` nesse tipo de cliente: o retorno é `com.branaos.fullpen:/oauth2redirect`. O navegador abre pelo `open_url`; a volta chega pelo plugin `deep-link` (esquema declarado em `plugins.deep-link.mobile` do `tauri.conf.json`, que vira o `intent-filter` do manifesto) e `drive::oauth::entregar` a passa ao login que espera (`iniciar_esquema`). A `MainActivity` é `singleTask`, então a volta reaproveita a tela aberta.
+- **Token**: `drive/cofre.rs` (`CofreArquivo`), um arquivo `drive.token` na pasta privada do app (o Android isola essa pasta de outros apps). No computador continua no Gerenciador de Credenciais. `Sincronia::novo(pasta)` nasce no `setup`, porque a pasta só existe depois que o app nasce.
+- **ID de cliente**: `FULLPEN_GOOGLE_CLIENT_ID` na compilação do APK (secret `FULLPEN_GOOGLE_CLIENT_ID_ANDROID` no Actions); sem ele o botão não aparece. O celular usa a pasta **FullPen** do Drive (o build DEV de Windows usa "FullPen (dev)").
+- **Risco ainda não testado**: o `drive.file` vale por projeto do Google Cloud; computador e celular usam IDs diferentes do **mesmo projeto**, então devem enxergar os mesmos arquivos. Se o celular não vir os cadernos do computador, é aqui que se procura.
