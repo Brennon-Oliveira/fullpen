@@ -1,3 +1,4 @@
 ## Correções
 
-- O login do Google voltava "invalid_client" no computador e no celular: os IDs de cliente embutidos no instalador e no APK estavam errados. A versão agora confere os IDs antes de compilar.
+- No celular, o botão "Entrar no Drive" não abria o navegador e mostrava um erro. Agora abre a tela de login do Google.
+- No celular, os avisos não ficam mais atrás da barra de navegação do Android.
