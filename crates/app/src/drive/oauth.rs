@@ -259,7 +259,9 @@ impl Tentativa {
 }
 
 fn pedir_token(cfg: &Config, form: &[(&str, String)]) -> Result<Tokens, ErroLogin> {
-    let r = reqwest::blocking::Client::new()
+    let r = super::http::construtor()
+        .build()
+        .map_err(|e| ErroLogin::Rede(e.to_string()))?
         .post(&cfg.token_url)
         .form(form)
         .send()

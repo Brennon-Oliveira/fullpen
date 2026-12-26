@@ -141,21 +141,27 @@ fn tentar(cfg: &Config) -> IpcResult<oauth::Tentativa> {
     oauth::iniciar(cfg).map_err(|e| IpcError::internal(format!("{e:?}")))
 }
 
+fn motivo(e: &impl std::fmt::Debug) -> String {
+    format!("{e:?}")
+}
+
 /// Abre o navegador no login do Google, espera a volta e liga a sincronização.
 #[tauri::command]
 pub async fn sync_entrar(app: AppHandle) -> IpcResult<Status> {
     let cfg = config().ok_or_else(|| IpcError::invalid("sync_indisponivel"))?;
     let tentativa = tentar(&cfg)?;
-    crate::util::open_url(&app, &tentativa.url)?;
+    crate::util::open_url(&app, &tentativa.url)
+        .map_err(|e| IpcError::login("abrir", motivo(&e)))?;
     em_segundo_plano(app, move |app| {
         let s = app.state::<Sincronia>();
         let codigo = tentativa
             .aguardar(LIMITE_LOGIN)
-            .map_err(|_| IpcError::invalid("login_cancelado"))?;
+            .map_err(|e| IpcError::login("volta", format!("{e:?}")))?;
         tentativa
             .trocar(&cfg, &codigo, s.servico.cofre.as_ref())
-            .map_err(|e| IpcError::invalid(format!("login_recusado: {e:?}")))?;
-        definir_ligada(&app.state::<AppState>().store, true)?;
+            .map_err(|e| IpcError::login("troca", format!("{e:?}")))?;
+        definir_ligada(&app.state::<AppState>().store, true)
+            .map_err(|e| IpcError::login("ligar", motivo(&e)))?;
         Ok(rodada(app))
     })
     .await

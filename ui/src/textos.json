@@ -138,8 +138,7 @@
     "no_webgl": "Este computador não oferece a aceleração gráfica (WebGL 2) de que a folha precisa. Atualize o driver de vídeo.",
     "handwriting_unavailable": "Este Windows não tem o reconhecimento de escrita à mão instalado. Em Configurações, Hora e idioma, abra as opções do seu idioma e instale a escrita à mão.",
     "sync_indisponivel": "Esta versão do FullPen ainda não tem o login do Google configurado.",
-    "login_cancelado": "O login não foi concluído.",
-    "login_recusado": "O Google recusou o login. Tente de novo."
+    "login": "O login do Google parou na etapa \"{etapa}\": {detail}"
   },
   "feedback": {
     "botao": "Bug ou sugestão",
