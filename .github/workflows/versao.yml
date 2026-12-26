@@ -142,6 +142,8 @@ jobs:
           fi
           echo "versão anterior: ${atual:-nenhuma}; nova: $TAG"
 
+  # Os testes rodam ao mesmo tempo que as compilações (não antes delas): a publicação espera os três,
+  # então nada sai se um teste falhar, mas a versão não paga os minutos dos testes em fila.
   testes:
     needs: conferir
     if: needs.conferir.outputs.publicar == 'true'
@@ -149,7 +151,7 @@ jobs:
 
   windows:
     name: Instalador de Windows
-    needs: [conferir, testes]
+    needs: conferir
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.conferir.outputs.version }}
@@ -200,7 +202,7 @@ jobs:
 
   android:
     name: APK do celular
-    needs: [conferir, testes]
+    needs: conferir
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.conferir.outputs.version }}
@@ -286,7 +288,7 @@ jobs:
 
   publicar:
     name: Publicar no fullpen-releases
-    needs: [conferir, windows, android]
+    needs: [conferir, testes, windows, android]
     runs-on: windows-latest
     permissions:
       contents: write   # só para criar a tag vX.Y.Z neste repositório
