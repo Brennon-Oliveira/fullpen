@@ -11,9 +11,13 @@ use crate::error::IpcResult;
 use crate::lock::lock;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, Runtime, plugin::TauriPlugin};
+#[cfg(desktop)]
+use tauri::Manager;
+#[cfg(desktop)]
+use tauri::{AppHandle, Emitter, Runtime, plugin::TauriPlugin};
 
 /// Rótulo da janela principal (o do `tauri.conf.json`).
+#[cfg(desktop)]
 const MAIN: &str = "main";
 
 /// Evento "há caminhos na fila" (a interface o ouve com `watchOpenPaths`).
@@ -95,6 +99,7 @@ impl OpenPaths {
 
 /// O plugin. Tem de ser o PRIMEIRO plugin do `Builder`: ele precisa agir antes de qualquer outra
 /// inicialização para a segunda instância encerrar logo.
+#[cfg(desktop)]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     tauri_plugin_single_instance::init(|app: &AppHandle<R>, args, cwd| {
         let paths = paths_from_args(&args, Path::new(&cwd));

@@ -1,0 +1,149 @@
+name: Android
+
+# Gera o APK do celular, assinado com a chave definitiva do Android. Só roda à mão (Actions > Android >
+# Run workflow, ou `gh workflow run android.yml --ref main`): não faz parte do versao.yml, que publica
+# o instalador de Windows e o latest.json do atualizador. Por ora o APK é baixado do GitHub (artefato
+# do run ou, com `publicar`, anexo de um pré-lançamento no fullpen-releases); sem Play Store.
+# Um pré-lançamento nunca vira o "latest" do repositório, então o atualizador de Windows não o vê.
+#
+# Secrets (Settings > Secrets and variables > Actions > Repository secrets):
+#   ANDROID_KEYSTORE_BASE64    conteúdo de ~/.tauri/fullpen-android.jks em base64 (`base64 -w0 arquivo`)
+#   ANDROID_KEYSTORE_PASSWORD  a senha dele (a mesma serve para o alias e a chave, como foi gerada)
+#   FULLPEN_RELEASES_TOKEN     o mesmo do versao.yml; só para `publicar`
+#   FULLPEN_GOOGLE_CLIENT_ID_ANDROID  ID de cliente OAuth do Android (não é segredo; entra na compilação)
+# O alias é `fullpen`. Perder a chave obriga a desinstalar o app para instalar uma versão assinada por outra.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Anexar o APK a um pré-lançamento android-v<versão> no fullpen-releases"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: false
+
+env:
+  RELEASES_REPO: Brennon-Oliveira/fullpen-releases
+  NDK_VERSION: 27.2.12479018
+  BUILD_TOOLS: 35.0.0
+
+jobs:
+  apk:
+    name: APK assinado
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets configurados
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          falta=
+          [ -n "$KS" ] || falta="$falta ANDROID_KEYSTORE_BASE64"
+          [ -n "$PW" ] || falta="$falta ANDROID_KEYSTORE_PASSWORD"
+          if [ -n "$falta" ]; then
+            echo "::error::Faltam os secrets:$falta (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - name: Versão
+        id: versao
+        run: |
+          version=$(awk '/^\[/ { dentro = ($0 == "[workspace.package]") } dentro && /^version *= *"/ { gsub(/^version *= *"|".*$/, ""); print; exit }' Cargo.toml)
+          [ -n "$version" ] || { echo "::error::Não achei a versão em [workspace.package] do Cargo.toml."; exit 1; }
+          IFS=. read -r ma mi pa <<< "$version"
+          # a conta que o Tauri usa: sobe a cada versão, e o Android só aceita instalar por cima versionCode maior
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$((ma * 1000000 + mi * 1000 + pa))" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm --dir ui install --frozen-lockfile
+      - name: SDK e NDK do Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: CLI do Tauri
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Versão do APK
+        env:
+          VERSION: ${{ steps.versao.outputs.version }}
+          CODE: ${{ steps.versao.outputs.code }}
+        run: |
+          printf 'tauri.android.versionName=%s\ntauri.android.versionCode=%s\n' "$VERSION" "$CODE" > crates/app/gen/android/app/tauri.properties
+      - name: Compilar (sem assinatura)
+        working-directory: crates/app
+        env:
+          FULLPEN_GOOGLE_CLIENT_ID: ${{ secrets.FULLPEN_GOOGLE_CLIENT_ID_ANDROID }}
+        run: cargo tauri android build --apk --target aarch64 --ci
+      - name: Alinhar e assinar
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION: ${{ steps.versao.outputs.version }}
+        run: |
+          bt="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          bruto=$(find crates/app/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -1)
+          [ -n "$bruto" ] || { echo "::error::não achei o APK de release"; exit 1; }
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/fullpen-android.jks"
+          mkdir -p saida
+          "$bt/zipalign" -f 4 "$bruto" "$RUNNER_TEMP/alinhado.apk"
+          printf '%s' "$PW" > "$RUNNER_TEMP/senha"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/fullpen-android.jks" --ks-key-alias fullpen \
+            --ks-pass "file:$RUNNER_TEMP/senha" --key-pass "file:$RUNNER_TEMP/senha" \
+            --out "saida/Fullpen_${VERSION}_android-arm64.apk" "$RUNNER_TEMP/alinhado.apk"
+          rm -f "$RUNNER_TEMP/fullpen-android.jks" "$RUNNER_TEMP/senha"
+      - name: Conferir a assinatura e a versão
+        env:
+          VERSION: ${{ steps.versao.outputs.version }}
+          CODE: ${{ steps.versao.outputs.code }}
+        run: |
+          bt="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          apk="saida/Fullpen_${VERSION}_android-arm64.apk"
+          "$bt/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/cert.txt"
+          # a impressão tem de ser a do ID de cliente Android criado no Google Cloud
+          grep -qi "SHA-1 digest: 60b6a14d441f8e66baf93e92f5cef11549cac630" "$RUNNER_TEMP/cert.txt" \
+            || { echo "::error::O APK não foi assinado com a chave definitiva (SHA-1 diferente)."; exit 1; }
+          "$bt/aapt2" dump badging "$apk" | head -1 | tee "$RUNNER_TEMP/badging.txt"
+          grep -q "name='com.branaos.fullpen' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging.txt" \
+            || { echo "::error::pacote, versionCode ou versionName fora do esperado."; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: saida/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Anexar ao pré-lançamento
+        if: inputs.publicar
+        env:
+          GH_TOKEN: ${{ secrets.FULLPEN_RELEASES_TOKEN }}
+          VERSION: ${{ steps.versao.outputs.version }}
+        run: |
+          tag="android-v$VERSION"
+          if ! gh release view "$tag" -R "$RELEASES_REPO" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$RELEASES_REPO" --prerelease --title "Fullpen $VERSION (Android)" \
+              --notes "APK do celular (arm64). Instale por ADB: adb install -r Fullpen_${VERSION}_android-arm64.apk"
+          fi
+          gh release upload "$tag" "saida/Fullpen_${VERSION}_android-arm64.apk" -R "$RELEASES_REPO" --clobber

@@ -10,6 +10,8 @@ workspace = true
 # Biblioteca com nome fixo: main.rs chama `app_lib::run()` sem placeholder.
 [lib]
 name = "app_lib"
+# `staticlib` e `cdylib` são o que o Android (e o iOS) carregam; `rlib` serve ao `main.rs` e aos testes.
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
 app_core = { workspace = true }
@@ -18,8 +20,6 @@ serde_json = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-opener = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
-tauri-plugin-single-instance = { workspace = true }
-tauri-plugin-updater = { workspace = true }
 png = { workspace = true }
 uuid = { workspace = true }
 reqwest = { workspace = true }
@@ -27,6 +27,11 @@ sha2 = { workspace = true }
 base64 = { workspace = true }
 # Módulos opcionais acrescentam aqui o que precisam (single-instance, updater,
 # os...), sempre pela tabela [workspace.dependencies] da raiz.
+
+# Só no computador: o celular tem uma janela só e se atualiza pela loja ou pelo APK novo.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = { workspace = true }
+tauri-plugin-updater = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { workspace = true }

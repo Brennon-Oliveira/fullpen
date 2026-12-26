@@ -108,14 +108,15 @@ pub fn build_window(
             )
         })
         .unwrap_or_default();
-    let win = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title(app_title(app))
         .inner_size(900.0, 620.0)
-        .visible(false)
-        .always_on_top(on_top)
-        .decorations(!frameless)
-        .build()
-        .map_err(win_err)?;
+        .visible(false);
+    #[cfg(desktop)]
+    let builder = builder.always_on_top(on_top).decorations(!frameless);
+    #[cfg(mobile)]
+    let _ = (on_top, frameless);
+    let win = builder.build().map_err(win_err)?;
     if let Some(g) = geometry {
         let _ = win.set_size(PhysicalSize::new(g.w, g.h));
         let _ = win.set_position(PhysicalPosition::new(g.x, g.y));
@@ -161,7 +162,10 @@ pub fn restore_windows(app: &AppHandle) -> IpcResult<()> {
     if state.with_session(|s| s.workspace.on_top_of(MAIN_WINDOW))?
         && let Some(main) = app.get_webview_window(MAIN_WINDOW)
     {
+        #[cfg(desktop)]
         let _ = main.set_always_on_top(true);
+        #[cfg(mobile)]
+        let _ = main;
     }
     Ok(())
 }
@@ -279,6 +283,7 @@ pub fn place_item(
                 let _ = w.set_position(PhysicalPosition::new(x, y));
             }
         } else {
+            #[cfg(desktop)]
             let _ = w.unminimize();
             let _ = w.set_focus();
         }

@@ -1,7 +1,12 @@
 import { getCommand, isEnabled, runCommand, shortcutOf } from "../commands";
 import { type MenuSpec, resolveMenu } from "../menubar";
+import { filtrar } from "../menus-movel";
+import { naMovel } from "../movel";
 import { showMenu, showMenuAt } from "../popup";
+import { readSetting, writeSetting } from "../prefs";
 import { t } from "../texto";
+import { encaixar, ITENS_FIXOS, itemDeFerramenta, type Layout, layoutPadrao, lerLayout, limitar } from "./barra-layout";
+import { type AlvoPersonalizar, abrirPersonalizar } from "./barra-personalizar";
 import {
   ajeitaFormas,
   aoMudarFerramenta,
@@ -24,6 +29,9 @@ import {
 } from "./ferramentas";
 import { botaoIcone, type Icone } from "./icones";
 import { abrirOpcoes, fecharOpcoes, opcoesAbertas } from "./opcoes";
+
+const CHAVE_LAYOUT = "barra";
+const ITENS_VALIDOS: ReadonlySet<string> = new Set([...ITENS_FIXOS, ...FERRAMENTAS.map(itemDeFerramenta)]);
 
 const hex = (cor: number) => `#${cor.toString(16).padStart(6, "0")}`;
 
@@ -69,6 +77,7 @@ export const MENU_MAIS: MenuSpec[] = [
   { command: "folha.excluir" },
   "sep",
   { command: "folha.dedo" },
+  { command: "barra.personalizar" },
   "sep",
   { command: "folha.tudo" },
   { command: "caderno.exportar-pdf" },
@@ -92,6 +101,11 @@ export class Barra {
   private readonly lado = deComando("lateral", "folha.lateral");
   private readonly formas = deComando("formas", "folha.formas");
   private ultimoEscuro: boolean | null = null;
+  private layout: Layout = lerLayout(
+    readSetting<unknown>(CHAVE_LAYOUT, null, (_v): _v is unknown => true),
+    naMovel(),
+    ITENS_VALIDOS,
+  );
 
   constructor(private readonly folha: EstadoFolha) {
     this.el.className = "barra";
@@ -109,6 +123,11 @@ export class Barra {
       deComando("lixeira", "folha.apagar"),
       separador(),
     );
+    const mais = botaoIcone("mais", t("cadernos.mais"), (b) =>
+      showMenu(b, resolveMenu(naMovel() ? filtrar(MENU_MAIS) : MENU_MAIS), "below"),
+    );
+    const desfazer = deComando("desfazer", "folha.desfazer");
+    const refazer = deComando("refazer", "folha.refazer");
     this.el.append(
       ...FERRAMENTAS.map((f) => {
         const id = `ferramenta.${f}`;
@@ -120,6 +139,7 @@ export class Barra {
         });
         b.dataset.comando = id;
         b.dataset.ferramenta = f;
+        b.dataset.item = itemDeFerramenta(f);
         return b;
       }),
       separador(),
@@ -130,10 +150,21 @@ export class Barra {
       this.tamanho,
       separador(),
       this.favoritas,
-      deComando("desfazer", "folha.desfazer"),
-      deComando("refazer", "folha.refazer"),
-      botaoIcone("mais", t("cadernos.mais"), (b) => showMenu(b, resolveMenu(MENU_MAIS))),
+      desfazer,
+      refazer,
+      mais,
     );
+    mais.classList.add("mais");
+    this.formas.dataset.item = "formas";
+    this.cores.dataset.item = "cores";
+    this.tamanho.dataset.item = "tamanho";
+    this.favoritas.dataset.item = "favoritas";
+    desfazer.dataset.item = "desfazer";
+    refazer.dataset.item = "desfazer";
+    const alca = botaoIcone("alca", t("cadernos.barra.alca"), () => {});
+    alca.classList.add("alca");
+    this.el.prepend(alca);
+    this.ligarAlca(alca);
     this.zoom.className = "zoom-folha";
     const botao = (texto: string, id: string) => {
       const b = document.createElement("button");
@@ -158,6 +189,104 @@ export class Barra {
     this.zoom.append(this.paginas, botao("−", "folha.zoom-menos"), this.porcento, botao("+", "folha.zoom-mais"));
     aoMudarFerramenta(() => this.redesenhar());
     this.redesenhar();
+    // a barra só ganha pai depois do construtor; ao girar a tela, a flutuante volta para dentro
+    queueMicrotask(() => {
+      const area = this.el.parentElement;
+      if (area) new ResizeObserver(() => this.aplicar()).observe(area);
+    });
+  }
+
+  /** Para o diálogo "Personalizar a barra". */
+  personalizar(): void {
+    const alvo: AlvoPersonalizar = {
+      layout: () => this.layout,
+      mudar: (l) => this.mudarLayout(l),
+      restaurar: () => this.mudarLayout(layoutPadrao(naMovel())),
+    };
+    abrirPersonalizar(alvo);
+  }
+
+  private mudarLayout(l: Layout): void {
+    this.layout = l;
+    writeSetting(CHAVE_LAYOUT, l);
+    this.aplicar();
+  }
+
+  private areaTamanho() {
+    const a = this.el.parentElement?.getBoundingClientRect();
+    return a ? { largura: a.width, altura: a.height } : null;
+  }
+
+  /** Põe a barra onde o layout manda e esconde o que a pessoa tirou. */
+  private aplicar(): void {
+    const l = this.layout;
+    this.el.dataset.pos = l.modo;
+    this.zoom.dataset.barra = l.modo;
+    for (const el of this.el.querySelectorAll<HTMLElement>("[data-item]"))
+      el.classList.toggle("oculto", l.ocultos.includes(el.dataset.item ?? ""));
+    this.ajeitarSeparadores();
+    if (l.modo !== "flutuante") {
+      this.el.style.left = "";
+      this.el.style.top = "";
+      return;
+    }
+    const area = this.areaTamanho();
+    const b = this.el.getBoundingClientRect();
+    const p = area ? limitar(l.x, l.y, { largura: b.width, altura: b.height }, area) : l;
+    this.el.style.left = `${p.x}px`;
+    this.el.style.top = `${p.y}px`;
+  }
+
+  /** Esconde separador que ficou no começo, no fim ou colado em outro (os itens ao redor sumiram). */
+  private ajeitarSeparadores(): void {
+    const filhos = [...this.el.children].filter((e) => !e.classList.contains("alca"));
+    for (const e of filhos) if (e.classList.contains("sep")) e.classList.remove("oculto");
+    const visivel = (e: Element) => !e.classList.contains("oculto") && !(e as HTMLElement).hidden;
+    let anterior: Element | null = null;
+    for (const e of filhos) {
+      if (!visivel(e)) continue;
+      if (e.classList.contains("sep") && (anterior === null || anterior.classList.contains("sep")))
+        e.classList.add("oculto");
+      else anterior = e;
+    }
+    // sem nada depois, o último separador também sai
+    if (anterior?.classList.contains("sep")) anterior.classList.add("oculto");
+  }
+
+  /** Segurar a alça e arrastar: a barra segue o dedo; perto de uma borda, encaixa nela ao soltar. */
+  private ligarAlca(alca: HTMLElement): void {
+    alca.addEventListener("pointerdown", (e) => {
+      const area = this.el.parentElement;
+      if (!area || (e.pointerType === "mouse" && e.button !== 0)) return;
+      e.preventDefault();
+      alca.setPointerCapture(e.pointerId);
+      const ar = area.getBoundingClientRect();
+      const tam = { largura: ar.width, altura: ar.height };
+      const ponto = (ev: PointerEvent) => ({ x: ev.clientX - ar.left, y: ev.clientY - ar.top });
+      this.el.classList.add("arrastando");
+      const mover = (ev: PointerEvent) => {
+        const { x, y } = ponto(ev);
+        area.dataset.alvo = encaixar(x, y, tam);
+        // a barra vira flutuante enquanto anda, com a alça debaixo do dedo
+        this.layout = { ...this.layout, modo: "flutuante", x: x - 20, y: y - 20 };
+        this.aplicar();
+      };
+      const fim = (ev: PointerEvent) => {
+        alca.removeEventListener("pointermove", mover);
+        alca.removeEventListener("pointerup", fim);
+        alca.removeEventListener("pointercancel", fim);
+        this.el.classList.remove("arrastando");
+        delete area.dataset.alvo;
+        const { x, y } = ponto(ev);
+        const modo = encaixar(x, y, tam);
+        const b = this.el.getBoundingClientRect();
+        const p = limitar(x - 20, y - 20, { largura: b.width, altura: b.height }, tam);
+        this.mudarLayout({ ...this.layout, modo, x: p.x, y: p.y });
+      };
+      alca.addEventListener("pointermove", mover);
+      alca.addEventListener("pointerup", fim);
+      alca.addEventListener("pointercancel", fim);
+    });
   }
 
   /** Abre as opções da ferramenta na mão; abertas, fecha. */
@@ -169,7 +298,7 @@ export class Barra {
     const f = ferramenta();
     const area = this.el.parentElement;
     const ancora = this.el.querySelector<HTMLElement>(`[data-ferramenta="${f}"]`);
-    if (area && ancora && temOpcoes(f)) abrirOpcoes(ancora, area, () => this.folha.focarTexto());
+    if (area && ancora && temOpcoes(f)) abrirOpcoes(ancora, area, this.layout.modo, () => this.folha.focarTexto());
   }
 
   /** Barato: roda a cada movimento da folha. */
@@ -189,7 +318,10 @@ export class Barra {
       const desligado = !isEnabled(b.dataset.comando ?? "");
       if (b.disabled !== desligado) b.disabled = desligado;
     }
-    if (this.selecao.hidden === this.folha.temSelecao) this.selecao.hidden = !this.folha.temSelecao;
+    if (this.selecao.hidden === this.folha.temSelecao) {
+      this.selecao.hidden = !this.folha.temSelecao;
+      this.ajeitarSeparadores();
+    }
     if (this.ultimoEscuro !== this.folha.escuro) this.redesenhar();
   }
 
@@ -238,6 +370,7 @@ export class Barra {
     );
     this.redesenharTamanho();
     this.redesenharFavoritas();
+    this.aplicar();
   }
 
   private redesenharTamanho(): void {

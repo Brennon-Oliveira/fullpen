@@ -42,6 +42,7 @@ cargo tauri dev                         # app em desenvolvimento (na pasta crate
 node scripts/windows-build.mjs doctor   # confere as pré-condições do build do Windows
 node scripts/windows-build.mjs build --dev --run   # build de desenvolvimento (convive com o app instalado)
 node scripts/windows-build.mjs build --installer   # instalador do Windows (nativo ou cross-compile)
+cd crates/app && cargo tauri android build --apk --target aarch64   # APK do celular (docs/rules/build-android.md)
 ```
 
 Não há CI: testes e build rodam localmente. O build do Windows muda conforme o host (regra em `docs/rules/build-windows.md`).
@@ -79,7 +80,7 @@ Não há CI: testes e build rodam localmente. O build do Windows muda conforme o
 | `docs/architecture/boundary.md` | O que cada lado (UI, IPC, Rust) nunca faz |
 | `docs/architecture/tinta.md` | Da caneta à tela, PDF, diário em disco |
 | `docs/patterns/` | Padrões canônicos: ponte IPC e erros, registro de comandos, tema e preferências |
-| `docs/rules/` | Regras por assunto (client-ui, comandos-ipc, server-domain, persistencia, build-windows, testing) |
+| `docs/rules/` | Regras por assunto (client-ui, comandos-ipc, server-domain, persistencia, build-windows, build-android, testing) |
 | `docs/rules/licencas.md` | Dependências aceitas e arquivo de avisos |
 | `docs/skills/` | `versao` |
 | `docs/padroes.md` | Padrões aplicados e respostas usadas na criação |

@@ -131,6 +131,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
     (x) => x.excluirFolha(),
     naFolha((x) => (x.editor.posicao?.total ?? 0) > 1),
   );
+  def("barra.personalizar", "personalizarBarra", (x) => x.personalizarBarra());
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
   def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
   def("folha.opcoes", "opcoesFerramenta", (x) => x.opcoesDaFerramenta(), {
