@@ -13,6 +13,8 @@ name: Versão
 #   TAURI_SIGNING_PRIVATE_KEY           conteúdo de ~/.tauri/fullpen.key (a mesma chave de sempre)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  senha da chave; a atual não tem senha, então pode ficar sem
 #   FULLPEN_RELEASES_TOKEN              token fine-grained só do fullpen-releases, Contents: Read and write
+#   FULLPEN_GOOGLE_CLIENT_ID            ID do cliente "App para computador" do Google (login do Drive)
+#   FULLPEN_GOOGLE_CLIENT_SECRET        segredo desse cliente (no app instalado não é segredo de verdade)
 
 on:
   push:
@@ -75,8 +77,12 @@ jobs:
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TOKEN: ${{ secrets.FULLPEN_RELEASES_TOKEN }}
+          GID: ${{ secrets.FULLPEN_GOOGLE_CLIENT_ID }}
+          GSEC: ${{ secrets.FULLPEN_GOOGLE_CLIENT_SECRET }}
         run: |
           falta=
+          [ -n "$GID" ] || falta="$falta FULLPEN_GOOGLE_CLIENT_ID"
+          [ -n "$GSEC" ] || falta="$falta FULLPEN_GOOGLE_CLIENT_SECRET"
           [ -n "$KEY" ] || falta="$falta TAURI_SIGNING_PRIVATE_KEY"
           [ -n "$TOKEN" ] || falta="$falta FULLPEN_RELEASES_TOKEN"
           if [ -n "$falta" ]; then
@@ -141,6 +147,9 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # entram na compilação (option_env!); sem eles o app sai sem o botão do Drive
+          FULLPEN_GOOGLE_CLIENT_ID: ${{ secrets.FULLPEN_GOOGLE_CLIENT_ID }}
+          FULLPEN_GOOGLE_CLIENT_SECRET: ${{ secrets.FULLPEN_GOOGLE_CLIENT_SECRET }}
         run: cargo tauri build --bundles nsis
       - name: Conferir saída
         shell: bash
