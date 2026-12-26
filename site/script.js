@@ -36,6 +36,7 @@ function redrawPad(){
   pc.setTransform(dpr,0,0,dpr,0,0);pc.clearRect(0,0,padCv.width,padCv.height);pc.strokeStyle=cssv('--ink');
   for(const s of strokes){if(s.shape)drawShape(s);else for(let i=1;i<s.p.length;i++)seg(pc,s.p[i-1],s.p[i])}
 }
+addEventListener('lb-theme',()=>redrawPad());
 function drawShape(s){
   pc.lineCap='round';pc.lineWidth=s.lw;pc.beginPath();
   if(s.shape==='line'){pc.moveTo(s.a.x,s.a.y);pc.lineTo(s.b.x,s.b.y)}
