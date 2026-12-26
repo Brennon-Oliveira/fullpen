@@ -89,8 +89,16 @@ jobs:
           GSEC: ${{ secrets.FULLPEN_GOOGLE_CLIENT_SECRET }}
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KSPW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GIDA: ${{ secrets.FULLPEN_GOOGLE_CLIENT_ID_ANDROID }}
         run: |
           falta=
+          # um ID com espaço, quebra de linha ou caractere trocado faz o Google responder invalid_client
+          for v in GID GIDA; do
+            if [ -n "${!v}" ] && ! printf '%s' "${!v}" | grep -Eq '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'; then
+              echo "::error::O secret do ID de cliente do Google ($v) não tem o formato NNN-xxx.apps.googleusercontent.com (sem espaços nem quebra de linha)."
+              exit 1
+            fi
+          done
           [ -n "$GID" ] || falta="$falta FULLPEN_GOOGLE_CLIENT_ID"
           [ -n "$GSEC" ] || falta="$falta FULLPEN_GOOGLE_CLIENT_SECRET"
           [ -n "$KEY" ] || falta="$falta TAURI_SIGNING_PRIVATE_KEY"
