@@ -21,6 +21,7 @@ import {
   ferramenta,
   firmeza,
   seleciona,
+  soCaneta,
 } from "./ferramentas";
 import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
 import {
@@ -247,6 +248,7 @@ export class Editor {
         soltar: (vx, vy) => this.soltar(vx, vy),
         parar: () => this.parar(),
         dedoEscreve,
+        soCaneta,
         pressao: (p) => comFirmeza(p, firmeza()),
       }),
     );

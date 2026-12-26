@@ -31,6 +31,8 @@ ponteiro -> entrada.ts -> pena.ts -> pintor.ts (canvas molhado) -> documento.ts 
 
 Com a caneta tocando, pairando ou recém-afastada (500 ms), toque é palma. Se o dedo escreve, o segundo dedo desfaz o risco e vira gesto de zoom.
 
+**Cadeado "Só a caneta"** (`soCaneta`, barra e menu Ferramentas; vale também onde "Desenhar com o dedo" está ligado): o dedo não escreve, um dedo sozinho não move a folha e contato largo (mais de 30 px, a palma) é ignorado; só dois dedos ainda movem e aproximam. A caneta segue igual: ponta escreve, ponta de trás ou botão lateral apagam enquanto apertados (como a S Pen).
+
 ### Cursor
 
 `cursor.ts` gera uma bolinha do tamanho e da cor da ponta e a entrega como **cursor do sistema** (imagem na propriedade CSS `cursor`). Um elemento da página seguindo o ponteiro andaria atrás da caneta. O tamanho acompanha o zoom, entre 5 e 120 px.
