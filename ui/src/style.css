@@ -1414,3 +1414,148 @@ body.movel .zoom-folha {
   bottom: auto;
   right: 8px;
 }
+
+/* ---- posição e itens da barra de ferramentas (barra-layout.ts) ---- */
+/* classe repetida: sobe a especificidade acima de `.barra .grupo`, `.barra input.cor` etc. */
+.barra > .oculto.oculto {
+  display: none;
+}
+.barra .alca {
+  flex: none;
+  cursor: grab;
+  touch-action: none;
+  color: var(--muted);
+}
+.barra.arrastando .alca {
+  cursor: grabbing;
+}
+.barra.arrastando {
+  opacity: 0.85;
+}
+.area-folha .barra[data-pos="cima"] {
+  top: 12px;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.area-folha .barra[data-pos="baixo"] {
+  top: auto;
+  bottom: 12px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.area-folha .barra[data-pos="flutuante"] {
+  bottom: auto;
+  right: auto;
+  transform: none;
+  max-width: calc(100% - 16px);
+}
+.area-folha .barra[data-pos="esquerda"],
+.area-folha .barra[data-pos="direita"] {
+  top: 56px;
+  bottom: auto;
+  transform: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: max-content;
+  max-width: none;
+  max-height: calc(100% - 112px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.area-folha .barra[data-pos="esquerda"] {
+  left: 8px;
+  right: auto;
+}
+.area-folha .barra[data-pos="direita"] {
+  left: auto;
+  right: 8px;
+}
+.area-folha .barra[data-pos="esquerda"] .grupo,
+.area-folha .barra[data-pos="direita"] .grupo {
+  flex-direction: column;
+}
+.area-folha .barra[data-pos="esquerda"] .sep,
+.area-folha .barra[data-pos="direita"] .sep {
+  width: 22px;
+  height: 1px;
+  margin: 6px 0;
+}
+/* na lateral as cores ficam em duas colunas; o "mais" não rola para fora da barra: é por ele que se chega ao resto */
+.area-folha .barra[data-pos="esquerda"] [data-item="cores"],
+.area-folha .barra[data-pos="direita"] [data-item="cores"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+}
+.barra .mais {
+  position: sticky;
+  right: 0;
+  bottom: 0;
+  background: var(--pop);
+}
+/* o zoom e as páginas saem do caminho da barra */
+.zoom-folha[data-barra="baixo"] {
+  top: 12px;
+  bottom: auto;
+}
+.zoom-folha[data-barra="cima"] {
+  top: auto;
+  bottom: 12px;
+}
+body.movel .zoom-folha[data-barra="cima"] {
+  top: auto;
+  bottom: 12px;
+}
+/* onde a barra vai encaixar ao soltar */
+.area-folha[data-alvo]::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+}
+.area-folha[data-alvo="cima"]::after {
+  inset: 4px 4px auto 4px;
+  height: 52px;
+}
+.area-folha[data-alvo="baixo"]::after {
+  inset: auto 4px 4px 4px;
+  height: 52px;
+}
+.area-folha[data-alvo="esquerda"]::after {
+  inset: 4px auto 4px 4px;
+  width: 52px;
+}
+.area-folha[data-alvo="direita"]::after {
+  inset: 4px 4px 4px auto;
+  width: 52px;
+}
+.area-folha[data-alvo="flutuante"]::after {
+  content: none;
+}
+.barra-personalizar h3 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.barra-grupo {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2px 12px;
+}
+.barra-opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+body.movel .barra-opcao {
+  min-height: 44px;
+}

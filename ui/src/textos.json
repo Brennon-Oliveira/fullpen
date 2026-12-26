@@ -91,7 +91,8 @@
       "favoritar": "Caneta nas favoritas",
       "novaPasta": "Nova pasta…",
       "exportarPdf": "Exportar em PDF…",
-      "exportarImagem": "Exportar como imagem…"
+      "exportarImagem": "Exportar como imagem…",
+      "personalizarBarra": "Personalizar a barra…"
     }
   },
   "palette": {
@@ -247,6 +248,28 @@
     "tipo_png": "Imagem PNG",
     "exportando": "Exportando…",
     "exportado": "“{{nome}}” foi salvo.",
-    "exportadoFora": "O que está fora das folhas não entrou."
+    "exportadoFora": "O que está fora das folhas não entrou.",
+    "barra": {
+      "titulo": "Personalizar a barra",
+      "posicao": "Posição",
+      "itens": "Itens da barra",
+      "modo": {
+        "baixo": "Embaixo",
+        "cima": "Em cima",
+        "esquerda": "À esquerda",
+        "direita": "À direita",
+        "flutuante": "Flutuante"
+      },
+      "item": {
+        "formas": "Ajeitar formas",
+        "cores": "Cores",
+        "tamanho": "Tamanho",
+        "favoritas": "Favoritas",
+        "desfazer": "Desfazer e refazer"
+      },
+      "restaurar": "Restaurar o padrão",
+      "pronto": "Pronto",
+      "alca": "Segure e arraste para mover a barra. Perto de uma borda, ela encaixa."
+    }
   }
 }

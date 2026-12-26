@@ -134,6 +134,10 @@ export class Tela {
     registrarGravacao(() => this.guardarAtual());
   }
 
+  personalizarBarra(): void {
+    this.barra.personalizar();
+  }
+
   /** Título da aba em arrasto: guardado ao começar, para a sombra e para o alvo. */
   private arrastada = "";
 

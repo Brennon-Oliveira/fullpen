@@ -43,3 +43,9 @@ O APK sai em `crates/app/gen/android/app/build/outputs/apk/universal/<perfil>/`.
 ## Testar sem o aparelho
 
 Não há emulador na nuvem (sem KVM). Para ver a interface em tamanho de celular, compile o app de computador com `TAURI_CONFIG` trocando o `userAgent` da janela por um de Android e a janela por 412×880: `body.movel` liga e o resultado é o da interface do celular, com o WebKit do Linux no lugar do WebView do Android.
+
+## Barra de ferramentas personalizável (folha)
+
+- A barra da folha tem uma alça (seis pontos): arrastar e soltar a menos de 56 px de uma borda encaixa nela (embaixo, em cima, esquerda, direita); soltar longe das bordas deixa a barra flutuante. A conta é pura e testada em `ui/src/cadernos/barra-layout.ts`.
+- Menu "···" > "Personalizar a barra…" (comando `barra.personalizar`): posição e itens visíveis. Tudo vai por `readSetting`/`writeSetting`, chave `barra`; "Restaurar o padrão" volta ao original.
+- No celular, os submenus do `popup.ts` abrem em profundidade (o conteúdo é trocado, com "‹" para voltar) e o menu se posiciona abaixo ou acima do botão, conforme couber.
