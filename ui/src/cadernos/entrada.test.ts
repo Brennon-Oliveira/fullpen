@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Alvo, ligarEntrada } from "./entrada";
 
-function montar(dedo = false) {
+function montar(dedo = false, trava = false) {
   const el = document.createElement("div");
   el.setPointerCapture = () => {};
   document.body.replaceChildren(el);
@@ -20,6 +20,7 @@ function montar(dedo = false) {
     soltar: vi.fn(),
     parar: vi.fn(),
     dedoEscreve: () => dedo,
+    soCaneta: () => trava,
     pressao: (p: number) => p,
   } satisfies Alvo;
   ligarEntrada(el, alvo);
@@ -112,6 +113,36 @@ describe("entrada", () => {
     p("pointermove", "touch", 2, 300, 100);
     expect(alvo.cancelar).toHaveBeenCalledOnce();
     expect(alvo.aproximar).toHaveBeenCalled();
+  });
+
+  it("com o cadeado, o dedo não escreve nem move a folha, mesmo com 'desenhar com o dedo'", () => {
+    const { alvo, p } = montar(true, true);
+    p("pointerdown", "touch", 1, 100, 100);
+    p("pointermove", "touch", 1, 140, 100);
+    p("pointerup", "touch", 1, 140, 100, { buttons: 0 });
+    expect(alvo.comecar).not.toHaveBeenCalled();
+    expect(alvo.arrastar).not.toHaveBeenCalled();
+  });
+
+  it("com o cadeado, dois dedos ainda aproximam e a caneta escreve", () => {
+    const { alvo, p } = montar(false, true);
+    p("pointerdown", "touch", 1, 100, 100);
+    p("pointerdown", "touch", 2, 200, 100);
+    p("pointermove", "touch", 2, 300, 100);
+    expect(alvo.aproximar).toHaveBeenCalledWith(2, 200, 100, false);
+    p("pointerup", "touch", 1, 100, 100, { buttons: 0 });
+    p("pointerup", "touch", 2, 300, 100, { buttons: 0 });
+    agora += 1000;
+    p("pointerdown", "pen", 9, 5, 5, { pressure: 0.5 });
+    expect(alvo.comecar).toHaveBeenCalledOnce();
+  });
+
+  it("com o cadeado, um contato largo é palma e é ignorado", () => {
+    const { alvo, p } = montar(false, true);
+    p("pointerdown", "touch", 1, 100, 100, { width: 80, height: 90 });
+    p("pointerdown", "touch", 2, 200, 100);
+    p("pointermove", "touch", 2, 300, 100);
+    expect(alvo.aproximar).not.toHaveBeenCalled();
   });
 
   it("Ctrl + roda aproxima só a folha", () => {

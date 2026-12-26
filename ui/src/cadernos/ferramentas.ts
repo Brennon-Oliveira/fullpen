@@ -75,6 +75,8 @@ interface Escolhas {
   borracha: number;
   texto: EstiloTexto;
   dedo: boolean;
+  /** Só a caneta escreve e move: dedo e palma não riscam nem rolam a folha (dois dedos ainda aproximam). */
+  soCaneta: boolean;
   formas: boolean;
   /** A borracha leva o traço todo, e não só o trecho por onde passa. */
   apagaInteiro: boolean;
@@ -90,6 +92,7 @@ const PADRAO: Escolhas = {
   borracha: 18,
   texto: { tamanho: 20, cor: CORES[0], negrito: false },
   dedo: false,
+  soCaneta: false,
   formas: true,
   apagaInteiro: false,
 };
@@ -125,6 +128,7 @@ export function lerEscolhas(v: unknown): Escolhas {
         typeof e.texto?.negrito === "boolean",
     ),
     dedo: de("dedo", typeof e.dedo === "boolean"),
+    soCaneta: de("soCaneta", typeof e.soCaneta === "boolean"),
     formas: de("formas", typeof e.formas === "boolean"),
     apagaInteiro: de("apagaInteiro", typeof e.apagaInteiro === "boolean"),
   };
@@ -148,6 +152,9 @@ export function aoMudarFerramenta(fn: () => void): () => void {
 export const ferramenta = () => atual.ferramenta;
 export const dedoEscreve = () => atual.dedo;
 export const alternarDedo = () => mudar({ dedo: !atual.dedo });
+/** Rejeição de palma: ligada, só a caneta age na folha. */
+export const soCaneta = () => atual.soCaneta;
+export const alternarSoCaneta = () => mudar({ soCaneta: !atual.soCaneta });
 /** Ajeitar retas e formas desenhadas à mão. */
 export const ajeitaFormas = () => atual.formas;
 export const alternarFormas = () => mudar({ formas: !atual.formas });

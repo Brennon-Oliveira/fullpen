@@ -21,7 +21,7 @@ export interface Retangulo {
 }
 
 /** Itens que a pessoa pode tirar da barra. "mais" fica de fora: é por ele que se volta. */
-export const ITENS_FIXOS = ["formas", "cores", "tamanho", "favoritas", "desfazer"] as const;
+export const ITENS_FIXOS = ["formas", "cadeado", "cores", "tamanho", "favoritas", "desfazer"] as const;
 export const itemDeFerramenta = (f: string) => `f:${f}`;
 
 /** Distância da borda em que soltar a barra a encaixa nela. */

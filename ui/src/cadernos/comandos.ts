@@ -7,6 +7,7 @@ import {
   alternarDedo,
   alternarFavorita,
   alternarFormas,
+  alternarSoCaneta,
   apagaInteiro,
   cabeFavorita,
   dedoEscreve,
@@ -16,6 +17,7 @@ import {
   favoritaNaMao,
   ferramenta,
   seleciona,
+  soCaneta,
   temOpcoes,
 } from "./ferramentas";
 import { NADA } from "./selecao";
@@ -133,6 +135,7 @@ export function registerCadernosCommands(tela: () => Tela | null): void {
   );
   def("barra.personalizar", "personalizarBarra", (x) => x.personalizarBarra());
   def("folha.dedo", "dedo", alternarDedo, { checked: dedoEscreve });
+  def("folha.so-caneta", "soCaneta", alternarSoCaneta, { checked: soCaneta });
   def("folha.apaga-inteiro", "apagaInteiro", alternarApagaInteiro, { checked: apagaInteiro });
   def("folha.opcoes", "opcoesFerramenta", (x) => x.opcoesDaFerramenta(), {
     ...naFolha(() => temOpcoes(ferramenta())),

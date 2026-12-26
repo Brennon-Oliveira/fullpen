@@ -23,6 +23,7 @@ import {
   favoritas,
   ferramenta,
   nivelDaLargura,
+  soCaneta,
   temOpcoes,
   tirarFavorita,
   usarFavorita,
@@ -77,6 +78,7 @@ export const MENU_MAIS: MenuSpec[] = [
   { command: "folha.excluir" },
   "sep",
   { command: "folha.dedo" },
+  { command: "folha.so-caneta" },
   { command: "barra.personalizar" },
   "sep",
   { command: "folha.tudo" },
@@ -100,6 +102,7 @@ export class Barra {
   private readonly posicao = document.createElement("span");
   private readonly lado = deComando("lateral", "folha.lateral");
   private readonly formas = deComando("formas", "folha.formas");
+  private readonly cadeado = deComando("cadeado", "folha.so-caneta");
   private ultimoEscuro: boolean | null = null;
   private layout: Layout = lerLayout(
     readSetting<unknown>(CHAVE_LAYOUT, null, (_v): _v is unknown => true),
@@ -144,6 +147,7 @@ export class Barra {
       }),
       separador(),
       this.formas,
+      this.cadeado,
       separador(),
       this.selecao,
       this.cores,
@@ -156,6 +160,7 @@ export class Barra {
     );
     mais.classList.add("mais");
     this.formas.dataset.item = "formas";
+    this.cadeado.dataset.item = "cadeado";
     this.cores.dataset.item = "cores";
     this.tamanho.dataset.item = "tamanho";
     this.favoritas.dataset.item = "favoritas";
@@ -336,6 +341,7 @@ export class Barra {
     for (const b of this.el.querySelectorAll<HTMLElement>("[data-ferramenta]"))
       marcar(b, b.dataset.ferramenta === ferramenta());
     marcar(this.formas, ajeitaFormas());
+    marcar(this.cadeado, soCaneta());
     const pintar = (cor: number) => {
       if (this.folha.temSelecao) this.folha.pintarSelecao(cor);
       else definirCor(cor);

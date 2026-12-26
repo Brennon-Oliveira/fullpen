@@ -55,6 +55,7 @@
       "tamanhoReal": "Folha em 100%",
       "verTudo": "Ver tudo",
       "dedo": "Desenhar com o dedo",
+      "soCaneta": "Só a caneta escreve (rejeição de palma)",
       "formas": "Ajeitar formas",
       "apagaInteiro": "Borracha apaga o traço inteiro",
       "ferramenta": {
@@ -269,6 +270,7 @@
       },
       "item": {
         "formas": "Ajeitar formas",
+        "cadeado": "Cadeado: só a caneta",
         "cores": "Cores",
         "tamanho": "Tamanho",
         "favoritas": "Favoritas",

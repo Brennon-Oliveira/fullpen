@@ -4,7 +4,7 @@ import type { Amostra } from "./pena";
  * Traduz ponteiros em intenções: escrever, apagar, mover, aproximar.
  *
  * - Caneta escreve; a ponta de trás e o botão lateral apagam.
- * - Dedo move a tela, com inércia; dois dedos aproximam. A palma é ignorada: enquanto a caneta toca,
+ * - Dedo move a tela, com inércia (com o cadeado "Só a caneta", só dois dedos movem e aproximam); dois dedos aproximam. A palma é ignorada: enquanto a caneta toca,
  *   paira ou acabou de sair, nenhum toque conta.
  * - Mouse escreve; botão do meio ou espaço movem. Roda move, Ctrl + roda aproxima.
  *
@@ -32,12 +32,16 @@ export interface Alvo {
   /** Um gesto novo começou: pare a inércia. */
   parar(): void;
   dedoEscreve(): boolean;
+  /** Rejeição de palma ligada: só a caneta escreve; um dedo sozinho não move a folha. */
+  soCaneta(): boolean;
   /** A pressão medida na caneta, ajustada à mão da pessoa. */
   pressao(medida: number): number;
 }
 
 /** Depois que a caneta se afasta, por quanto tempo um toque ainda é a palma. */
 const PALMA_MS = 500;
+/** Com o cadeado, um contato mais largo que isto (px) é palma, não ponta de dedo. */
+const CONTATO_PALMA = 30;
 
 type Acao = "escrever" | "mover";
 
@@ -99,8 +103,10 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     const p = local(e);
     if (e.pointerType === "touch") {
       if (palma()) return;
+      const trava = alvo.soCaneta();
+      if (trava && Math.max(e.width, e.height) > CONTATO_PALMA) return;
       el.setPointerCapture(e.pointerId);
-      if (alvo.dedoEscreve() && dedos.size === 0 && !ativo) {
+      if (!trava && alvo.dedoEscreve() && dedos.size === 0 && !ativo) {
         ativo = { id: e.pointerId, acao: "escrever", dedo: true, ...p };
         dedos.set(e.pointerId, p);
         alvo.pousar(p.x, p.y);
@@ -160,6 +166,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
       const antes = dedos.get(e.pointerId) ?? p;
       dedos.set(e.pointerId, p);
       if (!ativo) {
+        // com o cadeado, um dedo só não move a folha (pode ser a mão); dois ainda aproximam
+        if (alvo.soCaneta()) return;
         alvo.arrastar(p.x - antes.x, p.y - antes.y);
         anotar(p.x - antes.x, p.y - antes.y);
         return;

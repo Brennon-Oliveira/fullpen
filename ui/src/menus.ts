@@ -58,6 +58,7 @@ export const topMenus: TopMenu[] = [
       { command: "folha.formas" },
       { command: "folha.apaga-inteiro" },
       { command: "folha.dedo" },
+      { command: "folha.so-caneta" },
     ],
   },
   {
