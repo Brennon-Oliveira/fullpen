@@ -1,4 +1,7 @@
-## Novidades
+## Correções
 
-- Cadeado "Só a caneta" na barra de ferramentas: ligado, o dedo e a palma da mão não riscam nem movem a folha, e só a caneta escreve. Dois dedos ainda movem e dão zoom.
-- Na vista lateral, arraste a seleção até a borda da folha, espere um instante, e ela passa para a folha ao lado.
+- Na caneta, o botão lateral agora apaga também quando é apertado com a caneta no ar um instante antes do toque ou depois de encostar na folha.
+
+## Melhorias
+
+- Novo "Diagnóstico da caneta" no menu "mais" da barra: mostra o que o aparelho entrega a cada toque da caneta, para ajudar a resolver problemas com o botão lateral.
