@@ -43,7 +43,7 @@ const PALMA_MS = 500;
 /** Com o cadeado, um contato mais largo que isto (px) é palma, não ponta de dedo. */
 const CONTATO_PALMA = 30;
 /** Depois de ver o botão lateral apertado, por quanto tempo (ms) um toque novo ainda apaga. */
-const APAGA_MS = 150;
+const APAGA_MS = 300;
 
 type Acao = "escrever" | "mover";
 
@@ -51,8 +51,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   let ativo: { id: number; acao: Acao; dedo: boolean; x: number; y: number; apaga?: boolean } | null = null;
   const dedos = new Map<number, { x: number; y: number }>();
   let canetaVistaEm = -Infinity;
-  /** Quando o botão lateral (ou a ponta de trás) foi visto apertado, com a caneta no ar ou na folha. */
-  let lateralVistoEm = -Infinity;
+  /** O último sinal do botão lateral com a caneta no ar: apertado ou não, e quando. */
+  let botaoNoAr = { apertado: false, em: -Infinity };
   let espaco = false;
   let rastro: { t: number; dx: number; dy: number }[] = [];
   const temBruto = "onpointerrawupdate" in window;
@@ -77,9 +77,13 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   const palma = () => performance.now() - canetaVistaEm < PALMA_MS || (ativo?.acao === "escrever" && !ativo.dedo);
   /** O botão lateral (2) ou a ponta de trás (32, `button` 5) está apertado neste evento. */
   const lateral = (e: PointerEvent) => e.pointerType === "pen" && ((e.buttons & 34) !== 0 || e.button === 5);
-  // alguns aparelhos mandam o botão só com a caneta no ar, e o toque chega sem ele: vale por um instante
+  /**
+   * Com a caneta no ar (pressão 0), o Samsung avisa o botão como `buttons` 1, o mesmo bit do contato; no
+   * toque o bit já não o distingue. Por isso se lembra o último sinal do ar, por um instante.
+   */
+  const botaoVistoNoAr = (e: PointerEvent) => lateral(e) || (e.buttons & 1) !== 0;
   const apaga = (e: PointerEvent) =>
-    lateral(e) || (e.pointerType === "pen" && performance.now() - lateralVistoEm < APAGA_MS);
+    lateral(e) || (e.pointerType === "pen" && botaoNoAr.apertado && performance.now() - botaoNoAr.em < APAGA_MS);
   const marcar = () => el.classList.toggle("movendo", espaco || ativo?.acao === "mover" || dedos.size > 0);
 
   function anotar(dx: number, dy: number): void {
@@ -159,7 +163,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
 
   function andar(e: PointerEvent): void {
     if (e.pointerType === "pen") canetaVistaEm = performance.now();
-    if (lateral(e)) lateralVistoEm = performance.now();
+    if (e.pointerType === "pen" && !ativo && e.pressure === 0)
+      botaoNoAr = { apertado: botaoVistoNoAr(e), em: performance.now() };
     if (e.pointerType === "touch" && dedos.has(e.pointerId)) {
       const p = local(e);
       if (dedos.size >= 2) {
@@ -259,11 +264,46 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     marcar();
   };
   const semMenu = (e: Event) => e.preventDefault();
+
+  /**
+   * Android (`MainActivity.dispatchTouchEvent`): a caneta com o botão apertado, que a WebView às vezes não
+   * entrega como ponteiro, chega daqui como `fp-pen` e vira um traço de borracha. Se os eventos de
+   * ponteiro chegaram (há `ativo`), os daqui são ignorados.
+   */
+  function nativa(ev: Event): void {
+    const d = (ev as CustomEvent<{ a: number; k: boolean; x: number; y: number; p: number }>).detail;
+    if (!d?.k) return;
+    const escala = window.devicePixelRatio || 1;
+    caixa = el.getBoundingClientRect();
+    const p = local({ clientX: d.x / escala, clientY: d.y / escala });
+    const amostraNativa = (): Amostra => ({
+      ...alvo.paraMundo(p.x, p.y),
+      pressao: alvo.pressao(d.p),
+      inclinacao: 0,
+      t: performance.now(),
+    });
+    // ação do Android: 0 toque, 2 mover, 1 e 3 soltar (as próprias do Samsung, 211 a 213, seguem a mesma ordem)
+    const fase = d.a === 0 || d.a === 211 ? "baixo" : d.a === 2 || d.a === 213 ? "andar" : "soltar";
+    if (fase === "baixo") {
+      if (ativo) return;
+      alvo.parar();
+      ativo = { id: -1, acao: "escrever", dedo: false, x: p.x, y: p.y, apaga: true };
+      alvo.pousar(p.x, p.y);
+      alvo.comecar(amostraNativa(), true, false);
+    } else if (ativo?.id === -1) {
+      if (fase === "andar") alvo.continuar([amostraNativa()]);
+      else {
+        ativo = null;
+        alvo.terminar();
+      }
+    }
+  }
   // a roda precisa chegar antes do zoom da janela, que ouve no `window` em captura
   const rodaJanela = (e: WheelEvent) => {
     if (e.target instanceof Node && el.contains(e.target)) roda(e);
   };
 
+  window.addEventListener("fp-pen", nativa);
   el.addEventListener("pointerdown", baixar);
   el.addEventListener("pointermove", andar);
   if (temBruto) el.addEventListener("pointerrawupdate", bruto);
@@ -275,6 +315,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   window.addEventListener("keyup", tecla);
   window.addEventListener("blur", perdeuFoco);
   return () => {
+    window.removeEventListener("fp-pen", nativa);
     window.removeEventListener("wheel", rodaJanela, { capture: true });
     window.removeEventListener("keydown", tecla);
     window.removeEventListener("keyup", tecla);

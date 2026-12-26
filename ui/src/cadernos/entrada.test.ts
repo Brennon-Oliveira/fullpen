@@ -70,10 +70,26 @@ describe("entrada", () => {
     expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true, false);
   });
 
+  it("Samsung: no ar o botão chega como buttons 1 com pressão 0 e o toque seguinte apaga", () => {
+    const { alvo, p } = montar();
+    p("pointermove", "pen", 1, 0, 0, { buttons: 0, pressure: 0 });
+    p("pointermove", "pen", 1, 1, 0, { buttons: 1, pressure: 0 });
+    p("pointerdown", "pen", 1, 1, 0, { buttons: 1, pressure: 0.3 });
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), true, false);
+  });
+
+  it("Samsung: soltar o botão no ar volta a escrever", () => {
+    const { alvo, p } = montar();
+    p("pointermove", "pen", 1, 0, 0, { buttons: 1, pressure: 0 });
+    p("pointermove", "pen", 1, 1, 0, { buttons: 0, pressure: 0 });
+    p("pointerdown", "pen", 1, 1, 0, { buttons: 1, pressure: 0.3 });
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), false, false);
+  });
+
   it("passado o instante, o toque sem botão volta a escrever", () => {
     const { alvo, p } = montar();
     p("pointermove", "pen", 1, 0, 0, { buttons: 2 });
-    agora += 400;
+    agora += 600;
     p("pointerdown", "pen", 1, 0, 0, { buttons: 1 });
     expect(alvo.comecar).toHaveBeenCalledWith(expect.anything(), false, false);
   });
@@ -86,6 +102,28 @@ describe("entrada", () => {
     expect(alvo.comecar).toHaveBeenLastCalledWith(expect.objectContaining({ x: 10 }), true, false);
     p("pointermove", "pen", 1, 20, 0, { buttons: 3 });
     expect(alvo.comecar).toHaveBeenCalledTimes(2);
+  });
+
+  it("Android: a caneta com o botão, que só chega pelo repasse nativo, apaga", () => {
+    const { alvo } = montar();
+    const nat = (a: number, x: number) =>
+      window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a, k: true, x, y: 5, p: 0.5 } }));
+    nat(0, 10);
+    nat(2, 20);
+    nat(1, 20);
+    expect(alvo.comecar).toHaveBeenCalledWith(expect.objectContaining({ x: 10 }), true, false);
+    expect(alvo.continuar).toHaveBeenCalledOnce();
+    expect(alvo.terminar).toHaveBeenCalledOnce();
+  });
+
+  it("Android: o repasse é ignorado quando o ponteiro chegou, e sem botão não faz nada", () => {
+    const { alvo, p } = montar();
+    p("pointerdown", "pen", 1, 0, 0, { pressure: 0.5 });
+    window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a: 0, k: true, x: 1, y: 1, p: 0.5 } }));
+    expect(alvo.comecar).toHaveBeenCalledOnce();
+    p("pointerup", "pen", 1, 0, 0, { buttons: 0 });
+    window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a: 0, k: false, x: 1, y: 1, p: 0.5 } }));
+    expect(alvo.comecar).toHaveBeenCalledOnce();
   });
 
   it("o sistema tomar o ponteiro não perde o traço", () => {
