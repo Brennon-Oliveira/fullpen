@@ -2,6 +2,13 @@
 
 Uma seção por versão, da mais nova para a mais antiga, no formato `## x.y.z · aaaa-mm-dd` (a data é opcional). A versão nova entra no topo. O app embute este arquivo.
 
+## 0.2.3 · 2026-12-26
+
+### Correções
+
+- No celular, o login do Drive falhava depois de você aprovar no Google, porque o app não conseguia validar a conexão segura. Agora usa os certificados do próprio Android.
+- Se o login falhar, o aviso diz em que etapa parou e por quê.
+
 ## 0.2.2 · 2026-12-26
 
 ### Correções
