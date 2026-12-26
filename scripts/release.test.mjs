@@ -8,6 +8,7 @@ import {
   assetName,
   buildLatestJson,
   expandHome,
+  findApk,
   findInstaller,
   parseArgs,
   plainNotes,
@@ -59,8 +60,10 @@ test("argumentos", () => {
     skipBuild: true,
     notesFile: "n.md",
     noLinux: false,
+    exigeAndroid: false,
   });
   assert.equal(parseArgs(["--no-linux"]).noLinux, true);
+  assert.equal(parseArgs(["--exige-android"]).exigeAndroid, true);
   assert.throws(() => parseArgs(["--publicar"]));
   assert.throws(() => parseArgs(["--notes-file"]));
 });
@@ -75,4 +78,15 @@ test("acha o instalador da versão, ignorando outras versões", () => {
   assert.equal(achou.exe, join(dir, "App_1.1.0_x64-setup.exe"));
   assert.equal(achou.sig, `${achou.exe}.sig`);
   assert.equal(findInstaller(raiz, ["target/release/bundle/nsis"], "2.0.0"), null);
+});
+
+test("acha o APK da versão, ignorando outras versões e pasta ausente", () => {
+  const raiz = mkdtempSync(join(tmpdir(), "release-apk-"));
+  assert.equal(findApk(raiz, "1.2.3"), null);
+  const dir = join(raiz, "target/android");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "Fullpen_1.2.2_android-arm64.apk"), "x");
+  assert.equal(findApk(raiz, "1.2.3"), null);
+  writeFileSync(join(dir, "Fullpen_1.2.3_android-arm64.apk"), "x");
+  assert.equal(findApk(raiz, "1.2.3"), join(dir, "Fullpen_1.2.3_android-arm64.apk"));
 });

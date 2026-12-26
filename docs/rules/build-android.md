@@ -23,7 +23,7 @@ O APK sai em `crates/app/gen/android/app/build/outputs/apk/universal/<perfil>/`.
 ## Chave definitiva e Actions
 
 - A chave é `fullpen-android.jks` (alias `fullpen`), guardada fora do repositório em `~/.tauri` ao lado das outras; o SHA-1 do certificado é `60:B6:A1:4D:44:1F:8E:66:BA:F9:3E:92:F5:CE:F1:15:49:CA:C6:30` e está registrado no ID de cliente Android do Google Cloud. **Nunca gere outra**: o ID do Google e a atualização por cima de quem já instalou dependem dela.
-- `.github/workflows/android.yml` (só à mão) compila, alinha, assina e confere o SHA-1 e a versão do APK; entrega como artefato e, com `publicar`, como pré-lançamento `android-v<versão>` no `fullpen-releases` (pré-lançamento nunca vira o `latest` do atualizador de Windows). Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `FULLPEN_RELEASES_TOKEN` e `FULLPEN_GOOGLE_CLIENT_ID_ANDROID`.
+- O APK sai **no mesmo `versao.yml`** do instalador de Windows: mesmo número de versão, mesmo release no `fullpen-releases`. O job `android` compila, alinha, assina e confere o SHA-1 do certificado, o pacote e o `versionCode`; o job `publicar` só roda se Windows e Android passaram (a versão nunca sai pela metade) e `release.mjs --exige-android` anexa `Fullpen_<versão>_android-arm64.apk` (de `target/android/`). O APK **não entra no `latest.json`**: o atualizador de Windows só lê a plataforma dele. Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `FULLPEN_RELEASES_TOKEN`, `FULLPEN_GOOGLE_CLIENT_ID_ANDROID`.
 - Instalar: `adb install -r Fullpen_<versão>_android-arm64.apk` (a Proteção Avançada do Google bloqueia abrir o APK no próprio aparelho).
 
 ## O que vai no repositório
