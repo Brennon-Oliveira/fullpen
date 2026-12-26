@@ -18,7 +18,13 @@ cargo tauri android dev                                      # no aparelho ou em
 cargo check --target aarch64-linux-android                   # só confere que o Rust compila
 ```
 
-O APK sai em `crates/app/gen/android/app/build/outputs/apk/universal/<perfil>/`. O de release vem **sem assinatura**: assine com `apksigner` (e alinhe com `zipalign`) antes de instalar. A chave de assinatura do Android **não** é a das atualizações do Tauri (`~/.tauri/fullpen.key`); fica fora do repositório e perdê-la obriga a desinstalar o app para instalar uma versão assinada por outra.
+O APK sai em `crates/app/gen/android/app/build/outputs/apk/universal/<perfil>/`. O de release vem **sem assinatura**: assine com `apksigner` (e alinhe com `zipalign`) antes de instalar. O `versionCode` vem de `gen/android/app/tauri.properties` (ignorado pelo git); sem ele o APK sai com versionCode 1 e não atualiza por cima de outro. O Actions o escreve a partir da versão do workspace (`major*1000000 + minor*1000 + patch`). A chave de assinatura do Android **não** é a das atualizações do Tauri (`~/.tauri/fullpen.key`); fica fora do repositório e perdê-la obriga a desinstalar o app para instalar uma versão assinada por outra.
+
+## Chave definitiva e Actions
+
+- A chave é `fullpen-android.jks` (alias `fullpen`), guardada fora do repositório em `~/.tauri` ao lado das outras; o SHA-1 do certificado é `60:B6:A1:4D:44:1F:8E:66:BA:F9:3E:92:F5:CE:F1:15:49:CA:C6:30` e está registrado no ID de cliente Android do Google Cloud. **Nunca gere outra**: o ID do Google e a atualização por cima de quem já instalou dependem dela.
+- `.github/workflows/android.yml` (só à mão) compila, alinha, assina e confere o SHA-1 e a versão do APK; entrega como artefato e, com `publicar`, como pré-lançamento `android-v<versão>` no `fullpen-releases` (pré-lançamento nunca vira o `latest` do atualizador de Windows). Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `FULLPEN_RELEASES_TOKEN` e `FULLPEN_GOOGLE_CLIENT_ID_ANDROID`.
+- Instalar: `adb install -r Fullpen_<versão>_android-arm64.apk` (a Proteção Avançada do Google bloqueia abrir o APK no próprio aparelho).
 
 ## O que vai no repositório
 
