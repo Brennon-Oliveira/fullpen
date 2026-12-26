@@ -2,6 +2,12 @@
 
 Uma seção por versão, da mais nova para a mais antiga, no formato `## x.y.z · aaaa-mm-dd` (a data é opcional). A versão nova entra no topo. O app embute este arquivo.
 
+## 0.2.1 · 2026-12-26
+
+### Correções
+
+- O login do Google voltava "invalid_client" no computador e no celular: os IDs de cliente embutidos no instalador e no APK estavam errados. A versão agora confere os IDs antes de compilar.
+
 ## 0.2.0 · 2026-12-26
 
 ### Novidades
