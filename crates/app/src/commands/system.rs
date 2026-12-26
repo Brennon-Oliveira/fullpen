@@ -5,8 +5,8 @@ use crate::util;
 
 /// Abre um link no navegador padrão. Só `http`, `https` e `mailto`.
 #[tauri::command]
-pub fn open_url(url: String) -> IpcResult<()> {
-    util::open_url(&url)
+pub fn open_url(app: tauri::AppHandle, url: String) -> IpcResult<()> {
+    util::open_url(&app, &url)
 }
 
 /// Versão do app (a de `[workspace.package]`).

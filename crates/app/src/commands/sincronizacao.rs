@@ -146,7 +146,7 @@ fn tentar(cfg: &Config) -> IpcResult<oauth::Tentativa> {
 pub async fn sync_entrar(app: AppHandle) -> IpcResult<Status> {
     let cfg = config().ok_or_else(|| IpcError::invalid("sync_indisponivel"))?;
     let tentativa = tentar(&cfg)?;
-    crate::util::open_url(&tentativa.url)?;
+    crate::util::open_url(&app, &tentativa.url)?;
     em_segundo_plano(app, move |app| {
         let s = app.state::<Sincronia>();
         let codigo = tentativa
