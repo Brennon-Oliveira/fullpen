@@ -28,9 +28,21 @@ pub fn check_url(url: &str) -> IpcResult<()> {
 
 /// Abre a URL no navegador padrão, depois de `check_url`. Chamado só pelo Rust:
 /// o plugin opener não precisa de permissão em `capabilities` para isso.
-pub fn open_url(url: &str) -> IpcResult<()> {
+#[cfg(desktop)]
+pub fn open_url(_app: &tauri::AppHandle, url: &str) -> IpcResult<()> {
     check_url(url)?;
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(IpcError::internal)
+}
+
+/// No celular não há programa de linha de comando para abrir o link: quem abre é o plugin
+/// (uma `Intent` do Android), pelo identificador dele.
+#[cfg(mobile)]
+pub fn open_url(app: &tauri::AppHandle, url: &str) -> IpcResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    check_url(url)?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(IpcError::internal)
 }
 
 #[cfg(test)]

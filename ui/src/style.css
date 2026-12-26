@@ -377,6 +377,14 @@ kbd {
   gap: 8px;
   max-width: min(420px, 90vw);
 }
+/* Celular: a barra de navegação do Android cobre o fim da tela e o WebView nem sempre informa o
+   recuo; deixa uma folga fixa além do recuo do sistema. */
+body.movel #toasts {
+  left: 12px;
+  right: 12px;
+  max-width: none;
+  bottom: calc(env(safe-area-inset-bottom) + 72px);
+}
 .toast {
   padding: 10px 14px;
   background: var(--pop);
