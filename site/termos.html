@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="labs-site.css">
 <link rel="stylesheet" href="style.css">
+<script src="labs-site.js"></script>
 </head>
 <body>
 <main id="v-site">
@@ -18,7 +19,7 @@
 <div class="lb-wrap">
 <a class="lb-brand" href="/" aria-label="FullPen, início"><img class="lb-mk" src="favicon.svg" width="28" height="28" alt=""><span>FullPen</span><i class="lb-caret" aria-hidden="true"></i></a>
 <nav class="lb-nav" aria-label="Seções"><a href="/#v-uso">Em uso</a><a href="/#v-tela">Tela infinita</a><a href="/#v-caneta">Caneta</a><a href="/#v-maos">Gestos</a><a href="/#v-pdf">PDF</a><a href="/#v-faq">Dúvidas</a></nav>
-<div class="lb-act"><a class="lb-btn" href="https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest">Baixar</a><button class="lb-burger" id="lb-burger" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="lb-drawer"><span></span><span></span><span></span></button></div>
+<div class="lb-act"><div class="lb-theme"><button class="lb-theme-btn" id="lb-theme-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="lb-pop" aria-label="Tema da página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button><div class="lb-pop" id="lb-pop" role="menu" hidden><button type="button" role="menuitemradio" aria-checked="true" data-t="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg>Labs (escuro)</button><button type="button" role="menuitemradio" aria-checked="false" data-t="papel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Papel (claro)</button><button type="button" role="menuitemradio" aria-checked="false" data-t="hc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>Alto contraste</button></div></div><a class="lb-btn" href="https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest">Baixar</a><button class="lb-burger" id="lb-burger" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="lb-drawer"><span></span><span></span><span></span></button></div>
 </div>
 <div class="lb-drawer" id="lb-drawer"><a href="/#v-uso">Em uso</a><a href="/#v-tela">Tela infinita</a><a href="/#v-caneta">Caneta</a><a href="/#v-maos">Gestos</a><a href="/#v-pdf">PDF</a><a href="/#v-faq">Dúvidas</a><a href="https://github.com/Brennon-Oliveira/fullpen-releases/releases/latest">Baixar</a></div>
 </header>
@@ -52,6 +53,5 @@
 </footer>
 </div>
 </main>
-<script src="labs-site.js"></script>
 </body>
 </html>

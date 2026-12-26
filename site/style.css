@@ -7,6 +7,16 @@
   --sans:Geist,Inter,system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,SFMono-Regular,monospace; --hand:Caveat,"Segoe Script",cursive;
   --r-sm:6px; --r-md:12px; --r-lg:16px; --max:1200px; color-scheme:dark;
 }
+:root[data-theme="papel"]{
+  --surface:#f4f4f1; --raised:#ffffff; --ink:#0e0f14; --muted:#5e6270; --border:#e2e3e0; --strong:#8a8d99;
+  --accent:#4c5bd4; --accent-ink:#ffffff; --link:#4c5bd4; --facet-a:#efefeb; --facet-b:#e9eae6; --facet-c:#e4e5e1;
+  --mesh:#cfd2dc; --dot:#d6d7d2; --hl:#4c5bd4; color-scheme:light;
+}
+:root[data-theme="hc"]{
+  --surface:#000; --raised:#0a0a0a; --ink:#fff; --muted:#e8e8e8; --border:#fff; --strong:#fff;
+  --accent:#c8f25a; --accent-ink:#000; --link:#9fb0ff; --facet-a:#000; --facet-b:#000; --facet-c:#000;
+  --mesh:#3d5a14; --dot:#555; --hl:#9fb0ff; color-scheme:dark;
+}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--surface);color:var(--ink);font:400 16px/24px var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
