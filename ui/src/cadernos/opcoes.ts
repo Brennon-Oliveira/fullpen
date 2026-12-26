@@ -1,5 +1,6 @@
 import { t } from "../texto";
 import { isDark } from "../theme";
+import { type Modo, posicionarPainel } from "./barra-layout";
 import { controle } from "./controle";
 import {
   alternarApagaInteiro,
@@ -197,7 +198,7 @@ export const fecharOpcoes = () => fechar?.();
 export const opcoesAbertas = () => fechar !== null;
 
 /** Abre as opções da ferramenta na mão, logo abaixo de `ancora` e dentro de `area`. */
-export function abrirOpcoes(ancora: HTMLElement, area: HTMLElement, aoFechar: () => void): void {
+export function abrirOpcoes(ancora: HTMLElement, area: HTMLElement, modo: Modo, aoFechar: () => void): void {
   fecharOpcoes();
   const f = ferramenta();
   const el = document.createElement("div");
@@ -215,9 +216,15 @@ export function abrirOpcoes(ancora: HTMLElement, area: HTMLElement, aoFechar: ()
   area.append(el);
 
   const [r, a] = [ancora.getBoundingClientRect(), area.getBoundingClientRect()];
-  const x = r.left + r.width / 2 - a.left - el.offsetWidth / 2;
-  el.style.left = `${Math.max(8, Math.min(x, a.width - el.offsetWidth - 8))}px`;
-  el.style.top = `${r.bottom - a.top + 10}px`;
+  // ao lado da barra se ela está numa lateral; abaixo do botão ou, no pé da tela, acima dele
+  const onde = posicionarPainel(
+    { esquerda: r.left - a.left, topo: r.top - a.top, largura: r.width, altura: r.height },
+    { largura: el.offsetWidth, altura: el.offsetHeight },
+    { largura: a.width, altura: a.height },
+    modo,
+  );
+  el.style.left = `${onde.x}px`;
+  el.style.top = `${onde.y}px`;
 
   const parar = aoMudarFerramenta(() => {
     if (ferramenta() === f) atualizar();

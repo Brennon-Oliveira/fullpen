@@ -237,10 +237,12 @@ pub async fn escolher_arquivos(
     filtro: String,
 ) -> IpcResult<Vec<String>> {
     em_segundo_plano(app, move |app| {
-        let escolhidos = app
-            .dialog()
-            .file()
-            .set_parent(&window)
+        let dialogo = app.dialog().file();
+        #[cfg(desktop)]
+        let dialogo = dialogo.set_parent(&window);
+        #[cfg(mobile)]
+        let _ = &window;
+        let escolhidos = dialogo
             .add_filter(filtro, &["pdf", "sdocx"])
             .blocking_pick_files()
             .unwrap_or_default();
@@ -278,6 +280,7 @@ pub async fn caderno_focar(
     };
     app.emit_to(w.label(), EVENTO_ATIVAR, id)
         .map_err(IpcError::internal)?;
+    #[cfg(desktop)]
     let _ = w.unminimize();
     let _ = w.set_focus();
     Ok(true)

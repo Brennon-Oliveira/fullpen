@@ -19,18 +19,29 @@
 use crate::dev::DEV_BUILD;
 use crate::embedded_notes::{EMBEDDED, Embedded, FALLBACK_LANG};
 use crate::error::{IpcError, IpcResult};
+#[cfg(desktop)]
 use crate::lock::lock;
 use app_core::changelog;
 use serde::Serialize;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Emitter, State};
+#[cfg(desktop)]
+use tauri::Emitter;
+use tauri::{AppHandle, State};
+#[cfg(desktop)]
 use tauri_plugin_updater::{Update, UpdaterExt};
+
+// No celular não há atualizador embutido (o APK novo vem de fora): o tipo some e os comandos
+// respondem "nada a atualizar".
+#[cfg(mobile)]
+#[derive(Clone)]
+pub struct Update;
 
 /// Evento emitido durante o download: `{ downloaded, total }` (bytes; `total` pode faltar).
 pub const PROGRESS_EVENT: &str = "update-progress";
 
 #[derive(Default)]
+#[cfg_attr(mobile, allow(dead_code))]
 pub struct UpdaterState {
     update: Mutex<Option<Update>>,
     bytes: Mutex<Option<Vec<u8>>>,
@@ -70,6 +81,7 @@ pub struct Notes {
     pub markdown: String,
 }
 
+#[cfg(desktop)]
 #[derive(Serialize, Clone)]
 struct Progress {
     downloaded: u64,
@@ -86,6 +98,19 @@ pub async fn check_update(
     if DEV_BUILD {
         return Ok(None);
     }
+    procurar(app, state).await
+}
+
+#[cfg(mobile)]
+async fn procurar(
+    _app: AppHandle,
+    _state: State<'_, UpdaterState>,
+) -> IpcResult<Option<UpdateInfo>> {
+    Ok(None)
+}
+
+#[cfg(desktop)]
+async fn procurar(app: AppHandle, state: State<'_, UpdaterState>) -> IpcResult<Option<UpdateInfo>> {
     let update = app
         .updater()
         .map_err(IpcError::internal)?
@@ -106,6 +131,16 @@ pub async fn check_update(
 /// o que for preciso antes de chamar `install_update`.
 #[tauri::command]
 pub async fn download_update(app: AppHandle, state: State<'_, UpdaterState>) -> IpcResult<()> {
+    baixar(app, state).await
+}
+
+#[cfg(mobile)]
+async fn baixar(_app: AppHandle, _state: State<'_, UpdaterState>) -> IpcResult<()> {
+    Err(IpcError::not_found("pending_update"))
+}
+
+#[cfg(desktop)]
+async fn baixar(app: AppHandle, state: State<'_, UpdaterState>) -> IpcResult<()> {
     let update = pending(&state)?;
     let mut downloaded: u64 = 0;
     let bytes = update
@@ -128,6 +163,16 @@ pub async fn download_update(app: AppHandle, state: State<'_, UpdaterState>) -> 
 /// Só chamar depois de gravar tudo o que o app guarda.
 #[tauri::command]
 pub fn install_update(app: AppHandle, state: State<'_, UpdaterState>) -> IpcResult<()> {
+    instalar(app, state)
+}
+
+#[cfg(mobile)]
+fn instalar(_app: AppHandle, _state: State<'_, UpdaterState>) -> IpcResult<()> {
+    Err(IpcError::not_found("pending_update"))
+}
+
+#[cfg(desktop)]
+fn instalar(app: AppHandle, state: State<'_, UpdaterState>) -> IpcResult<()> {
     let update = pending(&state)?;
     let bytes = lock(&state.bytes)?
         .take()
@@ -192,6 +237,7 @@ pub fn open_changelog(lang: Option<String>) -> IpcResult<Notes> {
 }
 
 /// O `Update` guardado por `check_update`. Solta a trava antes de qualquer `await`.
+#[cfg(desktop)]
 fn pending(state: &UpdaterState) -> IpcResult<Update> {
     lock(&state.update)?
         .clone()

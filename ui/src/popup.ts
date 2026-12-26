@@ -1,3 +1,4 @@
+import { naMovel } from "./movel";
 export type MenuItem =
   | "sep"
   | {
@@ -6,6 +7,8 @@ export type MenuItem =
       shortcut?: string;
       checked?: boolean;
       disabled?: boolean;
+      /** A ação não fecha o menu (o "voltar" de um submenu no celular). */
+      manter?: boolean;
       /** Submenu: abre ao lado ao passar o mouse ou clicar. */
       submenu?: MenuItem[];
       action?: () => void;
@@ -52,13 +55,23 @@ export function showMenu(
       label.textContent = it.label;
       const key = document.createElement("span");
       key.className = "menu-key";
-      key.textContent = it.submenu ? "▸" : (it.shortcut ?? "");
+      key.textContent = it.submenu ? "▸" : naMovel() ? "" : (it.shortcut ?? "");
       row.append(check, label, key);
       const closeDeeper = () => {
         while (open.length > depth + 1) open.pop()?.remove();
       };
       const submenu = it.submenu;
-      if (submenu && !it.disabled) {
+      if (submenu && !it.disabled && naMovel()) {
+        // celular: não há "ao lado" nem passar o mouse; o submenu troca o conteúdo do menu e ganha um "voltar"
+        row.addEventListener("click", () => {
+          const voltar: MenuItem = {
+            label: `‹ ${it.label}`,
+            manter: true,
+            action: () => trocar(items),
+          };
+          trocar([voltar, "sep", ...submenu]);
+        });
+      } else if (submenu && !it.disabled) {
         const openSub = () => {
           closeDeeper();
           const sub = build(submenu, depth + 1);
@@ -76,7 +89,7 @@ export function showMenu(
         const act = it.action;
         if (!it.disabled && act) {
           row.addEventListener("click", () => {
-            closeMenu();
+            if (!it.manter) closeMenu();
             act();
           });
         }
@@ -86,18 +99,41 @@ export function showMenu(
     return el;
   };
 
+  const colocar = (menu: HTMLElement) => {
+    const r = anchor.getBoundingClientRect();
+    if (naMovel()) {
+      // no celular a barra pode estar no pé da tela: abre abaixo se cabe, senão acima, e rola se for alto
+      const livreAbaixo = window.innerHeight - r.bottom - 8;
+      const livreAcima = r.top - 8;
+      const abaixo = livreAbaixo >= menu.scrollHeight || livreAbaixo >= livreAcima;
+      menu.style.maxHeight = `${Math.max(120, abaixo ? livreAbaixo : livreAcima)}px`;
+      menu.style.overflowY = "auto";
+      const h = menu.offsetHeight;
+      menu.style.top = `${abaixo ? r.bottom : Math.max(8, r.top - h)}px`;
+    }
+    const w = menu.offsetWidth;
+    menu.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - w - 4))}px`;
+    if (naMovel()) return;
+    const h = menu.offsetHeight;
+    menu.style.top =
+      placement === "below"
+        ? `${Math.max(4, Math.min(r.bottom, window.innerHeight - h - 4))}px`
+        : `${Math.max(4, r.top - h)}px`;
+  };
+  /** Celular: o menu mostra outra lista no mesmo lugar. */
+  const trocar = (lista: MenuItem[]) => {
+    const velho = open[0];
+    if (!velho) return;
+    const novo = build(lista, 0);
+    velho.replaceWith(novo);
+    open[0] = novo;
+    colocar(novo);
+  };
+
   const el = build(items, 0);
   open.push(el);
   document.body.append(el);
-
-  const r = anchor.getBoundingClientRect();
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
-  el.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - w - 4))}px`;
-  el.style.top =
-    placement === "below"
-      ? `${Math.max(4, Math.min(r.bottom, window.innerHeight - h - 4))}px`
-      : `${Math.max(4, r.top - h)}px`;
+  colocar(el);
 
   const onDown = (e: MouseEvent) => {
     const t = e.target as Node;

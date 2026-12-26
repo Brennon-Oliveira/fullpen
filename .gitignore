@@ -1,6 +1,6 @@
 # Rust
 target/
-crates/app/gen/
+crates/app/gen/schemas/
 
 # Interface
 node_modules/
@@ -18,3 +18,4 @@ ui/dist/
 
 # Dados de teste e saídas locais
 *.log
+crates/app/gen/android/app/src/main/assets/

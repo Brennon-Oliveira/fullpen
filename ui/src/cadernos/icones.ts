@@ -12,6 +12,7 @@ const DESENHOS = {
   desfazer: "M7.5 4 4 7.5 7.5 11M4 7.5h7.5a4.3 4.3 0 0 1 0 8.6H8",
   refazer: "M12.5 4 16 7.5 12.5 11M16 7.5H8.5a4.3 4.3 0 0 0 0 8.6H12",
   mais: "M5 10h.01M10 10h.01M15 10h.01",
+  alca: "M7.5 5h.01M12.5 5h.01M7.5 10h.01M12.5 10h.01M7.5 15h.01M12.5 15h.01",
   lateral: "M7 3.5h6v13H7zM3.5 5.5v9M16.5 5.5v9",
   adicionar: "M10 4v12M4 10h12",
   fechar: "M5.5 5.5l9 9M14.5 5.5l-9 9",

@@ -3,6 +3,8 @@
 // módulo. Os comandos de janela são `async` para rodar fora da thread principal.
 
 use crate::error::IpcResult;
+// no celular só o `prewarm` (que nada faz) existe: estes itens são do computador
+#[cfg_attr(mobile, allow(unused_imports))]
 use crate::janelas::{
     GHOST, JanelasState, build_window, emit_drag_over, end_drag, events, geometry_of, grab_offset,
     is_tab_window, place_item, win_err, window_at,
@@ -13,10 +15,12 @@ use crate::state::AppState;
 use crate::util::parse_id;
 use app_core::{Item, MAIN_WINDOW, Workspace};
 use serde::Serialize;
+#[cfg_attr(mobile, allow(unused_imports))]
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
+#[cfg_attr(mobile, allow(unused_imports))]
 use uuid::Uuid;
 
 /// O que uma janela recebe ao abrir: só os itens dela, com o ativo, e a grade de painéis.
@@ -175,6 +179,18 @@ pub async fn new_window(
 /// item é solto fora da barra, a janela já está carregada e aparece na hora.
 #[tauri::command]
 pub async fn prewarm(app: AppHandle, janelas: State<'_, JanelasState>) -> IpcResult<()> {
+    // o celular tem uma janela só: não há reserva nem sombra de arrasto
+    #[cfg(mobile)]
+    {
+        let _ = (app, janelas);
+        Ok(())
+    }
+    #[cfg(desktop)]
+    prewarm_desktop(app, janelas)
+}
+
+#[cfg(desktop)]
+fn prewarm_desktop(app: AppHandle, janelas: State<'_, JanelasState>) -> IpcResult<()> {
     if app.get_webview_window(GHOST).is_none() {
         let title = app.config().product_name.clone().unwrap_or_default();
         let ghost = WebviewWindowBuilder::new(&app, GHOST, WebviewUrl::App("index.html".into()))
