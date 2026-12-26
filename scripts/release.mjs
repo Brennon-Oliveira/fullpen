@@ -88,13 +88,29 @@ export function expandHome(p, home = homedir()) {
   return p.startsWith("~/") || p.startsWith("~\\") ? join(home, p.slice(2)) : p;
 }
 
+/** Onde o Actions deixa o APK do celular (assinado) antes de publicar. */
+export const PASTA_DO_APK = join("target", "android");
+
+/**
+ * O APK da versão (`Fullpen_<versão>_android-arm64.apk`) em `dir`, relativo a `root`, ou `null`.
+ * Ele sobe no mesmo release do instalador, mas fica fora do `latest.json`: o atualizador de Windows
+ * só lê a plataforma dele.
+ */
+export function findApk(root, version, dir = PASTA_DO_APK) {
+  const abs = join(root, dir);
+  if (!existsSync(abs)) return null;
+  const nome = `Fullpen_${version}_android-arm64.apk`;
+  return readdirSync(abs).includes(nome) ? join(abs, nome) : null;
+}
+
 export function parseArgs(argv) {
-  const out = { dryRun: false, skipBuild: false, notesFile: null, noLinux: false };
+  const out = { dryRun: false, skipBuild: false, notesFile: null, noLinux: false, exigeAndroid: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dry-run") out.dryRun = true;
     else if (a === "--skip-build") out.skipBuild = true;
     else if (a === "--no-linux") out.noLinux = true;
+    else if (a === "--exige-android") out.exigeAndroid = true;
     else if (a === "--notes-file") out.notesFile = argv[++i] ?? null;
     else throw new Error(`argumento desconhecido: ${a}`);
   }
@@ -304,6 +320,15 @@ async function main() {
       anexosLinux.push(buildPacman({ deb: found.deb.file, version, outDir: saida, meta: cfg.pacman }));
     }
   }
+  // o APK do celular vai no mesmo release, sem entrar no latest.json
+  const apk = findApk(RAIZ, version);
+  if (args.exigeAndroid && !apk) falhar(`falta o APK da versão ${version} em ${PASTA_DO_APK}: nada foi publicado`);
+  const anexosAndroid = [];
+  if (apk) {
+    const nome = assetName(apk.split(/[\\/]/).pop());
+    copyFileSync(apk, join(saida, nome));
+    anexosAndroid.push(join(saida, nome));
+  }
   const latest = buildLatestJson({
     extraPlatforms,
     version,
@@ -316,7 +341,7 @@ async function main() {
 
   console.log(`gerado: ${exeFinal}`);
   console.log(`gerado: ${latestPath}`);
-  for (const a of anexosLinux) console.log(`gerado: ${a}`);
+  for (const a of [...anexosLinux, ...anexosAndroid]) console.log(`gerado: ${a}`);
   if (args.dryRun) {
     console.log(`--dry-run: nada foi publicado. Publicaria ${tag} em ${cfg.repo}.`);
     return;
@@ -324,7 +349,7 @@ async function main() {
 
   const r = spawnSync(
     "gh",
-    ["release", "create", tag, "-R", cfg.repo, "--title", `${produto} ${version}`, "--notes-file", notesFile, exeFinal, latestPath, ...anexosLinux],
+    ["release", "create", tag, "-R", cfg.repo, "--title", `${produto} ${version}`, "--notes-file", notesFile, exeFinal, latestPath, ...anexosLinux, ...anexosAndroid],
     { stdio: "inherit" },
   );
   if (r.error || r.status !== 0) falhar("gh release create falhou");
