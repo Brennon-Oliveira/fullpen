@@ -31,7 +31,7 @@ ponteiro -> entrada.ts -> pena.ts -> pintor.ts (canvas molhado) -> documento.ts 
 
 Com a caneta tocando, pairando ou recém-afastada (500 ms), toque é palma. Se o dedo escreve, o segundo dedo desfaz o risco e vira gesto de zoom.
 
-**Cadeado "Só a caneta"** (`soCaneta`, barra e menu Ferramentas; vale também onde "Desenhar com o dedo" está ligado): o dedo não escreve, um dedo sozinho não move a folha e contato largo (mais de 30 px, a palma) é ignorado; só dois dedos ainda movem e aproximam. A caneta segue igual: ponta escreve, ponta de trás ou botão lateral apagam enquanto apertados (como a S Pen).
+**Cadeado "Só a caneta"** (`soCaneta`, barra e menu Ferramentas; vale também onde "Desenhar com o dedo" está ligado): o dedo não escreve, um dedo sozinho não move a folha e contato largo (mais de 30 px, a palma) é ignorado; só dois dedos ainda movem e aproximam. O botão lateral conta se estiver apertado ao tocar, se foi visto apertado até 150 ms antes (caneta no ar) ou se for apertado com a caneta já na folha (o traço até ali fica e daí em diante apaga). Menu "mais" > "Diagnóstico da caneta" mostra o que o sistema entrega a cada evento (`button`, `buttons`), para investigar um aparelho novo. A caneta segue igual: ponta escreve, ponta de trás ou botão lateral apagam enquanto apertados (como a S Pen).
 
 ### Cursor
 

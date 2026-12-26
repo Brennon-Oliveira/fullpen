@@ -79,6 +79,7 @@ export const MENU_MAIS: MenuSpec[] = [
   "sep",
   { command: "folha.dedo" },
   { command: "folha.so-caneta" },
+  { command: "folha.diagnostico-caneta" },
   { command: "barra.personalizar" },
   "sep",
   { command: "folha.tudo" },
