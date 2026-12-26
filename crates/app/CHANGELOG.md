@@ -2,6 +2,13 @@
 
 Uma seção por versão, da mais nova para a mais antiga, no formato `## x.y.z · aaaa-mm-dd` (a data é opcional). A versão nova entra no topo. O app embute este arquivo.
 
+## 0.2.2 · 2026-12-26
+
+### Correções
+
+- No celular, o botão "Entrar no Drive" não abria o navegador e mostrava um erro. Agora abre a tela de login do Google.
+- No celular, os avisos não ficam mais atrás da barra de navegação do Android.
+
 ## 0.2.1 · 2026-12-26
 
 ### Correções
