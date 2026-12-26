@@ -1,3 +1,4 @@
+use super::pacote::{Armazem, Pacotes, desempacotar};
 use super::*;
 use crate::cadernos::{Papel, Tipo};
 use crate::pastas;
@@ -485,4 +486,143 @@ fn mudou_nos_dois_lados_vale_o_do_app() {
     rodar(&sa, &r, &mut ea);
     assert_eq!(cadernos::ler(&sa, id).unwrap().titulo, "Do app");
     assert_eq!(r.1.borrow().cadernos[&id].nome, "Do app");
+}
+
+#[derive(Default)]
+struct Blobs {
+    arq: RefCell<BTreeMap<Uuid, Vec<u8>>>,
+    estr: RefCell<Estrutura>,
+    leituras: RefCell<usize>,
+    gravacoes: RefCell<usize>,
+}
+
+impl Armazem for Blobs {
+    fn listar(&self) -> Result<BTreeMap<Uuid, String>> {
+        Ok(self
+            .arq
+            .borrow()
+            .iter()
+            .map(|(i, b)| (*i, hash(b)))
+            .collect())
+    }
+    fn ler(&self, id: Uuid) -> Result<Vec<u8>> {
+        *self.leituras.borrow_mut() += 1;
+        self.arq
+            .borrow()
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Error::NotFound("x".into()))
+    }
+    fn gravar(&self, id: Uuid, bytes: &[u8]) -> Result<String> {
+        *self.gravacoes.borrow_mut() += 1;
+        self.arq.borrow_mut().insert(id, bytes.to_vec());
+        Ok(hash(bytes))
+    }
+    fn excluir(&self, id: Uuid) -> Result<()> {
+        self.arq.borrow_mut().remove(&id);
+        Ok(())
+    }
+    fn estrutura(&self) -> Result<Estrutura> {
+        let mut e = self.estr.borrow().clone();
+        let tem = self.arq.borrow();
+        e.cadernos.retain(|i, _| tem.contains_key(i));
+        Ok(e)
+    }
+    fn aplicar(&self, _: &[Mudanca]) -> Result<()> {
+        Ok(())
+    }
+}
+
+fn rodar_p(s: &Store, a: &Blobs, e: &mut Estado) -> Relatorio {
+    let p = Pacotes::novo(a, e.pacotes().clone());
+    let (rel, falhas) = sincronizar(s, &p, e, "(conflito)", 9, &[]).unwrap();
+    assert!(falhas.is_empty(), "{falhas:?}");
+    e.definir_pacotes(p.cache());
+    e.gravar(s).unwrap();
+    rel
+}
+
+#[test]
+fn caderno_vira_um_arquivo_so_que_abre_como_zip() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Blobs::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Aula de física");
+    rodar_p(&sa, &r, &mut ea);
+    // um arquivo por caderno, uma gravação, e é um ZIP com as partes
+    assert_eq!(r.arq.borrow().len(), 1);
+    assert_eq!(*r.gravacoes.borrow(), 1);
+    let partes = desempacotar(&r.arq.borrow()[&id]).unwrap();
+    assert!(partes.contains_key("caderno.json") && partes.contains_key("tinta"));
+    rodar_p(&sb, &r, &mut eb);
+    assert_eq!(cadernos::ler(&sb, id).unwrap().titulo, "Aula de física");
+    assert_eq!(
+        cadernos::ler_tinta(&sa, id).unwrap(),
+        cadernos::ler_tinta(&sb, id).unwrap()
+    );
+}
+
+#[test]
+fn nada_mudou_nao_baixa_nem_sobe_de_novo() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Blobs::default(), Estado::default(), Estado::default());
+    caderno(&sa, "Aula");
+    rodar_p(&sa, &r, &mut ea);
+    rodar_p(&sb, &r, &mut eb);
+    let (l, g) = (*r.leituras.borrow(), *r.gravacoes.borrow());
+    assert_eq!(rodar_p(&sa, &r, &mut ea), Relatorio::default());
+    assert_eq!(rodar_p(&sb, &r, &mut eb), Relatorio::default());
+    assert_eq!((*r.leituras.borrow(), *r.gravacoes.borrow()), (l, g));
+}
+
+#[test]
+fn partes_diferentes_nos_dois_aparelhos_nao_dao_conflito() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (r, mut ea, mut eb) = (Blobs::default(), Estado::default(), Estado::default());
+    let id = caderno(&sa, "Aula");
+    rodar_p(&sa, &r, &mut ea);
+    rodar_p(&sb, &r, &mut eb);
+    // A risca; B só renomeia (caderno.json)
+    cadernos::acrescentar_tinta(&sa, id, &lote(2)).unwrap();
+    cadernos::renomear(&sb, id, "Aula 2", 5).unwrap();
+    rodar_p(&sa, &r, &mut ea);
+    let rel = rodar_p(&sb, &r, &mut eb);
+    assert!(rel.conflitos.is_empty(), "{rel:?}");
+    rodar_p(&sa, &r, &mut ea);
+    assert_eq!(cadernos::ler(&sa, id).unwrap().titulo, "Aula 2");
+    assert_eq!(
+        cadernos::ler_tinta(&sa, id).unwrap(),
+        cadernos::ler_tinta(&sb, id).unwrap()
+    );
+}
+
+#[test]
+fn pacote_ilegivel_nao_e_sobrescrito_nem_leva_o_caderno_para_a_lixeira() {
+    let a = tempfile::tempdir().unwrap();
+    let sa = Store::open(a.path());
+    let (r, mut ea) = (Blobs::default(), Estado::default());
+    let id = caderno(&sa, "Aula");
+    rodar_p(&sa, &r, &mut ea);
+    let bom = r.arq.borrow()[&id].clone();
+    r.arq.borrow_mut().insert(id, b"isto nao e zip".to_vec());
+    cadernos::acrescentar_tinta(&sa, id, &lote(2)).unwrap();
+    let p = Pacotes::novo(&r, ea.pacotes().clone());
+    let (_, falhas) = sincronizar(&sa, &p, &mut ea, "(c)", 9, &[]).unwrap();
+    assert_eq!(falhas.len(), 1);
+    assert_eq!(r.arq.borrow()[&id], b"isto nao e zip".to_vec());
+    assert!(cadernos::ler(&sa, id).is_ok());
+    assert!(!bom.is_empty());
+}
+
+#[test]
+fn empacotar_duas_vezes_da_os_mesmos_bytes() {
+    use super::pacote::empacotar;
+    let mut m = BTreeMap::new();
+    m.insert("caderno.json".to_string(), b"{}".to_vec());
+    m.insert("tinta".to_string(), vec![1, 2, 3]);
+    let a = empacotar(&m).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert_eq!(a, empacotar(&m).unwrap());
 }

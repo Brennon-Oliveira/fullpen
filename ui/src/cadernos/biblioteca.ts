@@ -1,5 +1,6 @@
 import { api, type Caderno, type Pasta, type Pastas } from "../api";
 import { type MenuItem, showMenu } from "../popup";
+import { criarBotaoDaBiblioteca } from "../sincronizacao";
 import { t } from "../texto";
 import { AcoesPastas } from "./acoes-pastas";
 import { botaoIcone, icone } from "./icones";
@@ -66,6 +67,7 @@ export class Biblioteca {
     topo.append(
       this.titulo,
       this.pesquisa.campo,
+      criarBotaoDaBiblioteca(),
       botao("btn", "pasta", t("cadernos.novaPasta"), () => this.novaPasta()),
       botao("btn", "importar", t("cadernos.importar"), () => acoes.importar()),
       botao("btn primary", "adicionar", t("cadernos.novo"), () => acoes.novo()),

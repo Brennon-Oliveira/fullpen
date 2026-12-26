@@ -256,11 +256,11 @@
     "exportadoFora": "O que está fora das folhas não entrou."
   },
   "sincronizacao": {
-    "desligada": "Drive: desligado",
-    "semLogin": "Drive: entrar",
-    "ocioso": "Drive: sincronizado",
-    "sincronizando": "Drive: sincronizando…",
-    "erro": "Drive: com problema",
+    "desligada": "Entrar no Drive",
+    "semLogin": "Entrar no Drive",
+    "ocioso": "Sincronizar",
+    "sincronizando": "Sincronizando…",
+    "erro": "Tentar sincronizar de novo",
     "dicaDesligada": "Guardar os cadernos no Google Drive e sincronizar entre aparelhos",
     "dicaSemLogin": "Entre na sua conta Google para continuar sincronizando",
     "dicaOcioso": "Última sincronização: {{quando}}",

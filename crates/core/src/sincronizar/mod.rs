@@ -9,11 +9,13 @@
 
 mod estado;
 mod estrutura;
+mod pacote;
 #[cfg(test)]
 mod testes;
 
 pub use estado::{Base, Estado};
 pub use estrutura::{Estrutura, Item, Mudanca, nome_seguro};
+pub use pacote::{Armazem, Pacotes, desempacotar, empacotar};
 
 use crate::atomic::write_atomic;
 use crate::cadernos::{self, Caderno, VERSAO_ATUAL};
@@ -36,6 +38,11 @@ pub trait Remoto {
     fn estrutura(&self) -> Result<Estrutura>;
     /// Deixa o remoto como pedido, na ordem dada.
     fn aplicar(&self, mudancas: &[Mudanca]) -> Result<()>;
+    /// Termina o que foi gravado do caderno `id` nesta rodada (um remoto que guarda o caderno num
+    /// arquivo só o grava aqui, uma vez). Sem nada a fazer por padrão.
+    fn fechar(&self, _id: Uuid) -> Result<()> {
+        Ok(())
+    }
     /// Manda o caderno para a lixeira do remoto (recuperável lá). Nunca apaga de vez.
     fn excluir(&self, id: Uuid) -> Result<()>;
 }
@@ -148,6 +155,7 @@ struct Opcoes<'a> {
     sufixo: &'a str,
     agora_ms: u64,
     abertos: &'a [Uuid],
+    remotos: &'a BTreeMap<Uuid, BTreeMap<String, String>>,
 }
 
 /// Uma rodada para todos os cadernos. `abertos` são os que a pessoa tem abertos: o que viria do
@@ -211,6 +219,7 @@ pub fn sincronizar(
     }
     estado.gravar(store)?;
     pastas_do_motor(store, remoto, estado, &mut rel)?;
+    remoto.fechar(ID_PASTAS)?;
     let mut fila: Vec<Uuid> = locais;
     for id in remotos.keys() {
         if !fila.contains(id) && *id != ID_PASTAS {
@@ -231,11 +240,18 @@ pub fn sincronizar(
                 sufixo,
                 agora_ms,
                 abertos,
+                remotos: &remotos,
             },
             &mut rel,
-        ) {
+        )
+        .and_then(|novos| remoto.fechar(id).map(|()| novos))
+        {
             Ok(novos) => fila.extend(novos),
-            Err(e) => falhas.push((id, e)),
+            Err(e) => {
+                // o que já subiu em arquivos soltos precisa chegar ao remoto mesmo assim
+                let _ = remoto.fechar(id);
+                falhas.push((id, e));
+            }
         }
         estado.gravar(store)?;
     }
@@ -256,10 +272,15 @@ fn um_caderno(
         sufixo,
         agora_ms,
         abertos,
+        remotos,
     } = *op;
-    let revs = remoto.listar()?.remove(&id).unwrap_or_default();
+    let revs = remotos.get(&id).cloned().unwrap_or_default();
+    // só olha a versão quando o caderno.json de lá mudou desde a última vez: ler custa baixar
+    let mudou = revs.get("caderno.json").map(String::as_str)
+        != estado.base(id, "caderno.json").map(|b| b.remoto.as_str());
     if let Some(bytes) = revs
         .get("caderno.json")
+        .filter(|_| mudou)
         .map(|_| remoto.ler(id, "caderno.json"))
     {
         let c: Caderno = serde_json::from_slice(&bytes?)?;

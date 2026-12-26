@@ -5,7 +5,7 @@ use super::cliente::Drive;
 use super::cofre::Cofre;
 use super::oauth::ErroLogin;
 use app_core::Store;
-use app_core::sincronizar::{Estado, Relatorio, sincronizar};
+use app_core::sincronizar::{Estado, Pacotes, Relatorio, sincronizar};
 use serde::Serialize;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -170,15 +170,19 @@ impl Servico {
             },
         })?;
         let mut estado = Estado::ler(store).map_err(|e| Status::Erro { codigo: codigo(&e) })?;
-        let (rel, falhas) = sincronizar(
+        let pacotes = Pacotes::novo(&drive, estado.pacotes().clone());
+        let feito = sincronizar(
             store,
-            &drive,
+            &pacotes,
             &mut estado,
             SUFIXO_CONFLITO,
             agora_ms,
             abertos,
-        )
-        .map_err(|e| match codigo(&e).as_str() {
+        );
+        // o que se sabe dos pacotes vale mesmo se a rodada falhou no meio
+        estado.definir_pacotes(pacotes.cache());
+        let _ = estado.gravar(store);
+        let (rel, falhas) = feito.map_err(|e| match codigo(&e).as_str() {
             "login" => Status::SemLogin,
             c => Status::Erro { codigo: c.into() },
         })?;

@@ -1,5 +1,6 @@
 import { getCommand, isEnabled, runCommand, shortcutOf } from "./commands";
 import { closeMenu, type MenuItem, showMenu } from "./popup";
+import { menuDoBotao } from "./sincronizacao";
 
 /**
  * Menus declarativos: a estrutura é dado (ids de comando, separadores, submenus) e cada item é
@@ -133,6 +134,10 @@ export function mountMenuBar(root: HTMLElement, menus: TopMenu[], fim?: BotaoFim
       sincronia.textContent = texto;
       sincronia.title = dica;
       sincronia.onclick = () => aoClicar(sincronia);
+      sincronia.oncontextmenu = (e) => {
+        e.preventDefault();
+        menuDoBotao(sincronia);
+      };
       root.insertBefore(sincronia, atualizar.isConnected ? atualizar : fim ? botaoFim : null);
     },
     /** Mostra o botão de atualização (`null` o tira). */

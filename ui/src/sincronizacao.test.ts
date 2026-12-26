@@ -9,7 +9,7 @@ describe("rotulo", () => {
     expect(rotulo({ estado: "ocioso", ultima: 0 }, 5 * 60000)?.dica).toContain("5 min");
     expect(rotulo({ estado: "erro", codigo: "cota" })?.dica).toMatch(/cheio/);
     expect(rotulo({ estado: "erro", codigo: "nada" })?.dica).toMatch(/Algo deu errado/);
-    expect(rotulo({ estado: "sem_login" })?.texto).toMatch(/entrar/);
+    expect(rotulo({ estado: "sem_login" })?.texto).toMatch(/Entrar/);
   });
 });
 

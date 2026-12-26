@@ -5,7 +5,7 @@ use super::fake::Fake;
 use super::oauth::{self, ErroLogin};
 use app_core::Store;
 use app_core::cadernos::{self, Papel, Tipo};
-use app_core::sincronizar::{Estado, Relatorio, Remoto, sincronizar};
+use app_core::sincronizar::{Armazem, Estado, Pacotes, Relatorio, desempacotar, sincronizar};
 use std::io::{Read, Write};
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,8 +46,10 @@ fn lote(id: u32) -> Vec<u8> {
 }
 
 fn rodar(s: &Store, d: &Drive, e: &mut Estado) -> Relatorio {
-    let (rel, falhas) = sincronizar(s, d, e, "(conflito)", 9, &[]).unwrap();
+    let p = Pacotes::novo(d, e.pacotes().clone());
+    let (rel, falhas) = sincronizar(s, &p, e, "(conflito)", 9, &[]).unwrap();
     assert!(falhas.is_empty(), "{falhas:?}");
+    e.definir_pacotes(p.cache());
     rel
 }
 
@@ -142,10 +144,20 @@ fn dois_aparelhos_pelo_drive_falso() {
     cadernos::acrescentar_tinta(&sa, c.id, &lote(1)).unwrap();
     assert!(rodar(&sa, &da, &mut ea).subiu >= 2);
     assert!(rodar(&sb, &db, &mut eb).baixou >= 2);
+    // um arquivo só para o caderno (mais o pastas.json), nenhuma pasta de caderno
+    {
+        let d = f.dados.lock().unwrap();
+        let do_caderno = d
+            .itens
+            .values()
+            .filter(|i| i.meta["appProperties"]["fullpenId"] == c.id.to_string())
+            .count();
+        assert_eq!(do_caderno, 1);
+    }
     assert_eq!(cadernos::ler(&sb, c.id).unwrap().titulo, "Aula de cálculo");
     assert_eq!(rodar(&sa, &da, &mut ea), Relatorio::default());
     {
-        // uma pasta raiz e uma pasta de caderno com o título no nome
+        // uma pasta raiz e um arquivo por caderno com o título no nome
         let d = f.dados.lock().unwrap();
         let nomes: Vec<String> = d
             .itens
@@ -154,11 +166,13 @@ fn dois_aparelhos_pelo_drive_falso() {
             .collect();
         assert!(nomes.contains(&"FullPen".to_string()));
         assert!(
-            nomes.iter().any(|n| n.starts_with("Aula de cálculo [")),
+            nomes
+                .iter()
+                .any(|n| n.starts_with("Aula de cálculo [") && n.ends_with(".fullpen")),
             "{nomes:?}"
         );
     }
-    // renomear aqui renomeia a pasta no Drive
+    // renomear aqui renomeia o arquivo no Drive
     cadernos::renomear(&sa, c.id, "Cálculo 2", 3).unwrap();
     assert_eq!(rodar(&sa, &da, &mut ea).subiu, 1);
     assert!(f.dados.lock().unwrap().itens.values().any(|i| {
@@ -191,16 +205,9 @@ fn lixeira_do_drive_chega_ao_app_e_excluir_no_app_chega_ao_drive() {
     let c = cadernos::criar(&sa, "Rascunho", Tipo::Infinita, Papel::Liso, 1).unwrap();
     rodar(&sa, &da, &mut ea);
     rodar(&sb, &db, &mut eb);
-    // a pessoa manda a pasta para a lixeira pelo Drive
+    // a pessoa manda o arquivo para a lixeira pelo Drive
     {
         let mut d = f.dados.lock().unwrap();
-        for i in d.itens.values_mut().filter(|i| {
-            i.meta["appProperties"]["fullpenId"] == c.id.to_string()
-                && i.meta["mimeType"] == "application/vnd.google-apps.folder"
-        }) {
-            i.lixeira = true;
-        }
-        // os arquivos dentro dela somem junto
         for i in d
             .itens
             .values_mut()
@@ -212,7 +219,7 @@ fn lixeira_do_drive_chega_ao_app_e_excluir_no_app_chega_ao_drive() {
     let rel = rodar(&sa, &da, &mut ea);
     assert_eq!(rel.para_lixeira, vec![c.id]);
     assert!(cadernos::ler(&sa, c.id).is_err());
-    // e excluir no app manda a pasta para a lixeira do Drive
+    // e excluir no app manda o arquivo para a lixeira do Drive
     let d2 = cadernos::criar(&sb, "Outro", Tipo::Infinita, Papel::Liso, 1).unwrap();
     rodar(&sb, &db, &mut eb);
     cadernos::excluir(&sb, d2.id, 5).unwrap();
@@ -224,10 +231,7 @@ fn lixeira_do_drive_chega_ao_app_e_excluir_no_app_chega_ao_drive() {
             .unwrap()
             .itens
             .values()
-            .filter(
-                |i| i.meta["appProperties"]["fullpenId"] == d2.id.to_string()
-                    && i.meta["mimeType"] == "application/vnd.google-apps.folder"
-            )
+            .filter(|i| i.meta["appProperties"]["fullpenId"] == d2.id.to_string())
             .all(|i| i.lixeira)
     );
 }
@@ -254,15 +258,17 @@ fn caderno_grande_sobe_inteiro() {
     let pdf: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
     std::fs::write(cadernos::pasta(&s, c.id).join("documento.pdf"), &pdf).unwrap();
     rodar(&s, &d, &mut Estado::default());
-    let guardado = f
+    let pacote = f
         .dados
         .lock()
         .unwrap()
         .itens
         .values()
-        .find(|i| i.meta["name"] == "documento.pdf")
-        .map(|i| i.conteudo.clone());
-    assert_eq!(guardado.as_deref(), Some(pdf.as_slice()));
+        .find(|i| i.meta["appProperties"]["fullpenId"] == c.id.to_string())
+        .map(|i| i.conteudo.clone())
+        .unwrap();
+    let partes = desempacotar(&pacote).unwrap();
+    assert_eq!(partes["documento.pdf"], pdf);
 }
 
 #[test]
@@ -307,7 +313,7 @@ fn pasta_no_drive(f: &Fake, chave: &str, valor: &str) -> Option<(String, serde_j
     d.itens
         .values()
         .find(|i| {
-            i.meta["mimeType"] == "application/vnd.google-apps.folder"
+            (i.meta["mimeType"] == "application/vnd.google-apps.folder") == (chave != "fullpenId")
                 && i.meta["appProperties"][chave] == valor
                 && !i.lixeira
         })
@@ -392,4 +398,98 @@ fn pastas_e_nomes_viram_pastas_do_drive_e_mudancas_de_la_voltam() {
     rodar(&sa, &da, &mut ea);
     assert!(pasta_no_drive(&f, "fullpenPasta", &escola.to_string()).is_none());
     assert!(pasta_no_drive(&f, "fullpenId", &c.id.to_string()).is_some());
+}
+
+#[test]
+fn caderno_no_formato_antigo_vira_arquivo_unico_sem_perder_nada() {
+    let f = Fake::iniciar();
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (sa, sb) = (Store::open(a.path()), Store::open(b.path()));
+    let (da, db) = (drive(&f), drive(&f));
+    let (mut ea, mut eb) = (Estado::default(), Estado::default());
+    // um aparelho sobe um caderno; depois o Drive é refeito no formato antigo (pasta com arquivos)
+    let c = cadernos::criar(&sa, "Curso inventado", Tipo::Infinita, Papel::Liso, 1).unwrap();
+    cadernos::acrescentar_tinta(&sa, c.id, &lote(1)).unwrap();
+    rodar(&sa, &da, &mut ea);
+    {
+        let mut d = f.dados.lock().unwrap();
+        let (arq_id, raiz) = {
+            let i = d
+                .itens
+                .values()
+                .find(|i| i.meta["appProperties"]["fullpenId"] == c.id.to_string())
+                .unwrap();
+            (i.id.clone(), i.meta["parents"][0].clone())
+        };
+        let nome = d.itens[&arq_id].meta["name"]
+            .as_str()
+            .unwrap()
+            .replace(".fullpen", "");
+        let partes = desempacotar(&d.itens[&arq_id].conteudo).unwrap();
+        d.itens.remove(&arq_id);
+        d.proximo += 1;
+        let pasta = format!("f{}", d.proximo);
+        d.itens.insert(
+            pasta.clone(),
+            super::fake::Item {
+                id: pasta.clone(),
+                meta: serde_json::json!({
+                    "name": nome, "mimeType": "application/vnd.google-apps.folder",
+                    "parents": [raiz], "appProperties": {"fullpenId": c.id.to_string()}
+                }),
+                conteudo: vec![],
+                lixeira: false,
+            },
+        );
+        for (n, bytes) in partes {
+            d.proximo += 1;
+            let id = format!("f{}", d.proximo);
+            d.itens.insert(
+                id.clone(),
+                super::fake::Item {
+                    id,
+                    meta: serde_json::json!({
+                        "name": n, "parents": [pasta],
+                        "appProperties": {"fullpenId": c.id.to_string()}
+                    }),
+                    conteudo: bytes,
+                    lixeira: false,
+                },
+            );
+        }
+    }
+    // quem chega agora recebe o caderno inteiro, e o Drive passa a ter um arquivo só
+    let r = rodar(&sb, &db, &mut eb);
+    assert!(r.baixou >= 2, "{r:?}");
+    assert_eq!(cadernos::ler(&sb, c.id).unwrap().titulo, "Curso inventado");
+    assert_eq!(
+        cadernos::ler_tinta(&sa, c.id).unwrap(),
+        cadernos::ler_tinta(&sb, c.id).unwrap()
+    );
+    let d = f.dados.lock().unwrap();
+    let vivos: Vec<_> = d
+        .itens
+        .values()
+        .filter(|i| i.meta["appProperties"]["fullpenId"] == c.id.to_string() && !i.lixeira)
+        .filter(|i| i.meta["mimeType"] != "application/vnd.google-apps.folder")
+        .filter(|i| i.meta["parents"][0] == "f1")
+        .collect();
+    assert_eq!(
+        vivos.len(),
+        1,
+        "{:?}",
+        vivos.iter().map(|i| &i.meta).collect::<Vec<_>>()
+    );
+    assert!(
+        vivos[0].meta["name"]
+            .as_str()
+            .unwrap()
+            .ends_with(".fullpen")
+    );
+    // a pasta antiga ficou na lixeira do Drive, não apagada
+    assert!(d.itens.values().any(
+        |i| i.meta["mimeType"] == "application/vnd.google-apps.folder"
+            && i.meta["appProperties"]["fullpenId"] == c.id.to_string()
+            && i.lixeira
+    ));
 }

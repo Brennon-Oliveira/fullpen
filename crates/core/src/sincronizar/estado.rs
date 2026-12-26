@@ -36,6 +36,9 @@ pub struct Estado {
     /// A arrumação (pastas e títulos) em que o app e o Drive concordaram da última vez.
     #[serde(default)]
     estrutura: super::Estrutura,
+    /// Cadernos guardados em arquivo único: a `rev` do arquivo e a de cada parte dele, da última vez.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pacotes: BTreeMap<Uuid, super::pacote::Entrada>,
 }
 
 fn arquivo(store: &Store) -> PathBuf {
@@ -81,6 +84,14 @@ impl Estado {
 
     pub fn definir_estrutura(&mut self, e: super::Estrutura) {
         self.estrutura = e;
+    }
+
+    pub fn pacotes(&self) -> &BTreeMap<Uuid, super::pacote::Entrada> {
+        &self.pacotes
+    }
+
+    pub fn definir_pacotes(&mut self, p: BTreeMap<Uuid, super::pacote::Entrada>) {
+        self.pacotes = p;
     }
 
     pub fn ids(&self) -> Vec<Uuid> {

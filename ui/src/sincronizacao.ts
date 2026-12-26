@@ -84,6 +84,34 @@ export function registerSincronizacaoCommands(): void {
   });
 }
 
+/** O clique do botão: sem login entra; com login sincroniza. O resto fica no botão direito. */
+export function cliqueDoBotao(): void {
+  const erro = (e: unknown) => showToast(errorMessage(e), "error");
+  if (atual.estado === "desligada" || atual.estado === "sem_login") void entrar().catch(erro);
+  else if (atual.estado === "ocioso" || atual.estado === "erro") void api.syncAgora().catch(erro);
+}
+
+/** Botão da barra de ferramentas da biblioteca: sempre à vista quando o Drive existe. */
+export function criarBotaoDaBiblioteca(): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.className = "btn syncbtn-lib";
+  b.addEventListener("click", cliqueDoBotao);
+  b.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    menuDoBotao(b);
+  });
+  const pintar = () => {
+    const r = rotulo(atual);
+    b.hidden = !r;
+    b.textContent = r?.texto ?? "";
+    b.title = r?.dica ?? "";
+    b.classList.toggle("girando", atual.estado === "sincronizando");
+  };
+  ouvintes.add(pintar);
+  pintar();
+  return b;
+}
+
 /** Menu pequeno do botão: o que dá para fazer no estado de agora. */
 export function menuDoBotao(botao: HTMLElement): void {
   const erro = (e: unknown) => showToast(errorMessage(e), "error");
@@ -111,7 +139,7 @@ export async function ligarSincronizacao(
 ): Promise<void> {
   const pintar = () => {
     const r = rotulo(atual);
-    setBotao(r?.texto ?? null, r?.dica ?? "", menuDoBotao);
+    setBotao(r?.texto ?? null, r?.dica ?? "", cliqueDoBotao);
   };
   ouvintes.add(pintar);
   await listenHere<SyncStatus>(SYNC_ESTADO, ({ payload }) => definir(payload));
