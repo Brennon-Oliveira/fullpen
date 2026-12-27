@@ -63,6 +63,12 @@ Não há CI: testes e build rodam localmente. O build do Windows muda conforme o
 - Licenças e dependências (nada de copyleft forte; arquivo de avisos gerado): `docs/rules/licencas.md`.
 - A mesma skill gera o instalador assinado e publica o release (`scripts/release.mjs`).
 
+## Contexto no Cortex (BranaOS Labs)
+
+O detalhe deste app (estado, decisões, releases, chamados, sites, onde ficam as chaves) mora no Cortex, no contexto `branaos-labs`, na nota `app-fullpen`. Antes de trabalhar, leia essa nota pelo conector do Cortex (`entrar_contexto` e `ler_nota`, passando `contexto=["branaos-labs"]`).
+
+**Mantenha-a em dia:** quando a ferramenta evoluir (recurso novo, decisão, versão publicada, mudança de fluxo, de infraestrutura ou de site), atualize a nota no mesmo trabalho. Dado que depende do código fica no `/docs` deste repositório; no Cortex vai o porquê, o estado e as decisões. Nunca grave segredo, senha ou chave nas notas, só onde ficam.
+
 ## Segurança
 
 - Sem segredos no repositório.
