@@ -129,6 +129,11 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
       marcar();
       return;
     }
+    if (ativo?.id === -1) {
+      // um toque novo de verdade: o traço nativo ficou sem o "soltar"
+      ativo = null;
+      alvo.terminar();
+    }
     if (ativo) return;
     if (e.pointerType === "pen") {
       canetaVistaEm = performance.now();
@@ -272,7 +277,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
    */
   function nativa(ev: Event): void {
     const d = (ev as CustomEvent<{ a: number; k: boolean; x: number; y: number; p: number }>).detail;
-    if (!d?.k) return;
+    // o traço nativo em curso segue até o soltar, mesmo que o botão já tenha sido solto
+    if (!d || (!d.k && ativo?.id !== -1)) return;
     const escala = window.devicePixelRatio || 1;
     caixa = el.getBoundingClientRect();
     const p = local({ clientX: d.x / escala, clientY: d.y / escala });

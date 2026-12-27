@@ -116,6 +116,25 @@ describe("entrada", () => {
     expect(alvo.terminar).toHaveBeenCalledOnce();
   });
 
+  it("Android: soltar o botão antes de levantar a caneta não deixa a borracha presa", () => {
+    const { alvo, p } = montar();
+    const nat = (a: number, k: boolean) =>
+      window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a, k, x: 5, y: 5, p: 0.5 } }));
+    nat(0, true);
+    nat(1, false); // o soltar chega já sem o botão
+    expect(alvo.terminar).toHaveBeenCalledOnce();
+    p("pointerdown", "pen", 1, 0, 0, { pressure: 0.5 });
+    expect(alvo.comecar).toHaveBeenLastCalledWith(expect.anything(), false, false);
+  });
+
+  it("Android: um toque de verdade encerra um traço nativo que ficou sem o soltar", () => {
+    const { alvo, p } = montar();
+    window.dispatchEvent(new CustomEvent("fp-pen", { detail: { a: 0, k: true, x: 5, y: 5, p: 0.5 } }));
+    p("pointerdown", "pen", 1, 0, 0, { pressure: 0.5 });
+    expect(alvo.terminar).toHaveBeenCalledOnce();
+    expect(alvo.comecar).toHaveBeenLastCalledWith(expect.anything(), false, false);
+  });
+
   it("Android: o repasse é ignorado quando o ponteiro chegou, e sem botão não faz nada", () => {
     const { alvo, p } = montar();
     p("pointerdown", "pen", 1, 0, 0, { pressure: 0.5 });
