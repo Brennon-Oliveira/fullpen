@@ -2,6 +2,16 @@
 
 Uma seção por versão, da mais nova para a mais antiga, no formato `## x.y.z · aaaa-mm-dd` (a data é opcional). A versão nova entra no topo. O app embute este arquivo.
 
+## 0.3.2 · 2026-12-27
+
+### Correções
+
+- No Android com S Pen, o botão lateral agora apaga: aperte o botão ao encostar e a caneta vira borracha até você levantá-la, mesmo que solte o botão no meio.
+
+### Melhorias
+
+- Novo "Diagnóstico da caneta" no menu "mais" da barra, que mostra o que o aparelho entrega a cada toque da caneta.
+
 ## 0.3.1 · 2026-12-26
 
 ### Correções
