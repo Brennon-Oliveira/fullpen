@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
   private var web: WebView? = null
+  private var seguindo = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -27,7 +28,10 @@ class MainActivity : TauriActivity() {
         val acao = ev.actionMasked
         // as ações próprias da Samsung (211 a 213) são da caneta com o botão apertado
         val botao = (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0 || acao >= 200
-        if (botao || acao != MotionEvent.ACTION_MOVE) repassar(ev, botao)
+        // o botão apertado ao encostar vale até levantar a caneta, mesmo que seja solto no meio do traço
+        if (acao == MotionEvent.ACTION_DOWN) seguindo = botao
+        if (botao || seguindo || acao != MotionEvent.ACTION_MOVE) repassar(ev, botao || seguindo)
+        if (acao == MotionEvent.ACTION_UP || acao == MotionEvent.ACTION_CANCEL) seguindo = false
       }
     } catch (e: Exception) {
       // o repasse é só ajuda: nunca pode atrapalhar o toque
