@@ -110,11 +110,10 @@ jobs:
           printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/fullpen-android.jks"
           mkdir -p saida
           "$bt/zipalign" -f 4 "$bruto" "$RUNNER_TEMP/alinhado.apk"
-          printf '%s' "$PW" > "$RUNNER_TEMP/senha"
           "$bt/apksigner" sign --ks "$RUNNER_TEMP/fullpen-android.jks" --ks-key-alias fullpen \
-            --ks-pass "file:$RUNNER_TEMP/senha" --key-pass "file:$RUNNER_TEMP/senha" \
+            --ks-pass env:PW --key-pass env:PW \
             --out "saida/Fullpen_${VERSION}_android-arm64.apk" "$RUNNER_TEMP/alinhado.apk"
-          rm -f "$RUNNER_TEMP/fullpen-android.jks" "$RUNNER_TEMP/senha"
+          rm -f "$RUNNER_TEMP/fullpen-android.jks"
       - name: Conferir a assinatura e a versão
         env:
           VERSION: ${{ steps.versao.outputs.version }}
