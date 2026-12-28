@@ -66,7 +66,7 @@ O dedo continua movendo a tela, salvo com "Desenhar com o dedo".
 
 ### Opções da ferramenta
 
-Clicar na ferramenta que já está na mão abre as opções dela (`opcoes.ts`, comando `folha.opcoes`); o número na barra abre o mesmo painel. **O que fica na barra** é o que se troca no meio da escrita: ferramenta, cor, tamanho atual, favoritas. O que se ajusta de vez em quando fica no painel. O cursor e o laço não têm o que ajustar.
+Clicar na ferramenta que já está na mão abre as opções dela (`opcoes.ts`, comando `folha.opcoes`); o número na barra abre o mesmo painel. **O que fica na barra** é o que se troca no meio da escrita: ferramenta, cor, tamanho atual, favoritas. O que se ajusta de vez em quando fica no painel. O cursor e o laço não têm o que ajustar. **Outra cor** (o círculo colorido ao fim das cores da barra) abre o seletor próprio (`seletor-cor.ts`, contas em `cor-hsv.ts`): roda de matiz com um quadrado de saturação e brilho dentro, já aberto na cor em uso, com código hex e a cor anterior ao lado; a cor é aplicada ao soltar o dedo ou confirmar o código, não a cada movimento. Substitui o `<input type=color>` do sistema.
 
 - **Tamanho de 1 a 100** (`ferramentas.ts`): cada número é a mesma proporção maior que o anterior, porque entre os finos pouco muda muito. Grava-se a largura, não o número: mudar a faixa não muda os traços nem as escolhas. O texto usa o tamanho da letra, de 8 a 120.
 - **Efeito da pressão** (`Estilo.pressao`, por caneta): quanto a força muda o traço. Em 0 ele é igual do começo ao fim; em 50 é o traço de sempre.

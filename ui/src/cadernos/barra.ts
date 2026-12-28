@@ -30,6 +30,7 @@ import {
 } from "./ferramentas";
 import { botaoIcone, type Icone } from "./icones";
 import { abrirOpcoes, fecharOpcoes, opcoesAbertas } from "./opcoes";
+import { abrirSeletor, fecharSeletor, seletorAberto } from "./seletor-cor";
 
 const CHAVE_LAYOUT = "barra";
 const ITENS_VALIDOS: ReadonlySet<string> = new Set([...ITENS_FIXOS, ...FERRAMENTAS.map(itemDeFerramenta)]);
@@ -352,14 +353,22 @@ export class Barra {
     const atual = corAtual();
     const paleta: readonly number[] = marca ? CORES_MARCA : CORES;
     const amostra = (cor: number) => hex(marca ? cor : corNaTela(cor, this.folha.escuro));
-    const outra = document.createElement("input");
-    outra.type = "color";
-    outra.className = "cor";
+    const outra = document.createElement("button");
+    outra.type = "button";
+    outra.className = "cor outra";
     outra.title = t("cadernos.outraCor");
     outra.setAttribute("aria-label", t("cadernos.outraCor"));
-    outra.value = hex(atual);
     outra.classList.toggle("ativo", !paleta.includes(atual));
-    outra.addEventListener("change", () => pintar(Number.parseInt(outra.value.slice(1), 16)));
+    if (!paleta.includes(atual)) outra.style.setProperty("--cor-outra", hex(atual));
+    outra.addEventListener("mousedown", (ev) => ev.preventDefault());
+    outra.addEventListener("click", () => {
+      if (seletorAberto()) {
+        fecharSeletor();
+        return;
+      }
+      const area = this.el.parentElement;
+      if (area) abrirSeletor(outra, area, this.layout.modo, corAtual(), pintar);
+    });
     this.cores.replaceChildren(
       ...paleta.map((cor) => {
         const b = document.createElement("button");
