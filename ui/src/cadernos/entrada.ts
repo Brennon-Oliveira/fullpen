@@ -44,6 +44,8 @@ const PALMA_MS = 500;
 const CONTATO_PALMA = 30;
 /** Depois de ver o botão lateral apertado, por quanto tempo (ms) um toque novo ainda apaga. */
 const APAGA_MS = 300;
+/** Com o cadeado, o gesto de dois dedos só começa depois deste tempo (ms) sem toque novo: a palma chega aos poucos. */
+const ASSENTAR_MS = 120;
 
 type Acao = "escrever" | "mover";
 
@@ -53,6 +55,9 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   let canetaVistaEm = -Infinity;
   /** O último sinal do botão lateral com a caneta no ar: apertado ou não, e quando. */
   let botaoNoAr = { apertado: false, em: -Infinity };
+  /** Com o cadeado: mais de dois contatos juntos são a mão; nada vale até todos saírem da tela. */
+  let mao = false;
+  let ultimoToqueEm = -Infinity;
   let espaco = false;
   let rastro: { t: number; dx: number; dy: number }[] = [];
   const temBruto = "onpointerrawupdate" in window;
@@ -104,6 +109,7 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
     alvo.soltar(soma[0] / ms, soma[1] / ms);
   }
   function largarDedos(): void {
+    mao = false;
     dedos.clear();
     rastro = [];
   }
@@ -125,6 +131,8 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
         return;
       }
       dedos.set(e.pointerId, p);
+      ultimoToqueEm = performance.now();
+      if (trava && dedos.size > 2) mao = true;
       rastro = [];
       marcar();
       return;
@@ -172,7 +180,17 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
       botaoNoAr = { apertado: botaoVistoNoAr(e), em: performance.now() };
     if (e.pointerType === "touch" && dedos.has(e.pointerId)) {
       const p = local(e);
+      if (mao || (alvo.soCaneta() && dedos.size > 2)) {
+        mao = true;
+        dedos.set(e.pointerId, p);
+        return;
+      }
       if (dedos.size >= 2) {
+        if (alvo.soCaneta() && performance.now() - ultimoToqueEm < ASSENTAR_MS) {
+          // pode ser o começo da palma: os outros contatos ainda podem chegar
+          dedos.set(e.pointerId, p);
+          return;
+        }
         if (ativo) {
           // o segundo dedo mostra que era um gesto, não escrita
           ativo = null;
@@ -222,8 +240,12 @@ export function ligarEntrada(el: HTMLElement, alvo: Alvo): () => void {
   function erguer(e: PointerEvent): void {
     if (e.pointerType === "pen") canetaVistaEm = performance.now();
     if (dedos.delete(e.pointerId) && !ativo) {
-      if (dedos.size === 0) soltarTela();
-      else rastro = [];
+      if (dedos.size === 0) {
+        const eraMao = mao;
+        mao = false;
+        if (eraMao) rastro = [];
+        else soltarTela();
+      } else rastro = [];
       marcar();
       return;
     }
