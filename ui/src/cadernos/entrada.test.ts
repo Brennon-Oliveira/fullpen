@@ -210,6 +210,7 @@ describe("entrada", () => {
     const { alvo, p } = montar(false, true);
     p("pointerdown", "touch", 1, 100, 100);
     p("pointerdown", "touch", 2, 200, 100);
+    agora += 200;
     p("pointermove", "touch", 2, 300, 100);
     expect(alvo.aproximar).toHaveBeenCalledWith(2, 200, 100, false);
     p("pointerup", "touch", 1, 100, 100, { buttons: 0 });
@@ -217,6 +218,45 @@ describe("entrada", () => {
     agora += 1000;
     p("pointerdown", "pen", 9, 5, 5, { pressure: 0.5 });
     expect(alvo.comecar).toHaveBeenCalledOnce();
+  });
+
+  it("com o cadeado, três ou mais contatos são a mão: nada move nem aproxima", () => {
+    const { alvo, p } = montar(false, true);
+    p("pointerdown", "touch", 1, 100, 100);
+    p("pointerdown", "touch", 2, 200, 100);
+    agora += 50;
+    p("pointerdown", "touch", 3, 150, 160);
+    agora += 300;
+    p("pointermove", "touch", 2, 300, 100);
+    p("pointermove", "touch", 3, 150, 200);
+    expect(alvo.aproximar).not.toHaveBeenCalled();
+    expect(alvo.arrastar).not.toHaveBeenCalled();
+    // enquanto a mão não sai da tela, dois contatos que sobram também não valem
+    p("pointerup", "touch", 3, 150, 200, { buttons: 0 });
+    p("pointermove", "touch", 2, 320, 100);
+    expect(alvo.aproximar).not.toHaveBeenCalled();
+    p("pointerup", "touch", 1, 100, 100, { buttons: 0 });
+    p("pointerup", "touch", 2, 320, 100, { buttons: 0 });
+    expect(alvo.soltar).not.toHaveBeenCalled();
+    // passada a mão, dois dedos valem de novo
+    agora += 1000;
+    p("pointerdown", "touch", 4, 100, 100);
+    p("pointerdown", "touch", 5, 200, 100);
+    agora += 200;
+    p("pointermove", "touch", 5, 300, 100);
+    expect(alvo.aproximar).toHaveBeenCalledOnce();
+  });
+
+  it("com o cadeado, dois contatos que chegam juntos esperam um instante antes de valer", () => {
+    const { alvo, p } = montar(false, true);
+    p("pointerdown", "touch", 1, 100, 100);
+    p("pointerdown", "touch", 2, 200, 100);
+    p("pointermove", "touch", 2, 300, 100); // sem tempo para um terceiro contato chegar
+    expect(alvo.aproximar).not.toHaveBeenCalled();
+    p("pointerdown", "touch", 3, 150, 160);
+    agora += 300;
+    p("pointermove", "touch", 2, 320, 100);
+    expect(alvo.aproximar).not.toHaveBeenCalled();
   });
 
   it("com o cadeado, um contato largo é palma e é ignorado", () => {
