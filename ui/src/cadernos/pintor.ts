@@ -406,6 +406,26 @@ export class Pintor {
     gl.viewport(0, 0, this.largura, this.altura);
     gl.clearColor(cor[0], cor[1], cor[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    // só o `clear` não basta em alguns Android (visto num Galaxy Tab S7 FE): as áreas da tela onde
+    // nada mais é desenhado ficam pretas, menos um retângulo de 320 x 368 px no canto. Um quadro
+    // cheio da mesma cor, desenhado de verdade, não tem esse problema (a tela infinita, que
+    // desenha o papel na tela toda, nunca teve o defeito).
+    this.preencher(cor);
+  }
+
+  /** A tela inteira numa cor, desenhada como um retângulo (não como `clear`). */
+  private preencher(cor: Cor): void {
+    const { gl, imagem } = this;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.blendFunc(gl.ONE, gl.ZERO);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.useProgram(imagem.p);
+    gl.bindVertexArray(this.vazio);
+    gl.uniform2f(imagem.em("u_tela"), this.largura, this.altura);
+    gl.uniform4f(imagem.em("u_ret"), 0, 0, this.largura, this.altura);
+    gl.uniform4f(imagem.em("u_chapada"), cor[0], cor[1], cor[2], 1);
+    gl.bindTexture(gl.TEXTURE_2D, this.branco);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   /** Só o que cair dentro do retângulo do mundo é pintado, até a próxima chamada. `null`: tudo. */
