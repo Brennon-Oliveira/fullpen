@@ -177,9 +177,8 @@ precision highp float;
 in vec2 v_uv;
 uniform sampler2D u_img;
 uniform vec4 u_chapada;  // a > 0: cor lisa em vez da imagem
-uniform vec4 u_recorte;  // a parte da imagem que o retângulo mostra (x, y, largura, altura em 0..1)
 out vec4 cor;
-void main() { cor = u_chapada.a > 0.0 ? vec4(u_chapada.rgb, 1.0) : vec4(texture(u_img, u_recorte.xy + v_uv * u_recorte.zw).rgb, 1.0); }`;
+void main() { cor = u_chapada.a > 0.0 ? vec4(u_chapada.rgb, 1.0) : vec4(texture(u_img, v_uv).rgb, 1.0); }`;
 
 export type Cor = readonly [number, number, number];
 export type TipoPapel = "liso" | "pautado" | "quadriculado" | "pontilhado";
@@ -270,27 +269,6 @@ export interface Fundo {
   fundo: Cor;
   linha: Cor;
   escuro: boolean;
-}
-
-/** A parte (0..1) do retângulo em pixels que cabe na tela, com uma folga de 8 px. Vazia se não cruza. */
-export function recorteNaTela(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  largura: number,
-  altura: number,
-): [number, number, number, number] {
-  const [w, h] = [x1 - x0, y1 - y0];
-  if (w <= 0 || h <= 0) return [0, 0, 1, 1];
-  const eixo = (a: number, tam: number, max: number): [number, number] => {
-    const de = Math.min(1, Math.max(0, (-8 - a) / tam));
-    const ate = Math.min(1, Math.max(0, (max + 8 - a) / tam));
-    return [de, Math.max(de, ate)];
-  };
-  const [u0, u1] = eixo(x0, w, largura);
-  const [v0, v1] = eixo(y0, h, altura);
-  return [u0, v0, u1 - u0, v1 - v0];
 }
 
 export class Pintor {
@@ -478,38 +456,16 @@ export class Pintor {
   pintarRetangulo(c: Camera, dpr: number, r: Caixa, conteudo: WebGLTexture | Cor): void {
     const { gl, imagem } = this;
     const e = c.escala * dpr;
-    let recorte: readonly [number, number, number, number] = [0, 0, 1, 1];
-    let x0: number;
-    let y0: number;
-    let x1: number;
-    let y1: number;
-    if (Array.isArray(conteudo)) [x0, y0, x1, y1] = this.naTela(c, dpr, r);
-    else {
-      // a imagem não pode ser aparada, senão estica: o retângulo é cortado na tela e a parte
-      // da imagem que sobra vai no recorte (retângulos de milhares de pixels, no zoom alto,
-      // confundem a rasterização de alguns aparelhos)
-      [x0, y0, x1, y1] = [(r[0] - c.x) * e, (r[1] - c.y) * e, (r[2] - c.x) * e, (r[3] - c.y) * e].map(Math.round) as [
-        number,
-        number,
-        number,
-        number,
-      ];
-      recorte = recorteNaTela(x0, y0, x1, y1, this.largura, this.altura);
-      const [w, h] = [x1 - x0, y1 - y0];
-      [x0, y0, x1, y1] = [
-        x0 + recorte[0] * w,
-        y0 + recorte[1] * h,
-        x0 + (recorte[0] + recorte[2]) * w,
-        y0 + (recorte[1] + recorte[3]) * h,
-      ];
-    }
+    // a imagem não pode ser aparada, senão estica
+    const [x0, y0, x1, y1] = Array.isArray(conteudo)
+      ? this.naTela(c, dpr, r)
+      : [(r[0] - c.x) * e, (r[1] - c.y) * e, (r[2] - c.x) * e, (r[3] - c.y) * e].map(Math.round);
     gl.blendFunc(gl.ONE, gl.ZERO);
     gl.blendEquation(gl.FUNC_ADD);
     gl.useProgram(imagem.p);
     gl.bindVertexArray(this.vazio);
     gl.uniform2f(imagem.em("u_tela"), this.largura, this.altura);
     gl.uniform4f(imagem.em("u_ret"), x0, y0, x1 - x0, y1 - y0);
-    gl.uniform4f(imagem.em("u_recorte"), ...recorte);
     if (Array.isArray(conteudo)) gl.uniform4f(imagem.em("u_chapada"), conteudo[0], conteudo[1], conteudo[2], 1);
     else {
       gl.uniform4f(imagem.em("u_chapada"), 0, 0, 0, 0);
