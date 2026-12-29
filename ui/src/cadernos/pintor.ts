@@ -277,6 +277,9 @@ export class Pintor {
   private papel!: Programa;
   private imagem!: Programa;
   private vazio!: WebGLVertexArrayObject;
+  /** Textura de 1 pixel para o programa da imagem quando ele pinta cor lisa: sem nenhuma presa à unidade 0 o
+   * Android (ANGLE) avisa "no texture bound" a cada quadro e pinta lixo no lugar da mesa. */
+  private branco!: WebGLTexture;
   private lotes: Lote[] = [];
   private lugares = new Map<number, Lugar>();
   private solto!: Lote;
@@ -301,6 +304,11 @@ export class Pintor {
     this.papel = new Programa(gl, VERTICE_FAIXA, FRAGMENTO_PAPEL);
     this.imagem = new Programa(gl, VERTICE_FAIXA, FRAGMENTO_IMAGEM);
     this.vazio = gl.createVertexArray();
+    this.branco = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.branco);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.lotes = [];
     this.lugares.clear();
     this.solto = this.novoLote("tinta", 2048, 0, 0);
@@ -398,6 +406,26 @@ export class Pintor {
     gl.viewport(0, 0, this.largura, this.altura);
     gl.clearColor(cor[0], cor[1], cor[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    // só o `clear` não basta em alguns Android (visto num Galaxy Tab S7 FE): as áreas da tela onde
+    // nada mais é desenhado ficam pretas, menos um retângulo de 320 x 368 px no canto. Um quadro
+    // cheio da mesma cor, desenhado de verdade, não tem esse problema (a tela infinita, que
+    // desenha o papel na tela toda, nunca teve o defeito).
+    this.preencher(cor);
+  }
+
+  /** A tela inteira numa cor, desenhada como um retângulo (não como `clear`). */
+  private preencher(cor: Cor): void {
+    const { gl, imagem } = this;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.blendFunc(gl.ONE, gl.ZERO);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.useProgram(imagem.p);
+    gl.bindVertexArray(this.vazio);
+    gl.uniform2f(imagem.em("u_tela"), this.largura, this.altura);
+    gl.uniform4f(imagem.em("u_ret"), 0, 0, this.largura, this.altura);
+    gl.uniform4f(imagem.em("u_chapada"), cor[0], cor[1], cor[2], 1);
+    gl.bindTexture(gl.TEXTURE_2D, this.branco);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   /** Só o que cair dentro do retângulo do mundo é pintado, até a próxima chamada. `null`: tudo. */
@@ -466,8 +494,10 @@ export class Pintor {
     gl.bindVertexArray(this.vazio);
     gl.uniform2f(imagem.em("u_tela"), this.largura, this.altura);
     gl.uniform4f(imagem.em("u_ret"), x0, y0, x1 - x0, y1 - y0);
-    if (Array.isArray(conteudo)) gl.uniform4f(imagem.em("u_chapada"), conteudo[0], conteudo[1], conteudo[2], 1);
-    else {
+    if (Array.isArray(conteudo)) {
+      gl.uniform4f(imagem.em("u_chapada"), conteudo[0], conteudo[1], conteudo[2], 1);
+      gl.bindTexture(gl.TEXTURE_2D, this.branco);
+    } else {
       gl.uniform4f(imagem.em("u_chapada"), 0, 0, 0, 0);
       gl.bindTexture(gl.TEXTURE_2D, conteudo as WebGLTexture);
     }
