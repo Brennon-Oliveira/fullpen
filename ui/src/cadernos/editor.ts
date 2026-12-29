@@ -948,9 +948,34 @@ export class Editor {
       });
   }
 
+  /** DIAGNÓSTICO TEMPORÁRIO (não mesclar): estado do GL depois de cada cena, num painel no canto. */
+  private diag?: HTMLDivElement;
+  private diagnosticoGl(): void {
+    if (!this.diag) {
+      const d = document.createElement("div");
+      d.style.cssText =
+        "position:fixed;top:60px;left:8px;z-index:2000;pointer-events:none;background:#000c;color:#0f0;font:11px/1.25 monospace;padding:4px;white-space:pre";
+      document.body.append(d);
+      this.diag = d;
+    }
+    const { gl, canvas } = this.seca;
+    const sb = gl.getParameter(gl.SCISSOR_BOX) as Int32Array;
+    const vp = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const cc = gl.getParameter(gl.COLOR_CLEAR_VALUE) as Float32Array;
+    this.diag.textContent = [
+      `lateral=${this.lateral} pdf=${!!this.pdf} escuro=${this.fundo.escuro}`,
+      `mesa=${this.mesa.map((v) => v.toFixed(2))} clear=${Array.from(cc).map((v) => v.toFixed(2))}`,
+      `scissorOn=${gl.isEnabled(gl.SCISSOR_TEST)} box=${sb.join(",")}`,
+      `viewport=${vp.join(",")} canvas=${canvas.width}x${canvas.height} buf=${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`,
+      `pintor=${this.seca.largura}x${this.seca.altura} dpr=${this.dpr} w=${this.w} h=${this.h}`,
+      `cam=${this.camera.x.toFixed(0)},${this.camera.y.toFixed(0)} e=${this.camera.escala.toFixed(3)} daVez=${this.daVez} err=${gl.getError()}`,
+    ].join("\n");
+  }
+
   private pintarSeca(): void {
     this.secaSuja = false;
     this.cena(this.seca, this.camera, this.dpr, this.w, this.h, this.lateral);
+    this.diagnosticoGl();
     this.mostrarTextos();
     const { apagando, movendo, pena } = this;
     for (const t of apagando ? [...apagando.restos.values()].flat() : [])
