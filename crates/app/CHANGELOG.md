@@ -2,6 +2,17 @@
 
 Uma seção por versão, da mais nova para a mais antiga, no formato `## x.y.z · aaaa-mm-dd` (a data é opcional). A versão nova entra no topo. O app embute este arquivo.
 
+## 0.3.3 · 2026-12-29
+
+### Novidades
+
+- Seletor de cor com roda de matiz: abre já na cor que está em uso e deixa escolher qualquer cor.
+
+### Correções
+
+- Com o cadeado "Só a caneta" ligado, a palma da mão encostada não dispara mais zoom nem arraste de dois dedos.
+- No modo páginas em alguns tablets Android, o fundo atrás das páginas aparecia preto, com um quadrado claro no canto inferior esquerdo ao dar zoom. Agora o fundo fica certo em toda a tela.
+
 ## 0.3.2 · 2026-12-27
 
 ### Correções
