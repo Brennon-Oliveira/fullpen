@@ -1,7 +1,8 @@
+## Novidades
+
+- Seletor de cor com roda de matiz: abre já na cor que está em uso e deixa escolher qualquer cor.
+
 ## Correções
 
-- No Android com S Pen, o botão lateral agora apaga: aperte o botão ao encostar e a caneta vira borracha até você levantá-la, mesmo que solte o botão no meio.
-
-## Melhorias
-
-- Novo "Diagnóstico da caneta" no menu "mais" da barra, que mostra o que o aparelho entrega a cada toque da caneta.
+- Com o cadeado "Só a caneta" ligado, a palma da mão encostada não dispara mais zoom nem arraste de dois dedos.
+- No modo páginas em alguns tablets Android, o fundo atrás das páginas aparecia preto, com um quadrado claro no canto inferior esquerdo ao dar zoom. Agora o fundo fica certo em toda a tela.
