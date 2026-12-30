@@ -69,10 +69,81 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
     return g;
   };
 
+  const temAjuste = (f: Ferramenta) => f !== "cursor" && f !== "laco";
+  const ajuste = document.createElement("div");
+  ajuste.className = "web-ajuste";
+  ajuste.hidden = true;
+  const previa = document.createElement("div");
+  previa.className = "web-previa";
+  const bolinha = document.createElement("span");
+  previa.append(bolinha);
+  const nivel = document.createElement("input");
+  nivel.type = "range";
+  nivel.min = "1";
+  nivel.max = String(NIVEL_MAX);
+  nivel.className = "web-nivel";
+  nivel.setAttribute("aria-label", "Espessura");
+  const valor = document.createElement("output");
+  const linha = document.createElement("div");
+  linha.className = "web-linha";
+  linha.append(nivel, valor);
+  ajuste.append(previa, linha);
+  ajuste.addEventListener("pointerdown", (e) => e.stopPropagation());
+  nivel.addEventListener("input", () => {
+    const n = Number(nivel.value);
+    const f = ferramenta();
+    if (f === "borracha") definirBorracha(larguraDoNivel("borracha", n));
+    else if (temAjuste(f) && f !== "texto") definirLargura(larguraDoNivel(estilo().caneta, n));
+    atualizarAjuste();
+  });
+  let dono: HTMLElement | null = null;
+  function atualizarAjuste(): void {
+    const f = ferramenta();
+    if (!temAjuste(f) || f === "texto") return;
+    const e = estilo();
+    const n = f === "borracha" ? nivelDaLargura("borracha", diametroDaBorracha()) : nivelDaLargura(e.caneta, e.largura);
+    nivel.value = String(n);
+    valor.textContent = String(n);
+    const px = f === "borracha" ? diametroDaBorracha() : Math.max(2, e.largura * Math.max(editor.escala, 0.5));
+    const d = Math.min(64, Math.max(2, px));
+    bolinha.style.width = bolinha.style.height = `${d}px`;
+    bolinha.style.background = f === "borracha" ? "transparent" : hex(corAtual());
+    bolinha.style.border = f === "borracha" ? "1.5px solid var(--fg)" : "0";
+  }
+  function abrirAjuste(b: HTMLElement): void {
+    dono = b;
+    ajuste.hidden = false;
+    const r = b.getBoundingClientRect();
+    ajuste.style.top = `${r.bottom + 8}px`;
+    ajuste.style.left = `${Math.max(8, Math.min(window.innerWidth - 248, r.left + r.width / 2 - 120))}px`;
+    atualizarAjuste();
+  }
+  function fecharAjuste(): void {
+    ajuste.hidden = true;
+    dono = null;
+  }
+  function alternarAjuste(b: HTMLElement): void {
+    if (dono === b && !ajuste.hidden) fecharAjuste();
+    else abrirAjuste(b);
+  }
+  window.addEventListener("pointerdown", (e) => {
+    if (!ajuste.hidden && !ajuste.contains(e.target as Node) && !barra.contains(e.target as Node)) fecharAjuste();
+  });
   const botoes = new Map<Ferramenta, HTMLButtonElement>();
   const g1 = grupo();
   for (const f of FERRAMENTAS) {
-    const b = botaoIcone(f as Icone, NOMES[f], () => escolher(f));
+    const b = botaoIcone(f as Icone, NOMES[f], () => {
+      if (ferramenta() === f && temAjuste(f)) alternarAjuste(b);
+      else {
+        fecharAjuste();
+        escolher(f);
+      }
+    });
+    b.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (ferramenta() !== f) escolher(f);
+      if (temAjuste(f)) abrirAjuste(b);
+    });
     botoes.set(f, b);
     g1.append(b);
   }
@@ -81,21 +152,6 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
   const cores = document.createElement("div");
   cores.className = "web-cores";
   g2.append(cores);
-  const nivel = document.createElement("input");
-  nivel.type = "range";
-  nivel.min = "1";
-  nivel.max = String(NIVEL_MAX);
-  nivel.className = "web-nivel";
-  nivel.title = "Espessura";
-  nivel.addEventListener("input", () => {
-    const n = Number(nivel.value);
-    const f = ferramenta();
-    if (f === "borracha") definirBorracha(larguraDoNivel("borracha", n));
-    else if (f === "texto" || f === "cursor" || f === "laco") return;
-    else definirLargura(larguraDoNivel(estilo().caneta, n));
-  });
-  g2.append(nivel);
-
   const g3 = grupo();
   const desfazer = botaoIcone("desfazer", "Desfazer (Ctrl+Z)", () => sessao.doc.desfazer());
   const refazer = botaoIcone("refazer", "Refazer (Ctrl+Y)", () => sessao.doc.refazer());
@@ -152,14 +208,7 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
         return b;
       }),
     );
-    const comLargura = f !== "cursor" && f !== "laco" && f !== "texto";
-    nivel.hidden = !comLargura;
-    if (comLargura) {
-      const e = estilo();
-      nivel.value = String(
-        f === "borracha" ? nivelDaLargura("borracha", diametroDaBorracha()) : nivelDaLargura(e.caneta, e.largura),
-      );
-    }
+    atualizarAjuste();
     desfazer.disabled = !sessao.doc.podeDesfazer;
     refazer.disabled = !sessao.doc.podeRefazer;
     formas.classList.toggle("ativa", ajeitaFormas());
@@ -168,7 +217,7 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
 
   aoMudarFerramenta(atualizar);
   sessao.doc.aoMudar(atualizar);
-  raiz.append(barra);
+  raiz.append(barra, ajuste);
 
   window.addEventListener("keydown", (e) => {
     const alvo = e.target as HTMLElement | null;
@@ -182,7 +231,8 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
       e.preventDefault();
       return;
     }
-    if (k === "delete" || k === "backspace") editor.apagarSelecao();
+    if (k === "escape") fecharAjuste();
+    else if (k === "delete" || k === "backspace") editor.apagarSelecao();
     else if (k === "0") editor.verTudo();
     else if (k === "+" || k === "=") editor.zoomNoCentro(1.25);
     else if (k === "-") editor.zoomNoCentro(1 / 1.25);
