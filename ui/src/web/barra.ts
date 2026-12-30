@@ -1,4 +1,5 @@
 import type { CorPapel, Papel } from "../api";
+import type { Modo } from "../cadernos/barra-layout";
 import type { Editor, Sessao } from "../cadernos/editor";
 import {
   ajeitaFormas,
@@ -7,20 +8,26 @@ import {
   CORES,
   CORES_MARCA,
   corAtual,
-  definirBorracha,
+  corNaTela,
   definirCor,
-  definirLargura,
   diametroDaBorracha,
   escolher,
   estilo,
+  estiloTexto,
   FERRAMENTAS,
   type Ferramenta,
+  favoritaNaMao,
+  favoritas,
   ferramenta,
-  larguraDoNivel,
-  NIVEL_MAX,
   nivelDaLargura,
+  temOpcoes,
+  tirarFavorita,
+  usarFavorita,
 } from "../cadernos/ferramentas";
 import { botaoIcone, type Icone } from "../cadernos/icones";
+import { abrirOpcoes, fecharOpcoes, opcoesAbertas } from "../cadernos/opcoes";
+import { abrirSeletor, fecharSeletor, seletorAberto } from "../cadernos/seletor-cor";
+import { showMenuAt } from "../popup";
 
 const NOMES: Record<Ferramenta, string> = {
   cursor: "Selecionar (V)",
@@ -53,112 +60,70 @@ const FUNDOS: readonly [CorPapel, string][] = [
   ["branca", "Branco"],
   ["escura", "Escuro"],
 ];
-
+const MODO: Modo = "cima";
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
-/** A barra de ferramentas da versão web: o que o app tem de mais usado, sem menus nem biblioteca. */
+/**
+ * A barra da versão web. Usa o mesmo visual (`.barra`) e os mesmos painéis do app: opções da
+ * ferramenta (clicar de novo, ou botão direito), favoritas e o seletor de cor.
+ */
 export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, aoMudarCaderno: () => void) {
   const barra = document.createElement("div");
-  barra.className = "web-barra";
-  barra.addEventListener("pointerdown", (e) => e.stopPropagation());
-
-  const grupo = () => {
+  barra.className = "barra";
+  barra.setAttribute("role", "toolbar");
+  const grupo = (classe = "") => {
     const g = document.createElement("div");
-    g.className = "web-grupo";
-    barra.append(g);
+    g.className = `grupo ${classe}`.trim();
     return g;
   };
+  const sep = () => {
+    const s = document.createElement("span");
+    s.className = "sep";
+    return s;
+  };
 
-  const temAjuste = (f: Ferramenta) => f !== "cursor" && f !== "laco";
-  const ajuste = document.createElement("div");
-  ajuste.className = "web-ajuste";
-  ajuste.hidden = true;
-  const previa = document.createElement("div");
-  previa.className = "web-previa";
-  const bolinha = document.createElement("span");
-  previa.append(bolinha);
-  const nivel = document.createElement("input");
-  nivel.type = "range";
-  nivel.min = "1";
-  nivel.max = String(NIVEL_MAX);
-  nivel.className = "web-nivel";
-  nivel.setAttribute("aria-label", "Espessura");
-  const valor = document.createElement("output");
-  const linha = document.createElement("div");
-  linha.className = "web-linha";
-  linha.append(nivel, valor);
-  ajuste.append(previa, linha);
-  ajuste.addEventListener("pointerdown", (e) => e.stopPropagation());
-  nivel.addEventListener("input", () => {
-    const n = Number(nivel.value);
-    const f = ferramenta();
-    if (f === "borracha") definirBorracha(larguraDoNivel("borracha", n));
-    else if (temAjuste(f) && f !== "texto") definirLargura(larguraDoNivel(estilo().caneta, n));
-    atualizarAjuste();
-  });
-  let dono: HTMLElement | null = null;
-  function atualizarAjuste(): void {
-    const f = ferramenta();
-    if (!temAjuste(f) || f === "texto") return;
-    const e = estilo();
-    const n = f === "borracha" ? nivelDaLargura("borracha", diametroDaBorracha()) : nivelDaLargura(e.caneta, e.largura);
-    nivel.value = String(n);
-    valor.textContent = String(n);
-    const px = f === "borracha" ? diametroDaBorracha() : Math.max(2, e.largura * Math.max(editor.escala, 0.5));
-    const d = Math.min(64, Math.max(2, px));
-    bolinha.style.width = bolinha.style.height = `${d}px`;
-    bolinha.style.background = f === "borracha" ? "transparent" : hex(corAtual());
-    bolinha.style.border = f === "borracha" ? "1.5px solid var(--fg)" : "0";
-  }
-  function abrirAjuste(b: HTMLElement): void {
-    dono = b;
-    ajuste.hidden = false;
-    const r = b.getBoundingClientRect();
-    ajuste.style.top = `${r.bottom + 8}px`;
-    ajuste.style.left = `${Math.max(8, Math.min(window.innerWidth - 248, r.left + r.width / 2 - 120))}px`;
-    atualizarAjuste();
-  }
-  function fecharAjuste(): void {
-    ajuste.hidden = true;
-    dono = null;
-  }
-  function alternarAjuste(b: HTMLElement): void {
-    if (dono === b && !ajuste.hidden) fecharAjuste();
-    else abrirAjuste(b);
-  }
-  window.addEventListener("pointerdown", (e) => {
-    if (!ajuste.hidden && !ajuste.contains(e.target as Node) && !barra.contains(e.target as Node)) fecharAjuste();
-  });
-  const botoes = new Map<Ferramenta, HTMLButtonElement>();
-  const g1 = grupo();
+  let tamanho: HTMLButtonElement | null = null;
+  const abrir = (ancora: HTMLElement) => {
+    fecharSeletor();
+    abrirOpcoes(ancora, raiz, MODO, () => {});
+  };
+
+  const gFerr = grupo();
   for (const f of FERRAMENTAS) {
     const b = botaoIcone(f as Icone, NOMES[f], () => {
-      if (ferramenta() === f && temAjuste(f)) alternarAjuste(b);
-      else {
-        fecharAjuste();
-        escolher(f);
-      }
+      if (ferramenta() === f && temOpcoes(f)) {
+        if (opcoesAbertas()) fecharOpcoes();
+        else abrir(b);
+      } else escolher(f);
     });
+    b.dataset.ferramenta = f;
     b.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       if (ferramenta() !== f) escolher(f);
-      if (temAjuste(f)) abrirAjuste(b);
+      if (temOpcoes(f)) abrir(b);
     });
-    botoes.set(f, b);
-    g1.append(b);
+    gFerr.append(b);
   }
 
-  const g2 = grupo();
-  const cores = document.createElement("div");
-  cores.className = "web-cores";
-  g2.append(cores);
-  const g3 = grupo();
+  const gFav = grupo("favoritas");
+  const gCores = grupo();
+  tamanho = document.createElement("button");
+  tamanho.type = "button";
+  tamanho.className = "tamanho";
+  tamanho.title = "Tamanho e opções (clique de novo na ferramenta, ou botão direito)";
+  tamanho.addEventListener("mousedown", (e) => e.preventDefault());
+  tamanho.addEventListener("click", () => {
+    if (opcoesAbertas()) fecharOpcoes();
+    else if (tamanho) abrir(tamanho);
+  });
+
+  const gDesf = grupo();
   const desfazer = botaoIcone("desfazer", "Desfazer (Ctrl+Z)", () => sessao.doc.desfazer());
   const refazer = botaoIcone("refazer", "Refazer (Ctrl+Y)", () => sessao.doc.refazer());
   const formas = botaoIcone("formas", "Endireitar formas ao segurar a caneta", () => alternarFormas());
-  g3.append(desfazer, refazer, formas);
+  gDesf.append(desfazer, refazer, formas);
 
-  const g4 = grupo();
+  const gZoom = grupo();
   const menos = botaoIcone("abaixo", "Afastar (-)", () => editor.zoomNoCentro(1 / 1.25));
   const pct = document.createElement("button");
   pct.type = "button";
@@ -166,9 +131,9 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
   pct.title = "Ver tudo (0)";
   pct.addEventListener("click", () => editor.verTudo());
   const mais = botaoIcone("acima", "Aproximar (+)", () => editor.zoomNoCentro(1.25));
-  g4.append(menos, pct, mais);
+  gZoom.append(menos, pct, mais);
 
-  const g5 = grupo();
+  const gPapel = grupo();
   const papel = document.createElement("select");
   papel.title = "Papel";
   for (const [v, n] of PAPEIS) papel.append(new Option(n, v));
@@ -189,35 +154,94 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
     const todos = [...sessao.doc.tracos.values()];
     if (todos.length) sessao.doc.editar(todos, []);
   });
-  g5.append(papel, fundo, limpar);
+  gPapel.append(papel, fundo, limpar);
 
-  function atualizar(): void {
+  barra.append(gFerr, sep(), gFav, gCores, tamanho, sep(), gDesf, sep(), gZoom, sep(), gPapel);
+  raiz.append(barra);
+
+  function cores(): void {
     const f = ferramenta();
-    for (const [nome, b] of botoes) b.classList.toggle("ativa", nome === f);
-    const paleta = (f === "marca" ? CORES_MARCA : CORES) as readonly number[];
-    cores.replaceChildren(
+    const marca = estilo().caneta === "marca" && f !== "texto";
+    const paleta: readonly number[] = marca ? CORES_MARCA : CORES;
+    const atual = corAtual();
+    const amostra = (c: number) => hex(marca ? c : corNaTela(c, editor.escuro));
+    const pintar = (c: number) => (editor.temSelecao ? editor.pintarSelecao(c) : definirCor(c));
+    const outra = document.createElement("button");
+    outra.type = "button";
+    outra.className = "cor outra";
+    outra.title = "Outra cor";
+    outra.classList.toggle("ativo", !paleta.includes(atual));
+    if (!paleta.includes(atual)) outra.style.setProperty("--cor-outra", hex(atual));
+    outra.addEventListener("mousedown", (e) => e.preventDefault());
+    outra.addEventListener("click", () => {
+      if (seletorAberto()) return fecharSeletor();
+      fecharOpcoes();
+      abrirSeletor(outra, raiz, MODO, corAtual(), pintar);
+    });
+    gCores.replaceChildren(
       ...paleta.map((c) => {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = "web-cor";
-        b.style.background = hex(c);
+        b.className = c === atual ? "cor ativo" : "cor";
+        b.style.backgroundColor = amostra(c);
         b.title = hex(c);
-        b.classList.toggle("ativa", c === corAtual());
-        b.addEventListener("pointerdown", (e) => e.preventDefault());
-        b.addEventListener("click", () => definirCor(c));
+        b.addEventListener("mousedown", (e) => e.preventDefault());
+        b.addEventListener("click", () => pintar(c));
         return b;
       }),
+      outra,
     );
-    atualizarAjuste();
+  }
+
+  function guardadas(): void {
+    const naMao = favoritaNaMao();
+    const botoes = favoritas().map((fav, i) => {
+      const nome = `${NOMES[fav.caneta]}, ${nivelDaLargura(fav.caneta, fav.largura)}`;
+      const b = botaoIcone(fav.caneta, nome, () => usarFavorita(fav));
+      b.classList.toggle("ativo", i === naMao);
+      const tinta = document.createElement("span");
+      tinta.className = "tinta";
+      tinta.style.backgroundColor = hex(fav.caneta === "marca" ? fav.cor : corNaTela(fav.cor, editor.escuro));
+      b.append(tinta);
+      b.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showMenuAt(e.clientX, e.clientY, [{ label: "Tirar das favoritas", action: () => tirarFavorita(i) }]);
+      });
+      return b;
+    });
+    gFav.replaceChildren(...botoes);
+    if (botoes.length) {
+      const s = sep();
+      gFav.append(s);
+    }
+  }
+
+  function atualizar(): void {
+    const f = ferramenta();
+    for (const b of barra.querySelectorAll<HTMLElement>("[data-ferramenta]"))
+      b.classList.toggle("ativo", b.dataset.ferramenta === f);
+    cores();
+    guardadas();
+    if (tamanho) {
+      tamanho.hidden = !temOpcoes(f);
+      const e = estilo();
+      tamanho.textContent = String(
+        f === "texto"
+          ? Math.round(estiloTexto().tamanho)
+          : f === "borracha"
+            ? nivelDaLargura(f, diametroDaBorracha())
+            : nivelDaLargura(e.caneta, e.largura),
+      );
+    }
     desfazer.disabled = !sessao.doc.podeDesfazer;
     refazer.disabled = !sessao.doc.podeRefazer;
-    formas.classList.toggle("ativa", ajeitaFormas());
+    formas.classList.toggle("ativo", ajeitaFormas());
     pct.textContent = `${Math.round(editor.escala * 100)}%`;
   }
 
   aoMudarFerramenta(atualizar);
   sessao.doc.aoMudar(atualizar);
-  raiz.append(barra, ajuste);
 
   window.addEventListener("keydown", (e) => {
     const alvo = e.target as HTMLElement | null;
@@ -231,8 +255,7 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
       e.preventDefault();
       return;
     }
-    if (k === "escape") fecharAjuste();
-    else if (k === "delete" || k === "backspace") editor.apagarSelecao();
+    if (k === "delete" || k === "backspace") editor.apagarSelecao();
     else if (k === "0") editor.verTudo();
     else if (k === "+" || k === "=") editor.zoomNoCentro(1.25);
     else if (k === "-") editor.zoomNoCentro(1 / 1.25);
