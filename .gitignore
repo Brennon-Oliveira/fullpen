@@ -5,6 +5,7 @@ crates/app/gen/schemas/
 # Interface
 node_modules/
 ui/dist/
+ui/dist-web/
 
 # Chaves e segredos: ficam fora do repositório
 *.key
@@ -19,3 +20,4 @@ ui/dist/
 # Dados de teste e saídas locais
 *.log
 crates/app/gen/android/app/src/main/assets/
+site/app/
