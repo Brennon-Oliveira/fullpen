@@ -5,6 +5,7 @@ crates/app/gen/schemas/
 # Interface
 node_modules/
 ui/dist/
+ui/dist-web/
 
 # Chaves e segredos: ficam fora do repositório
 *.key
