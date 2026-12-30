@@ -28,6 +28,7 @@ import { botaoIcone, type Icone } from "../cadernos/icones";
 import { abrirOpcoes, fecharOpcoes, opcoesAbertas } from "../cadernos/opcoes";
 import { abrirSeletor, fecharSeletor, seletorAberto } from "../cadernos/seletor-cor";
 import { showMenuAt } from "../popup";
+import { baixarCaderno, baixarImagem, type Folha } from "./exportar";
 
 const NOMES: Record<Ferramenta, string> = {
   cursor: "Selecionar (V)",
@@ -69,7 +70,13 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
  * A barra da versão web. Usa o mesmo visual (`.barra`) e os mesmos painéis do app: opções da
  * ferramenta (clicar de novo, ou botão direito), favoritas e o seletor de cor.
  */
-export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, aoMudarCaderno: () => void) {
+export function montarBarra(
+  raiz: HTMLElement,
+  editor: Editor,
+  sessao: Sessao,
+  aoMudarCaderno: () => void,
+  folha: () => Folha,
+) {
   const barra = document.createElement("div");
   barra.className = "barra";
   barra.setAttribute("role", "toolbar");
@@ -156,7 +163,19 @@ export function montarBarra(raiz: HTMLElement, editor: Editor, sessao: Sessao, a
     const todos = [...sessao.doc.tracos.values()];
     if (todos.length) sessao.doc.editar(todos, []);
   });
-  gPapel.append(papel, fundo, limpar);
+  const exportar = botaoIcone("importar", "Exportar", (b) => {
+    const r = b.getBoundingClientRect();
+    showMenuAt(r.left, r.bottom + 4, [
+      {
+        label: "Baixar como imagem (PNG)",
+        action: () => {
+          void baixarImagem(folha()).then((ok) => ok || alert("A folha está vazia."));
+        },
+      },
+      { label: "Baixar como caderno (.fullpen)", action: () => baixarCaderno(folha()) },
+    ]);
+  });
+  gPapel.append(papel, fundo, limpar, exportar);
 
   barra.append(gFerr, sep(), gFav, gCores, tamanho, sep(), gDesf, sep(), gZoom, sep(), gPapel);
   raiz.append(barra);
