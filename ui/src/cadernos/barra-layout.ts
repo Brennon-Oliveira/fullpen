@@ -13,6 +13,8 @@ export interface Layout {
   y: number;
   /** Ids de itens escondidos (`ITENS`), que a pessoa tirou da barra. */
   ocultos: string[];
+  /** Ordem das ferramentas na barra (nomes de `FERRAMENTAS`); vazio é a ordem de fábrica. */
+  ordem: string[];
 }
 
 export interface Retangulo {
@@ -32,6 +34,7 @@ export const layoutPadrao = (movel: boolean): Layout => ({
   x: 0,
   y: 0,
   ocultos: [],
+  ordem: [],
 });
 
 const ehModo = (v: unknown): v is Modo => typeof v === "string" && (MODOS as readonly string[]).includes(v);
@@ -45,12 +48,33 @@ export function lerLayout(bruto: unknown, movel: boolean, validos?: ReadonlySet<
   const ocultos = Array.isArray(o.ocultos)
     ? [...new Set(o.ocultos.filter((i): i is string => typeof i === "string" && (!validos || validos.has(i))))]
     : [];
+  const ordem = Array.isArray(o.ordem) ? [...new Set(o.ordem.filter((i): i is string => typeof i === "string"))] : [];
   return {
     modo: ehModo(o.modo) ? o.modo : padrao.modo,
     x: finito(o.x, 0),
     y: finito(o.y, 0),
     ocultos,
+    ordem,
   };
+}
+
+/** Move o item de `de` para `para`; devolve a lista nova (a antiga não muda). */
+export function reordenar<T>(lista: readonly T[], de: number, para: number): T[] {
+  const nova = [...lista];
+  if (de < 0 || de >= nova.length || para < 0 || para >= nova.length || de === para) return nova;
+  const [item] = nova.splice(de, 1);
+  nova.splice(para, 0, item as T);
+  return nova;
+}
+
+/**
+ * Aplica a ordem escolhida à ordem de fábrica. O que a ordem não cita (ferramenta que uma versão
+ * nova acrescentou) vai para o fim, na ordem de fábrica; o que ela cita e não existe mais é ignorado.
+ */
+export function aplicarOrdem<T extends string>(fabrica: readonly T[], ordem: readonly string[]): T[] {
+  const conhecidos = new Set<string>(fabrica);
+  const escolhidas = ordem.filter((i, k): i is T => conhecidos.has(i) && ordem.indexOf(i) === k);
+  return [...escolhidas, ...fabrica.filter((i) => !escolhidas.includes(i))];
 }
 
 /**

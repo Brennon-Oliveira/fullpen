@@ -39,6 +39,7 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
 | Cursor e laço (selecionar e mover) | `ui/src/cadernos/selecao.ts`, ligado em `editor.ts` | ver "Cursor e laço" em `tinta.md` |
 | Opções da ferramenta, tamanhos, pressão e favoritas | `ui/src/cadernos/{ferramentas,opcoes,controle,barra}.ts` | ver "Opções da ferramenta" em `tinta.md` |
+| Segurar e arrastar para ordenar favoritas e ferramentas da barra (só dentro do grupo, nunca entre grupos) | `ui/src/cadernos/reordenar-toque.ts`, `barra-layout.ts` (`reordenar`, `aplicarOrdem`, `Layout.ordem`), `ferramentas.ts` (`moverFavorita`) | toque comum segue sendo clique; a espera é de 380 ms; a ordem das ferramentas vai no layout da barra e a das favoritas nas escolhas |
 | Texto digitado na folha | `crates/core/src/textos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/{textos,camada-textos}.ts` | ver "Texto digitado" em `tinta.md` |
 | Tinta e PDF | `crates/core/src/tinta.rs`, `crates/app/src/pdf.rs`, `ui/src/cadernos/{pena,pintor,camada-pdf}.ts` | ver `tinta.md` |
 | Tipos de caderno, folhas e vista lateral | `crates/core/src/cadernos.rs`, `ui/src/cadernos/{navegacao,paginas,novo-caderno}.ts`, ligados em `editor.ts` | ver "Três tipos de caderno" em `tinta.md` |

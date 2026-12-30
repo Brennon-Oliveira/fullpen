@@ -1662,3 +1662,19 @@ body.movel .barra-opcao {
   pointer-events: none;
   opacity: 0.92;
 }
+
+/* ---- segurar e arrastar para reordenar favoritas e ferramentas (reordenar-toque.ts) ---- */
+.barra .favoritas .bi,
+.barra > [data-ferramenta] {
+  touch-action: none;
+}
+.barra .reordenando {
+  z-index: 1;
+  background: color-mix(in srgb, var(--accent) 22%, var(--pop));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  transform: scale(1.18);
+}
+.barra[data-reordenando],
+.barra [data-reordenando] {
+  cursor: grabbing;
+}

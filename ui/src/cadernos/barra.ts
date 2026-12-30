@@ -5,7 +5,16 @@ import { naMovel } from "../movel";
 import { showMenu, showMenuAt } from "../popup";
 import { readSetting, writeSetting } from "../prefs";
 import { t } from "../texto";
-import { encaixar, ITENS_FIXOS, itemDeFerramenta, type Layout, layoutPadrao, lerLayout, limitar } from "./barra-layout";
+import {
+  aplicarOrdem,
+  encaixar,
+  ITENS_FIXOS,
+  itemDeFerramenta,
+  type Layout,
+  layoutPadrao,
+  lerLayout,
+  limitar,
+} from "./barra-layout";
 import { type AlvoPersonalizar, abrirPersonalizar } from "./barra-personalizar";
 import {
   ajeitaFormas,
@@ -22,6 +31,7 @@ import {
   favoritaNaMao,
   favoritas,
   ferramenta,
+  moverFavorita,
   nivelDaLargura,
   soCaneta,
   temOpcoes,
@@ -30,6 +40,7 @@ import {
 } from "./ferramentas";
 import { botaoIcone, type Icone } from "./icones";
 import { abrirOpcoes, fecharOpcoes, opcoesAbertas } from "./opcoes";
+import { ligarReordenacao } from "./reordenar-toque";
 import { abrirSeletor, fecharSeletor, seletorAberto } from "./seletor-cor";
 
 const CHAVE_LAYOUT = "barra";
@@ -172,6 +183,20 @@ export class Barra {
     alca.classList.add("alca");
     this.el.prepend(alca);
     this.ligarAlca(alca);
+    this.ordenarFerramentas();
+    // segurar e arrastar: as favoritas e as ferramentas trocam de lugar, sempre dentro do próprio grupo
+    ligarReordenacao({
+      container: this.favoritas,
+      itens: () => [...this.favoritas.querySelectorAll<HTMLElement>(".bi")],
+      aoSoltar: (de, para) => moverFavorita(de, para),
+    });
+    ligarReordenacao({
+      container: this.el,
+      itens: () => this.botoesFerramenta(),
+      // o botão já seguiu o dedo: grava a ordem como ficou na tela
+      aoSoltar: () =>
+        this.mudarLayout({ ...this.layout, ordem: this.botoesFerramenta().map((b) => b.dataset.ferramenta ?? "") }),
+    });
     this.zoom.className = "zoom-folha";
     const botao = (texto: string, id: string) => {
       const b = document.createElement("button");
@@ -224,9 +249,28 @@ export class Barra {
     return a ? { largura: a.width, altura: a.height } : null;
   }
 
+  private botoesFerramenta(): HTMLElement[] {
+    return [...this.el.querySelectorAll<HTMLElement>(":scope > [data-ferramenta]")];
+  }
+
+  /** Põe os botões das ferramentas na ordem escolhida (`Layout.ordem`); só mexe se mudou. */
+  private ordenarFerramentas(): void {
+    const botoes = this.botoesFerramenta();
+    const ultimo = botoes[botoes.length - 1];
+    if (!ultimo) return;
+    const quer = aplicarOrdem(FERRAMENTAS, this.layout.ordem);
+    if (quer.every((f, i) => botoes[i]?.dataset.ferramenta === f)) return;
+    const depois = ultimo.nextSibling;
+    for (const f of quer) {
+      const b = botoes.find((x) => x.dataset.ferramenta === f);
+      if (b) this.el.insertBefore(b, depois);
+    }
+  }
+
   /** Põe a barra onde o layout manda e esconde o que a pessoa tirou. */
   private aplicar(): void {
     const l = this.layout;
+    this.ordenarFerramentas();
     this.el.dataset.pos = l.modo;
     this.zoom.dataset.barra = l.modo;
     for (const el of this.el.querySelectorAll<HTMLElement>("[data-item]"))
