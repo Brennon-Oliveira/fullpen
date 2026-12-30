@@ -1375,6 +1375,16 @@ body:has(.area-folha:not([hidden])) #status {
   background: color-mix(in srgb, var(--accent) 24%, var(--pop));
   color: var(--accent);
 }
+/* a ferramenta de formas: um botão por forma */
+.formas-tipos {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.formas-tipos .bi {
+  flex: 1;
+  height: 36px;
+}
 .localizar {
   position: absolute;
   top: 68px;
