@@ -30,6 +30,36 @@ describe("escolhas lembradas", () => {
   });
 });
 
+describe("ferramenta de formas", () => {
+  it("escolhas de uma versão sem ela ficam no padrão; valor inválido também", () => {
+    expect(f.lerEscolhas({}).forma).toBe("elipse");
+    expect(f.lerEscolhas({}).proporcional).toBe(false);
+    expect(f.lerEscolhas({ forma: "seta", proporcional: true })).toMatchObject({ forma: "seta", proporcional: true });
+    expect(f.lerEscolhas({ forma: "estrela", proporcional: "sim" })).toMatchObject({
+      forma: "elipse",
+      proporcional: false,
+    });
+    expect(f.lerEscolhas({ ferramenta: "forma" }).ferramenta).toBe("forma");
+  });
+
+  it("cor e tamanho mudam a tinta da última caneta sem tirar a ferramenta da mão", () => {
+    f.escolher("lapis");
+    f.escolher("forma");
+    f.definirCor(0xff0000);
+    f.definirLargura(7);
+    expect(f.ferramenta()).toBe("forma");
+    expect(f.estilo()).toMatchObject({ caneta: "lapis", cor: 0xff0000, largura: 7 });
+    f.escolher("tinteiro");
+  });
+
+  it("fica na barra depois do texto, sem mudar o número das outras", () => {
+    expect(f.FERRAMENTAS.indexOf("forma")).toBe(f.FERRAMENTAS.length - 1);
+    expect(f.FERRAMENTAS.indexOf("texto")).toBe(7);
+    expect(f.temOpcoes("forma")).toBe(true);
+    expect(f.seleciona("forma")).toBe(false);
+  });
+});
+
 it("tinta escura clareia no papel escuro", () => {
   // os mesmos números estão em crates/core/src/exportar/tests.rs
   expect(f.corNaTela(0x1b1f27, true)).toBe((225 << 16) | (225 << 8) | 227);

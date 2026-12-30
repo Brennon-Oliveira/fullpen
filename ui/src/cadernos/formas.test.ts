@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ajustar, type Forma, type P, reconhecer, retaSolta, tracoDaForma } from "./formas";
+import {
+  ajustar,
+  type Forma,
+  formaDoArrasto,
+  moldeDaForma,
+  type P,
+  reconhecer,
+  retaSolta,
+  tracoDaForma,
+} from "./formas";
 import { apagadosPor } from "./rabisco";
 import { caixaDe, POR_PONTO, type Traco } from "./traco";
 
@@ -158,5 +167,85 @@ describe("rabisco", () => {
     );
     for (const r of [risco, sublinhado, mmm]) expect(apagadosPor(r, palavra, 12)).toEqual([]);
     expect(apagadosPor({ ...traco(9, deitado), caneta: "marca" }, palavra, 12)).toEqual([]);
+  });
+});
+
+describe("formaDoArrasto (ferramenta de formas)", () => {
+  it("o círculo ocupa o retângulo do arrasto, em qualquer direção", () => {
+    const f = formaDoArrasto("elipse", [10, 10], [-30, 50], false);
+    expect(f).toEqual({ tipo: "elipse", cx: -10, cy: 30, a: 20, b: 20, ang: 0 });
+    const g = formaDoArrasto("elipse", [0, 0], [100, 40], false);
+    expect(g).toMatchObject({ cx: 50, cy: 20, a: 50, b: 20 });
+  });
+
+  it("proporcional vira círculo e quadrado, com o lado do maior arrasto", () => {
+    expect(formaDoArrasto("elipse", [0, 0], [100, 40], true)).toMatchObject({ cx: 50, cy: 50, a: 50, b: 50 });
+    const q = formaDoArrasto("retangulo", [0, 0], [-30, 80], true);
+    expect(q).toEqual({
+      tipo: "poligono",
+      cantos: [
+        [-80, 0],
+        [0, 0],
+        [0, 80],
+        [-80, 80],
+      ],
+    });
+  });
+
+  it("triângulo e losango saem inscritos no retângulo", () => {
+    expect(formaDoArrasto("triangulo", [0, 0], [20, 10], false)).toEqual({
+      tipo: "poligono",
+      cantos: [
+        [10, 0],
+        [20, 10],
+        [0, 10],
+      ],
+    });
+    const l = formaDoArrasto("losango", [0, 0], [20, 10], false);
+    expect(l?.tipo === "poligono" && l.cantos).toEqual([
+      [10, 0],
+      [20, 5],
+      [10, 10],
+      [0, 5],
+    ]);
+  });
+
+  it("a reta vai de um ponto ao outro e encaixa em ângulo redondo se proporcional", () => {
+    expect(formaDoArrasto("reta", [0, 0], [30, 4], false)).toEqual({ tipo: "reta", de: [0, 0], ate: [30, 4] });
+    const r = formaDoArrasto("reta", [0, 0], [30, 2], true);
+    expect(r?.tipo === "reta" && r.ate[1]).toBeCloseTo(0, 6);
+    expect(r?.tipo === "reta" && r.ate[0]).toBeCloseTo(Math.hypot(30, 2), 6);
+  });
+
+  it("a seta é a haste e duas hastes da ponta, e acaba na ponta", () => {
+    const f = formaDoArrasto("seta", [0, 0], [100, 0], false);
+    expect(f?.tipo).toBe("caminho");
+    if (f?.tipo !== "caminho") return;
+    expect(f.pontos).toHaveLength(5);
+    expect(f.pontos[1]).toEqual([100, 0]);
+    expect(f.pontos[3]).toEqual([100, 0]);
+    // as pontas ficam para trás da ponta, uma de cada lado da haste
+    expect(f.pontos[2][0]).toBeLessThan(100);
+    expect(f.pontos[2][1]).toBeCloseTo(-f.pontos[4][1], 6);
+  });
+
+  it("sem tamanho não há forma", () => {
+    expect(formaDoArrasto("elipse", [5, 5], [5, 5], false)).toBeNull();
+    expect(formaDoArrasto("retangulo", [5, 5], [50, 5], false)).toBeNull();
+    expect(formaDoArrasto("seta", [5, 5], [5, 5], false)).toBeNull();
+  });
+
+  it("o traço da forma tem a espessura e a opacidade do molde", () => {
+    const molde = moldeDaForma({ id: 0, caneta: "lapis", cor: 0x112233, largura: 3 }, 100, 200, 1.5, 0.6);
+    const f = formaDoArrasto("seta", [0, 0], [50, 0], false);
+    if (!f) throw new Error("sem forma");
+    const t = tracoDaForma(f, molde, 0.05);
+    expect([t.ox, t.oy, t.caneta, t.cor]).toEqual([100, 200, "lapis", 0x112233]);
+    for (let i = 0; i < t.pts.length; i += POR_PONTO) {
+      expect(t.pts[i + 2]).toBeCloseTo(1.5, 5);
+      expect(t.pts[i + 3]).toBeCloseTo(0.6, 5);
+    }
+    // sai da origem do traço, passa pela ponta e volta: a caixa pega os 50 de comprimento
+    expect(t.caixa[2] - t.caixa[0]).toBeGreaterThan(50);
   });
 });
