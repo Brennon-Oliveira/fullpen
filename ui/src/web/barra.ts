@@ -38,6 +38,7 @@ const NOMES: Record<Ferramenta, string> = {
   borracha: "Borracha (E)",
   laco: "Laço (L)",
   texto: "Texto (T)",
+  forma: "Formas (S)",
 };
 const ATALHOS: Record<string, Ferramenta> = {
   v: "cursor",
@@ -48,6 +49,7 @@ const ATALHOS: Record<string, Ferramenta> = {
   e: "borracha",
   l: "laco",
   t: "texto",
+  s: "forma",
 };
 const PAPEIS: readonly [Papel, string][] = [
   ["liso", "Liso"],
