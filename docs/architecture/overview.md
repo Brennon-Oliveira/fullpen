@@ -36,7 +36,7 @@ ui/ (TypeScript, WebView)  --invoke-->  crates/app (Tauri 2)  --chama-->  crates
 | Aviso de versão nova (botão na barra, sem interromper) | `ui/src/atualizacao.ts`, `menubar.ts` (`setUpdate`) | procura 5 s após abrir; o diálogo só abre no clique |
 | Bugs e sugestões (formulário do Drive) | `ui/src/feedback.ts`, botão fixo em `menubar.ts` | link pré-preenchido com versão e `userAgent` |
 | Cadernos (biblioteca, papel, lixeira) | `crates/core/src/cadernos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/` | `caderno_criar` |
-| Cursor, borracha, formas e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
+| Cursor, borracha, formas (reconhecidas e a ferramenta de formas) e rabisco que apaga | `ui/src/cadernos/{cursor,corte,formas,rabisco}.ts`, ligados em `editor.ts` | ver `tinta.md` |
 | Cursor e laço (selecionar e mover) | `ui/src/cadernos/selecao.ts`, ligado em `editor.ts` | ver "Cursor e laço" em `tinta.md` |
 | Opções da ferramenta, tamanhos, pressão e favoritas | `ui/src/cadernos/{ferramentas,opcoes,controle,barra}.ts` | ver "Opções da ferramenta" em `tinta.md` |
 | Texto digitado na folha | `crates/core/src/textos.rs`, `commands/cadernos.rs`, `ui/src/cadernos/{textos,camada-textos}.ts` | ver "Texto digitado" em `tinta.md` |

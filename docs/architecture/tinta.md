@@ -45,6 +45,10 @@ Ligadas por padrão; o botão da barra e o comando `folha.formas` desligam.
 - **Sem segurar:** só a reta comprida (120 px na tela) e já bem reta é endireitada. O limite existe para não mexer em letra.
 - A forma é gravada como um traço comum: apaga, move e muda de cor como os outros, e o formato em disco não mudou.
 
+#### Ferramenta de formas
+
+A ferramenta `forma` (oitava da barra, atalho 8; clicar de novo abre o painel com o tipo, a proporção e o tamanho) cria a forma por arrasto, sem reconhecer nada: círculo ou elipse, retângulo, triângulo, losango, reta e seta. `formaDoArrasto` (em `formas.ts`, puro) devolve a mesma `Forma` do reconhecimento: as fechadas ocupam o retângulo entre onde a caneta encostou e a ponta; a reta e a seta vão de um ponto ao outro (a seta é um `caminho`: haste, ponta e volta). Proporção igual (opção do painel ou Shift apertado) dá círculo e quadrado e encaixa reta e seta de 15 em 15 graus. A tinta é a da última caneta (cor e tamanho), sem pressão (`moldeDaForma`). A forma aparece e cresce com a ponta e, ao soltar, vira um traço comum numa só edição (um passo no desfazer); um toque sem arrastar não deixa nada. Não há ajuste da forma depois de solta além do que já vale para um traço (mover, mudar a cor).
+
 ### Borracha
 
 Apaga só o trecho por onde passa (`corte.ts`). Cada segmento do traço é cortado onde a borracha encosta, e os pedaços que sobram viram traços comuns; o maior fica com a id do original e, com ela, com o lugar na ordem de desenho. O corte considera a espessura do traço, para que a ponta redonda do pedaço encoste na borda da borracha sem invadir o que foi apagado. Sobra mais curta que a própria espessura some.

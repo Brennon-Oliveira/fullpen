@@ -20,10 +20,22 @@ import {
   estiloTexto,
   ferramenta,
   firmeza,
+  formaEscolhida,
+  formaProporcional,
   seleciona,
   soCaneta,
 } from "./ferramentas";
-import { ajustar, type Forma, type P, pontosDe, reconhecer, retaSolta, tracoDaForma } from "./formas";
+import {
+  ajustar,
+  type Forma,
+  formaDoArrasto,
+  moldeDaForma,
+  type P,
+  pontosDe,
+  reconhecer,
+  retaSolta,
+  tracoDaForma,
+} from "./formas";
 import {
   caixaDe,
   chegarRolando,
@@ -49,7 +61,7 @@ import {
   semFolha,
   VAO_PAGINAS,
 } from "./paginas";
-import { type Amostra, comFirmeza, Pena } from "./pena";
+import { type Amostra, comFirmeza, Pena, ponta } from "./pena";
 import { type Cor, type Fundo, Pintor } from "./pintor";
 import { apagadosPor } from "./rabisco";
 import { caixaDe as caixaDaEscolha, linhaDe, NADA, naArea, noPonto, type Selecao, somar } from "./selecao";
@@ -161,6 +173,9 @@ export class Editor {
   private rastro: RastroDoSistema | null = null;
   private forma: FormaViva | null = null;
   private parada: { x: number; y: number; relogio: number } | null = null;
+  /** Com a ferramenta de formas: onde o arrasto começou (mundo) e o molde do traço. */
+  private arrasto: { x: number; y: number; molde: Traco; saiu: boolean } | null = null;
+  private shift = false;
   private cursor = "";
   /** `restos`: o que sobra de cada traço em que a borracha já encostou, pela id dele. */
   private apagando: { x: number; y: number; restos: Map<number, readonly Traco[]> } | null = null;
@@ -259,7 +274,13 @@ export class Editor {
       }),
     );
     this.el.dataset.ferramenta = ferramenta();
-    this.el.addEventListener("pointermove", (e) => this.pairar(e));
+    this.el.addEventListener("pointermove", (e) => {
+      this.shift = e.shiftKey;
+      this.pairar(e);
+    });
+    this.el.addEventListener("pointerdown", (e) => {
+      this.shift = e.shiftKey;
+    });
     void this.pedirRastro();
   }
 
@@ -1082,6 +1103,13 @@ export class Editor {
     this.previstas = [];
     this.segurar = 0;
     this.pena = new Pena(estilo(), this.camera.escala, a);
+    if (f === "forma") {
+      // sem o relógio da caneta parada: a forma vem do arrasto, não de um reconhecimento
+      const e = estilo();
+      const { raio, alfa } = ponta(e, 0.5, 0, 0);
+      this.arrasto = { x: a.x, y: a.y, molde: moldeDaForma({ ...e, id: 0 }, a.x, a.y, raio, alfa), saiu: false };
+      return;
+    }
     this.vigiarParada(a);
     this.sujarPena();
   }
@@ -1095,6 +1123,10 @@ export class Editor {
   private continuar(as: readonly Amostra[]): void {
     if (this.pena) {
       const ultima = as[as.length - 1];
+      if (this.arrasto) {
+        if (ultima) this.arrastarForma(ultima);
+        return;
+      }
       if (this.forma) {
         if (ultima) this.levarForma(ultima);
         return;
@@ -1227,6 +1259,19 @@ export class Editor {
     this.sujarPena();
   }
 
+  /** A ferramenta de formas: a forma acompanha a ponta, do ponto em que a caneta encostou. */
+  private arrastarForma(a: Amostra): void {
+    const g = this.arrasto;
+    if (!g) return;
+    // o tremor de um toque não cria forma
+    if (!g.saiu && Math.hypot(a.x - g.x, a.y - g.y) * this.camera.escala < FORMA_MIN / 4) return;
+    g.saiu = true;
+    const base = formaDoArrasto(formaEscolhida(), [0, 0], [a.x - g.x, a.y - g.y], formaProporcional() || this.shift);
+    if (!base) return;
+    this.forma = { base, de: [0, 0], original: g.molde, traco: this.tracar(base, g.molde), solta: true };
+    this.sujarPena();
+  }
+
   private prever(as: readonly Amostra[], e: PointerEvent): void {
     const p = this.pena;
     if (!p || this.forma) return;
@@ -1277,12 +1322,13 @@ export class Editor {
 
   private terminar(): void {
     const doc = this.sessao?.doc;
-    const { pena, forma, apagando, laco, area, movendo, tocando } = this;
+    const { pena, forma, apagando, laco, area, movendo, tocando, arrasto } = this;
     this.limparGesto();
     if (!doc) return;
     if (tocando) this.digitarEm(tocando.x, tocando.y);
     else if (pena) {
-      this.guardarTraco(doc, pena, forma);
+      // um toque com a ferramenta de formas não deixa nada na folha
+      if (!arrasto || forma) this.guardarTraco(doc, pena, forma);
       // a camada seca já desenha o traço no próximo quadro; a molhada o segura até lá, para não piscar
       this.segurar = 2;
       this.molhadaSuja = true;
@@ -1346,6 +1392,7 @@ export class Editor {
   private limparGesto(): void {
     this.pena = null;
     this.forma = null;
+    this.arrasto = null;
     clearTimeout(this.parada?.relogio);
     this.parada = null;
     this.apagando = null;

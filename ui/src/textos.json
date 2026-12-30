@@ -67,7 +67,8 @@
         "marca": "Marca-texto",
         "borracha": "Borracha",
         "laco": "Laço",
-        "texto": "Texto"
+        "texto": "Texto",
+        "forma": "Formas"
       },
       "papel": {
         "liso": "Liso",
@@ -205,6 +206,19 @@
     "apagar": "O que apagar",
     "apagarTrecho": "Só o trecho",
     "apagarTraco": "Traço inteiro",
+    "formaTipo": "Forma",
+    "formaTipos": {
+      "elipse": "Círculo ou elipse",
+      "retangulo": "Retângulo ou quadrado",
+      "triangulo": "Triângulo",
+      "losango": "Losango",
+      "reta": "Reta",
+      "seta": "Seta"
+    },
+    "proporcao": "Proporção",
+    "proporcaoLivre": "Livre",
+    "proporcaoFixa": "Igual",
+    "formaDica": "Arraste na folha para desenhar. Igual desenha círculo e quadrado (o Shift apertado faz o mesmo); a reta e a seta encaixam de 15 em 15 graus.",
     "peso": "Peso da letra",
     "normal": "Normal",
     "negrito": "Negrito",

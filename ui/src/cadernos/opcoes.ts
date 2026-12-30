@@ -5,12 +5,14 @@ import { controle } from "./controle";
 import {
   alternarApagaInteiro,
   alternarFavorita,
+  alternarProporcional,
   aoMudarFerramenta,
   apagaInteiro,
   cabeFavorita,
   corNaTela,
   definirBorracha,
   definirFirmeza,
+  definirForma,
   definirLargura,
   definirPressao,
   definirTexto,
@@ -22,11 +24,14 @@ import {
   favoritaNaMao,
   ferramenta,
   firmeza,
+  formaEscolhida,
+  formaProporcional,
   larguraDoNivel,
   NIVEL_MAX,
   nivelDaLargura,
   TAMANHO_TEXTO,
 } from "./ferramentas";
+import { TIPOS_FORMA } from "./formas";
 import { botaoIcone } from "./icones";
 import { type Estilo, Pena } from "./pena";
 import { POR_PONTO } from "./traco";
@@ -135,6 +140,46 @@ function montar(el: HTMLElement, cabeca: HTMLElement, f: Ferramenta): () => void
     return () => {
       tamanho.mostrar(Math.round(estiloTexto().tamanho));
       peso.mostrar();
+    };
+  }
+
+  if (f === "forma") {
+    const { caneta } = estilo();
+    const tipos = document.createElement("div");
+    tipos.className = "formas-tipos";
+    tipos.setAttribute("role", "group");
+    tipos.setAttribute("aria-label", t("cadernos.formaTipo"));
+    const botoes = TIPOS_FORMA.map((tipo) => {
+      const b = botaoIcone(tipo, t(`cadernos.formaTipos.${tipo}`), () => definirForma(tipo));
+      b.dataset.tipo = tipo;
+      return b;
+    });
+    tipos.append(...botoes);
+    const proporcao = escolha(
+      t("cadernos.proporcao"),
+      [t("cadernos.proporcaoLivre"), t("cadernos.proporcaoFixa")],
+      formaProporcional,
+      alternarProporcional,
+    );
+    const dica = document.createElement("p");
+    dica.className = "muted";
+    dica.textContent = t("cadernos.formaDica");
+    const tamanho = controle({
+      rotulo: t("cadernos.tamanho"),
+      min: 1,
+      max: NIVEL_MAX,
+      valor: nivelDaLargura(caneta, estilo().largura),
+      aoMudar: (n) => definirLargura(larguraDoNivel(caneta, n)),
+    });
+    el.append(tipos, proporcao.el, tamanho.el, dica);
+    return () => {
+      for (const b of botoes) {
+        const ativo = b.dataset.tipo === formaEscolhida();
+        b.classList.toggle("ativo", ativo);
+        b.setAttribute("aria-pressed", String(ativo));
+      }
+      proporcao.mostrar();
+      tamanho.mostrar(nivelDaLargura(caneta, estilo().largura));
     };
   }
 

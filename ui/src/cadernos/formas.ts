@@ -13,7 +13,9 @@ export type P = readonly [number, number];
 export type Forma =
   | { tipo: "reta"; de: P; ate: P }
   | { tipo: "poligono"; cantos: readonly P[] }
-  | { tipo: "elipse"; cx: number; cy: number; a: number; b: number; ang: number };
+  | { tipo: "elipse"; cx: number; cy: number; a: number; b: number; ang: number }
+  /** Linha aberta que passa pelos pontos, na ordem: a seta, que volta pela ponta. Só nasce da ferramenta. */
+  | { tipo: "caminho"; pontos: readonly P[] };
 
 const GRAU = Math.PI / 180;
 const AMOSTRAS = 128;
@@ -318,6 +320,7 @@ export function reconhecer(pontos: readonly P[], minimo: number): Forma | null {
 
 /** A forma já pronta acompanha a caneta que não subiu: a reta gira pela ponta, as demais crescem. */
 export function ajustar(f: Forma, de: P, para: P): Forma {
+  if (f.tipo === "caminho") return f;
   if (f.tipo === "reta") {
     const ate: P = [f.ate[0] + para[0] - de[0], f.ate[1] + para[1] - de[1]];
     const [dx, dy] = [Math.abs(ate[0] - f.de[0]), Math.abs(ate[1] - f.de[1])];
@@ -351,7 +354,7 @@ function contorno(f: Forma, tolerancia: number): P[] {
       return [f.cx + x * co - y * se, f.cy + x * se + y * co] as const;
     });
   }
-  const vs = f.tipo === "reta" ? [f.de, f.ate] : [...f.cantos, f.cantos[0]];
+  const vs = f.tipo === "reta" ? [f.de, f.ate] : f.tipo === "caminho" ? f.pontos : [...f.cantos, f.cantos[0]];
   // pontos ao longo dos lados: o laço conta pontos para saber se a forma está dentro
   const out: P[] = [vs[0]];
   for (let i = 1; i < vs.length; i++)
@@ -385,4 +388,99 @@ export function pontosDe(t: Pick<Traco, "pts">): P[] {
   const out: P[] = [];
   for (let i = 0; i < t.pts.length; i += POR_PONTO) out.push([t.pts[i], t.pts[i + 1]]);
   return out;
+}
+
+// ---- a ferramenta de formas ----
+
+/** As formas que a ferramenta cria, na ordem do painel. */
+export const TIPOS_FORMA = ["elipse", "retangulo", "triangulo", "losango", "reta", "seta"] as const;
+export type TipoForma = (typeof TIPOS_FORMA)[number];
+export const ehTipoForma = (v: unknown): v is TipoForma => (TIPOS_FORMA as readonly unknown[]).includes(v);
+
+/** Abertura de cada lado da ponta da seta, em relação à haste. */
+const ABERTURA_SETA = 28 * GRAU;
+/** A reta da ferramenta encaixa de 15 em 15 graus quando proporcional. */
+const PASSO_RETA = 15 * GRAU;
+
+/**
+ * A forma que o arrasto de `de` até `ate` desenha: as formas fechadas ocupam o retângulo entre os
+ * dois pontos; a reta e a seta vão de um ao outro. `proporcional` pede círculo e quadrado (e retas
+ * em ângulos redondos). Sem tamanho (os pontos coincidem), não há forma.
+ */
+export function formaDoArrasto(tipo: TipoForma, de: P, ate: P, proporcional: boolean): Forma | null {
+  let [dx, dy] = [ate[0] - de[0], ate[1] - de[1]];
+  if (tipo === "reta" || tipo === "seta") {
+    let len = Math.hypot(dx, dy);
+    if (len < 1e-6) return null;
+    if (proporcional) {
+      const ang = Math.round(Math.atan2(dy, dx) / PASSO_RETA) * PASSO_RETA;
+      [dx, dy] = [len * Math.cos(ang), len * Math.sin(ang)];
+      len = Math.hypot(dx, dy);
+    }
+    const fim: P = [de[0] + dx, de[1] + dy];
+    if (tipo === "reta") return { tipo: "reta", de, ate: fim };
+    const ang = Math.atan2(dy, dx);
+    const cabeca = len * 0.22;
+    const lado = (s: number): P => [
+      fim[0] - cabeca * Math.cos(ang + s * ABERTURA_SETA),
+      fim[1] - cabeca * Math.sin(ang + s * ABERTURA_SETA),
+    ];
+    return { tipo: "caminho", pontos: [de, fim, lado(1), fim, lado(-1)] };
+  }
+  if (proporcional) {
+    const lado = Math.max(Math.abs(dx), Math.abs(dy));
+    [dx, dy] = [Math.sign(dx || 1) * lado, Math.sign(dy || 1) * lado];
+  }
+  if (Math.abs(dx) < 1e-6 || Math.abs(dy) < 1e-6) return null;
+  const [x0, x1] = dx < 0 ? [de[0] + dx, de[0]] : [de[0], de[0] + dx];
+  const [y0, y1] = dy < 0 ? [de[1] + dy, de[1]] : [de[1], de[1] + dy];
+  const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  switch (tipo) {
+    case "elipse":
+      return { tipo: "elipse", cx, cy, a: (x1 - x0) / 2, b: (y1 - y0) / 2, ang: 0 };
+    case "retangulo":
+      return {
+        tipo: "poligono",
+        cantos: [
+          [x0, y0],
+          [x1, y0],
+          [x1, y1],
+          [x0, y1],
+        ],
+      };
+    case "triangulo":
+      return {
+        tipo: "poligono",
+        cantos: [
+          [cx, y0],
+          [x1, y1],
+          [x0, y1],
+        ],
+      };
+    case "losango":
+      return {
+        tipo: "poligono",
+        cantos: [
+          [cx, y0],
+          [x1, cy],
+          [cx, y1],
+          [x0, cy],
+        ],
+      };
+  }
+}
+
+/**
+ * Um traço-molde para a ferramenta: o traço de `tracoDaForma` leva espessura e opacidade do que
+ * lhe damos, e uma forma feita pela ferramenta tem as da caneta, sem a pressão de uma mão.
+ */
+export function moldeDaForma(
+  base: Pick<Traco, "caneta" | "cor" | "largura" | "id">,
+  ox: number,
+  oy: number,
+  raio: number,
+  alfa: number,
+): Traco {
+  const pts = new Float32Array([0, 0, raio, alfa, 0, 0, 0, raio, alfa, 1]);
+  return { ...base, ox, oy, pts, caixa: caixaDe(ox, oy, pts) };
 }
