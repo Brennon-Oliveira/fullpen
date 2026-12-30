@@ -51,6 +51,15 @@
         "installerHooks": "windows/hooks.nsh"
       }
     },
+    "fileAssociations": [
+      {
+        "ext": ["fullpen"],
+        "name": "Caderno do Fullpen",
+        "description": "Caderno do Fullpen",
+        "mimeType": "application/x-fullpen",
+        "role": "Editor"
+      }
+    ],
     "resources": {
       "../../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md"
     },

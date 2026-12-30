@@ -1,5 +1,6 @@
 //! Núcleo do app: modelo, sessão e persistência. Sem dependência de UI nem de Tauri.
 
+pub mod abrir_pacote;
 pub mod app_info;
 pub mod atomic;
 pub mod cadernos;

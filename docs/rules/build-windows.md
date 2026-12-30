@@ -70,7 +70,7 @@ O ícone vem de uma imagem quadrada (de preferência 1024x1024, PNG) passada a `
 
 ## Instalador
 
-- `crates/app/windows/hooks.nsh` registra o app em "Abrir com" para `.pdf` e `.sdocx`, sem tomar o lugar do programa padrão. Ao desinstalar, os dados ficam, salvo se a pessoa marcar que quer apagá-los.
+- `crates/app/windows/hooks.nsh` registra o app em "Abrir com" para `.pdf` e `.sdocx`, sem tomar o lugar do programa padrão. A extensão `.fullpen` é diferente: é do próprio app e vai em `bundle.fileAssociations`, então o instalador a deixa como programa padrão (duplo clique abre o caderno; o app já aberto o recebe pela fila `open_paths`). Ao desinstalar, os dados ficam, salvo se a pessoa marcar que quer apagá-los.
 - `THIRD_PARTY_LICENSES.md` vai junto (`docs/rules/licencas.md`).
 
 ## Chave das atualizações
