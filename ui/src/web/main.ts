@@ -3,6 +3,8 @@ import "./web.css";
 import type { Caderno, CorPapel, Papel } from "../api";
 import { Documento } from "../cadernos/documento";
 import { Editor, type Sessao } from "../cadernos/editor";
+import { alternarApagaInteiro, apagaInteiro } from "../cadernos/ferramentas";
+import { readSetting, writeSetting } from "../prefs";
 import { initTheme } from "../theme";
 import { guardar, ler } from "./armazem";
 import { montarBarra } from "./barra";
@@ -12,6 +14,11 @@ const PAUSA_MS = 700;
 
 async function subir(): Promise<void> {
   initTheme();
+  // na web a borracha começa apagando o traço inteiro (no app, só o trecho); depois vale a escolha da pessoa
+  if (!readSetting("web.borrachaInicial", false)) {
+    if (!apagaInteiro()) alternarApagaInteiro();
+    writeSetting("web.borrachaInicial", true);
+  }
   const raiz = document.getElementById("app");
   if (!raiz) throw new Error("Falta o elemento #app em web.html");
 
