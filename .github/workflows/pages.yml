@@ -3,7 +3,8 @@ name: Site (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: [site/**, .github/workflows/pages.yml]
+    # `ui/**`: a versão web (site/app) é compilada da mesma interface do app
+    paths: [site/**, ui/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm --dir ui install --frozen-lockfile
+      # versão web do Fullpen em fullpen.branaos.com.br/app/ (`ui/web.html`, sem Tauri)
+      - run: pnpm --dir ui run build:web
+      - run: cp ui/dist-web/web.html ui/dist-web/index.html
+      - run: cp -r ui/dist-web site/app
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

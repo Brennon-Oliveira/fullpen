@@ -20,3 +20,4 @@ ui/dist-web/
 # Dados de teste e saídas locais
 *.log
 crates/app/gen/android/app/src/main/assets/
+site/app/
