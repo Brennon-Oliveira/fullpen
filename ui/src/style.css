@@ -1675,7 +1675,7 @@ body.movel .barra-opcao {
 
 /* ---- segurar e arrastar para reordenar favoritas e ferramentas (reordenar-toque.ts) ---- */
 .barra .favoritas .bi,
-.barra > [data-ferramenta] {
+.barra [data-ferramenta] {
   touch-action: none;
 }
 .barra .reordenando {
