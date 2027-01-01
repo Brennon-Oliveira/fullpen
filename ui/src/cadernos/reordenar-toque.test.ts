@@ -51,7 +51,7 @@ describe("ligarReordenacao", () => {
     botoes[0]?.addEventListener("click", clique);
     botoes[0]?.dispatchEvent(evento("pointerdown", 20, 20));
     vi.advanceTimersByTime(ESPERA - 100);
-    botoes[0]?.dispatchEvent(evento("pointerup", 20, 20));
+    document.dispatchEvent(evento("pointerup", 20, 20));
     botoes[0]?.click();
     expect(clique).toHaveBeenCalledTimes(1);
     expect(aoSoltar).not.toHaveBeenCalled();
@@ -63,9 +63,9 @@ describe("ligarReordenacao", () => {
     botoes[0]?.dispatchEvent(evento("pointerdown", 20, 20));
     vi.advanceTimersByTime(ESPERA + 10);
     expect(botoes[0]?.classList.contains("reordenando")).toBe(true);
-    botoes[0]?.dispatchEvent(evento("pointermove", 100, 20));
+    document.dispatchEvent(evento("pointermove", 100, 20));
     expect([...caixa.children].map((b) => b.textContent)).toEqual(["b", "c", "a"]);
-    botoes[0]?.dispatchEvent(evento("pointerup", 100, 20));
+    document.dispatchEvent(evento("pointerup", 100, 20));
     expect(aoSoltar).toHaveBeenCalledWith(0, 2);
     botoes[0]?.click();
     expect(clique).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe("ligarReordenacao", () => {
 
   it("mexer antes de a espera acabar desiste de segurar", () => {
     botoes[0]?.dispatchEvent(evento("pointerdown", 20, 20));
-    botoes[0]?.dispatchEvent(evento("pointermove", 60, 20));
+    document.dispatchEvent(evento("pointermove", 60, 20));
     vi.advanceTimersByTime(ESPERA + 10);
     expect(botoes[0]?.classList.contains("reordenando")).toBe(false);
   });
@@ -84,7 +84,7 @@ describe("ligarReordenacao", () => {
   it("soltar onde estava não avisa", () => {
     botoes[1]?.dispatchEvent(evento("pointerdown", 60, 20));
     vi.advanceTimersByTime(ESPERA + 10);
-    botoes[1]?.dispatchEvent(evento("pointerup", 60, 20));
+    document.dispatchEvent(evento("pointerup", 60, 20));
     expect(aoSoltar).not.toHaveBeenCalled();
   });
 

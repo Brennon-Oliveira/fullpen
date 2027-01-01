@@ -52,9 +52,9 @@ export function ligarReordenacao(r: Reordenacao): void {
     let armado = false;
     const limpar = () => {
       clearTimeout(espera);
-      item.removeEventListener("pointermove", mover);
-      item.removeEventListener("pointerup", fim);
-      item.removeEventListener("pointercancel", cancelar);
+      document.removeEventListener("pointermove", mover);
+      document.removeEventListener("pointerup", fim);
+      document.removeEventListener("pointercancel", cancelar);
       item.classList.remove("reordenando");
       delete r.container.dataset.reordenando;
       // o clique do soltar vem logo depois do pointerup
@@ -65,14 +65,10 @@ export function ligarReordenacao(r: Reordenacao): void {
       pegou = true;
       item.classList.add("reordenando");
       r.container.dataset.reordenando = "";
-      try {
-        item.setPointerCapture(e.pointerId);
-      } catch {
-        // ponteiro que já acabou
-      }
       navigator.vibrate?.(12);
     }, ESPERA);
     const mover = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       if (!armado) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > TOLERANCIA) limpar();
         return;
@@ -89,13 +85,15 @@ export function ligarReordenacao(r: Reordenacao): void {
       if (itens.indexOf(outro) > itens.indexOf(item)) outro.after(item);
       else outro.before(item);
     };
-    const fim = () => {
+    const fim = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       const para = r.itens().indexOf(item);
       const mudou = armado && para !== de;
       limpar();
       if (mudou) r.aoSoltar(de, para);
     };
-    const cancelar = () => {
+    const cancelar = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       // o dedo foi tomado por outro gesto: volta o botão para onde estava
       if (armado) {
         const itens = r.itens();
@@ -106,8 +104,8 @@ export function ligarReordenacao(r: Reordenacao): void {
       }
       limpar();
     };
-    item.addEventListener("pointermove", mover);
-    item.addEventListener("pointerup", fim);
-    item.addEventListener("pointercancel", cancelar);
+    document.addEventListener("pointermove", mover);
+    document.addEventListener("pointerup", fim);
+    document.addEventListener("pointercancel", cancelar);
   });
 }
