@@ -14,6 +14,7 @@ use crate::pdf::{Documento, Pdfs, Recorte};
 use crate::state::AppState;
 use crate::util::parse_id;
 use app_core::Store;
+use app_core::abrir_pacote::{eh_pacote, importar_pacote};
 use app_core::cadernos::{self as nucleo, Caderno, Cor, Papel, Tipo, Vista};
 use app_core::importar::{importar_nota, titulo_de};
 use app_core::sdocx::Fora;
@@ -170,6 +171,23 @@ pub struct Importado {
 /// arquivo outra vez devolve o caderno que já existe.
 fn importar_em(store: &Store, caminho: &Path) -> IpcResult<Importado> {
     let bytes = std::fs::read(caminho).map_err(|e| IpcError::io(caminho, e))?;
+    // o caderno de outro Fullpen (o da versão do navegador, por exemplo) também é ZIP: o
+    // `caderno.json` o distingue da nota do Samsung Notes. Ou ele é aberto aqui, ou é erro: nunca
+    // cai no leitor de nota
+    let por_nome = caminho
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("fullpen"));
+    if por_nome || eh_pacote(&bytes) {
+        let _guarda = lock(&ARQUIVOS)?;
+        let aberto = importar_pacote(store, &bytes).map_err(|e| match e {
+            app_core::Error::Invalid(detail) => IpcError::PackageInvalid { detail },
+            e => e.into(),
+        })?;
+        return Ok(Importado {
+            caderno: aberto.caderno,
+            fora: Fora::default(),
+        });
+    }
     {
         let _guarda = lock(&ARQUIVOS)?;
         if let Some(caderno) = nucleo::achar_por_origem(store, nucleo::origem_de(&bytes))? {
@@ -243,7 +261,7 @@ pub async fn escolher_arquivos(
         #[cfg(mobile)]
         let _ = &window;
         let escolhidos = dialogo
-            .add_filter(filtro, &["pdf", "sdocx"])
+            .add_filter(filtro, &["pdf", "sdocx", "fullpen"])
             .blocking_pick_files()
             .unwrap_or_default();
         Ok(escolhidos
@@ -389,6 +407,10 @@ mod tests {
         assert!(matches!(
             falha("x.sdocx", b"PK nada"),
             IpcError::NoteInvalid { .. }
+        ));
+        assert!(matches!(
+            falha("x.fullpen", b"PK nada"),
+            IpcError::PackageInvalid { .. }
         ));
         assert_eq!(falha("x.txt", b"nada"), IpcError::UnsupportedFile);
         assert!(nucleo::listar(&store).unwrap().is_empty());

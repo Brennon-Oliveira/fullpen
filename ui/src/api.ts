@@ -225,7 +225,7 @@ export const api = {
   /** Vai para a lixeira. */
   cadernoExcluir: (id: string) => call<void>("caderno_excluir", { id }),
   cadernoRestaurar: (id: string) => call<Caderno>("caderno_restaurar", { id }),
-  /** PDF ou nota do Samsung Notes (`.sdocx`). */
+  /** PDF, nota do Samsung Notes (`.sdocx`) ou caderno do Fullpen (`.fullpen`). */
   cadernoImportar: (caminho: string) => call<{ caderno: Caderno; fora: Fora }>("caderno_importar", { caminho }),
   /** `filtro`: o nome do tipo na janela do sistema. */
   escolherArquivos: (filtro: string) => call<string[]>("escolher_arquivos", { filtro }),

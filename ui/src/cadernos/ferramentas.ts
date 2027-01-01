@@ -1,11 +1,12 @@
 import { readSetting, writeSetting } from "../prefs";
 import { reordenar } from "./barra-layout";
 import type { EstiloTexto } from "./camada-textos";
+import { ehTipoForma, type TipoForma } from "./formas";
 import type { Estilo } from "./pena";
 import type { Caneta } from "./traco";
 
 /** A ferramenta na mão e os ajustes de cada uma. Lembrados entre aberturas. */
-export type Ferramenta = "cursor" | Caneta | "borracha" | "laco" | "texto";
+export type Ferramenta = "cursor" | Caneta | "borracha" | "laco" | "texto" | "forma";
 /** Na ordem da barra. */
 export const FERRAMENTAS: readonly Ferramenta[] = [
   "cursor",
@@ -16,6 +17,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   "borracha",
   "laco",
   "texto",
+  "forma",
 ];
 /** As que pegam o que já está na folha: só com elas há seleção. */
 export const seleciona = (f: Ferramenta) => f === "cursor" || f === "laco";
@@ -79,6 +81,9 @@ interface Escolhas {
   /** Só a caneta escreve e move: dedo e palma não riscam nem rolam a folha (dois dedos ainda aproximam). */
   soCaneta: boolean;
   formas: boolean;
+  /** O que a ferramenta de formas desenha, e se o faz sempre proporcional (círculo, quadrado). */
+  forma: TipoForma;
+  proporcional: boolean;
   /** A borracha leva o traço todo, e não só o trecho por onde passa. */
   apagaInteiro: boolean;
 }
@@ -95,6 +100,8 @@ const PADRAO: Escolhas = {
   dedo: false,
   soCaneta: false,
   formas: true,
+  forma: "elipse",
+  proporcional: false,
   apagaInteiro: false,
 };
 
@@ -131,6 +138,8 @@ export function lerEscolhas(v: unknown): Escolhas {
     dedo: de("dedo", typeof e.dedo === "boolean"),
     soCaneta: de("soCaneta", typeof e.soCaneta === "boolean"),
     formas: de("formas", typeof e.formas === "boolean"),
+    forma: de("forma", ehTipoForma(e.forma)),
+    proporcional: de("proporcional", typeof e.proporcional === "boolean"),
     apagaInteiro: de("apagaInteiro", typeof e.apagaInteiro === "boolean"),
   };
 }
@@ -159,6 +168,11 @@ export const alternarSoCaneta = () => mudar({ soCaneta: !atual.soCaneta });
 /** Ajeitar retas e formas desenhadas à mão. */
 export const ajeitaFormas = () => atual.formas;
 export const alternarFormas = () => mudar({ formas: !atual.formas });
+/** A ferramenta de formas: o que ela desenha ao arrastar e se mantém a proporção. */
+export const formaEscolhida = () => atual.forma;
+export const definirForma = (forma: TipoForma) => mudar({ forma });
+export const formaProporcional = () => atual.proporcional;
+export const alternarProporcional = () => mudar({ proporcional: !atual.proporcional });
 export const apagaInteiro = () => atual.apagaInteiro;
 export const alternarApagaInteiro = () => mudar({ apagaInteiro: !atual.apagaInteiro });
 export const diametroDaBorracha = () => atual.borracha;
@@ -181,13 +195,15 @@ export function estilo(): Required<Estilo> {
 
 /** A cor em uso: a do texto, com ele na mão; senão, a da caneta. */
 export const corAtual = () => (atual.ferramenta === "texto" ? atual.texto.cor : estilo().cor);
+/** A ferramenta de formas usa a tinta da última caneta; mexer nela não a tira da mão. */
+const mantem = () => (atual.ferramenta === "forma" ? atual.ferramenta : ultimaCaneta);
 /** Escolher uma cor com a borracha, o laço ou o cursor na mão volta para a caneta. */
 export function definirCor(cor: number): void {
   if (atual.ferramenta === "texto") definirTexto({ cor });
-  else mudar({ cores: { ...atual.cores, [ultimaCaneta]: cor }, ferramenta: ultimaCaneta });
+  else mudar({ cores: { ...atual.cores, [ultimaCaneta]: cor }, ferramenta: mantem() });
 }
 export const definirLargura = (largura: number) =>
-  mudar({ larguras: { ...atual.larguras, [ultimaCaneta]: largura }, ferramenta: ultimaCaneta });
+  mudar({ larguras: { ...atual.larguras, [ultimaCaneta]: largura }, ferramenta: mantem() });
 export const definirPressao = (n: number) => mudar({ pressoes: { ...atual.pressoes, [ultimaCaneta]: n } });
 
 // ---- favoritas ----

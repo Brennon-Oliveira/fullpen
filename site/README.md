@@ -9,3 +9,5 @@ Página única estática (HTML, CSS e JS puros, sem build), publicada pelo GitHu
 Testar local: `python3 -m http.server -d site 8000`.
 
 Publicar: `.github/workflows/pages.yml` envia a pasta `site` a cada push na `main` que a toque (Settings > Pages > Source: GitHub Actions; domínio próprio no DNS apontando para o GitHub Pages).
+
+**Versão web (`/app/`)**: o `pages.yml` compila `ui/web.html` (`pnpm --dir ui run build:web`) e a copia para `site/app` antes de enviar; a pasta não existe no repositório (`.gitignore`). Local: `pnpm --dir ui run dev:web`.

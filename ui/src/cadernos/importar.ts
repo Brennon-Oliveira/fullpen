@@ -2,7 +2,7 @@ import type { Fora } from "../api";
 import { t } from "../texto";
 
 /** Os tipos que `caderno_importar` entende. Sem DOM. */
-export const importavel = (caminho: string) => /\.(pdf|sdocx)$/i.test(caminho);
+export const importavel = (caminho: string) => /\.(pdf|sdocx|fullpen)$/i.test(caminho);
 
 export const nomeDoArquivo = (caminho: string) => caminho.split(/[\\/]/).pop() ?? caminho;
 

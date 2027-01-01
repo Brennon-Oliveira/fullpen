@@ -67,7 +67,8 @@
         "marca": "Marca-texto",
         "borracha": "Borracha",
         "laco": "Laço",
-        "texto": "Texto"
+        "texto": "Texto",
+        "forma": "Formas"
       },
       "papel": {
         "liso": "Liso",
@@ -136,7 +137,8 @@
     "pdf_protected": "Este PDF tem senha. Abra-o em outro programa e salve uma cópia sem senha.",
     "pdf_invalid": "Não foi possível ler este PDF. O arquivo pode estar danificado.",
     "note_invalid": "Não foi possível ler esta nota. Ela pode estar bloqueada com senha ou danificada. Exporte-a de novo pelo Samsung Notes, no formato do próprio app (.sdocx).",
-    "unsupported_file": "Só é possível importar PDF e notas do Samsung Notes (.sdocx).",
+    "package_invalid": "Não foi possível abrir este caderno (.fullpen). O arquivo pode estar danificado ou ser de uma versão mais nova do Fullpen.",
+    "unsupported_file": "Só é possível abrir PDF, notas do Samsung Notes (.sdocx) e cadernos do Fullpen (.fullpen).",
     "no_webgl": "Este computador não oferece a aceleração gráfica (WebGL 2) de que a folha precisa. Atualize o driver de vídeo.",
     "handwriting_unavailable": "Este Windows não tem o reconhecimento de escrita à mão instalado. Em Configurações, Hora e idioma, abra as opções do seu idioma e instale a escrita à mão.",
     "sync_indisponivel": "Esta versão do FullPen ainda não tem o login do Google configurado.",
@@ -163,7 +165,7 @@
     "titulo": "Cadernos",
     "novo": "Novo caderno",
     "importar": "Importar",
-    "tiposImportar": "PDF e notas do Samsung Notes",
+    "tiposImportar": "PDF, notas do Samsung Notes e cadernos do Fullpen",
     "importando": "Importando “{{nome}}”…",
     "importadoSem": "“{{nome}}” foi importado, mas ficou de fora: {{faltou}}.",
     "foraObjetos": "imagens ou caixas de texto ({{n}})",
@@ -205,6 +207,19 @@
     "apagar": "O que apagar",
     "apagarTrecho": "Só o trecho",
     "apagarTraco": "Traço inteiro",
+    "formaTipo": "Forma",
+    "formaTipos": {
+      "elipse": "Círculo ou elipse",
+      "retangulo": "Retângulo ou quadrado",
+      "triangulo": "Triângulo",
+      "losango": "Losango",
+      "reta": "Reta",
+      "seta": "Seta"
+    },
+    "proporcao": "Proporção",
+    "proporcaoLivre": "Livre",
+    "proporcaoFixa": "Igual",
+    "formaDica": "Arraste na folha para desenhar. Igual desenha círculo e quadrado (o Shift apertado faz o mesmo); a reta e a seta encaixam de 15 em 15 graus.",
     "peso": "Peso da letra",
     "normal": "Normal",
     "negrito": "Negrito",
