@@ -19,7 +19,15 @@ export function montarNotas(raiz: HTMLElement, atual: () => string, aoRenomear: 
   botaoLista.type = "button";
   botaoLista.className = "web-botao";
   botaoLista.textContent = "Notas";
-  canto.append(nova, botaoLista);
+  // o instalador mora no site; a versão web é a porta de entrada, não o destino
+  const instalar = document.createElement("a");
+  instalar.className = "web-botao";
+  instalar.href = "https://fullpen.branaos.com.br/#v-baixar";
+  instalar.target = "_blank";
+  instalar.rel = "noopener";
+  instalar.textContent = "Instale o FullPen";
+  instalar.title = "Baixar o app para Windows, no site do FullPen";
+  canto.append(nova, botaoLista, instalar);
 
   const painel = document.createElement("aside");
   painel.className = "web-lista";
