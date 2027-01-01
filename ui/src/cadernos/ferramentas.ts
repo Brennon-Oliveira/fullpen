@@ -1,4 +1,5 @@
 import { readSetting, writeSetting } from "../prefs";
+import { reordenar } from "./barra-layout";
 import type { EstiloTexto } from "./camada-textos";
 import { ehTipoForma, type TipoForma } from "./formas";
 import type { Estilo } from "./pena";
@@ -226,6 +227,11 @@ export function usarFavorita(f: Required<Estilo>): void {
   });
 }
 
+/** Muda uma favorita de lugar (só entre as favoritas). */
+export function moverFavorita(de: number, para: number): void {
+  const nova = reordenar(atual.favoritas, de, para);
+  if (nova.some((f, i) => f !== atual.favoritas[i])) mudar({ favoritas: nova });
+}
 export const tirarFavorita = (i: number) => mudar({ favoritas: atual.favoritas.filter((_, j) => j !== i) });
 
 /** Guarda a caneta na mão entre as favoritas; se já está lá, tira. */

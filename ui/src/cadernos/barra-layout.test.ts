@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { alternarItem, encaixar, layoutPadrao, lerLayout, limitar, posicionarPainel } from "./barra-layout";
+import {
+  alternarItem,
+  aplicarOrdem,
+  encaixar,
+  layoutPadrao,
+  lerLayout,
+  limitar,
+  posicionarPainel,
+  reordenar,
+} from "./barra-layout";
 
 const AREA = { largura: 400, altura: 800 };
 
@@ -12,7 +21,7 @@ describe("lerLayout", () => {
 
   it("aceita o que foi gravado", () => {
     const l = lerLayout({ modo: "esquerda", x: 10, y: 20, ocultos: ["f:laco", "cores"] }, true);
-    expect(l).toEqual({ modo: "esquerda", x: 10, y: 20, ocultos: ["f:laco", "cores"] });
+    expect(l).toEqual({ modo: "esquerda", x: 10, y: 20, ocultos: ["f:laco", "cores"], ordem: [] });
   });
 
   it("modo que esta versão não conhece volta ao padrão, sem perder o resto", () => {
@@ -106,5 +115,41 @@ describe("posicionarPainel", () => {
   it("em lateral, o painel não passa do topo nem do pé", () => {
     expect(posicionarPainel(caixa(8, 0), painel, AREA, "esquerda").y).toBe(8);
     expect(posicionarPainel(caixa(8, 780), painel, AREA, "esquerda").y).toBe(492);
+  });
+});
+
+describe("reordenar", () => {
+  it("move um item sem mexer na lista original", () => {
+    const a = ["a", "b", "c", "d"];
+    expect(reordenar(a, 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(reordenar(a, 3, 1)).toEqual(["a", "d", "b", "c"]);
+    expect(a).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("posição fora da lista ou igual não muda nada", () => {
+    expect(reordenar(["a", "b"], 0, 5)).toEqual(["a", "b"]);
+    expect(reordenar(["a", "b"], -1, 0)).toEqual(["a", "b"]);
+    expect(reordenar(["a", "b"], 1, 1)).toEqual(["a", "b"]);
+  });
+});
+
+describe("aplicarOrdem", () => {
+  const fabrica = ["cursor", "tinteiro", "lapis", "borracha"] as const;
+
+  it("sem ordem gravada, a de fábrica", () => {
+    expect(aplicarOrdem(fabrica, [])).toEqual([...fabrica]);
+  });
+
+  it("usa a ordem escolhida, ignora o que não existe e repetidos", () => {
+    expect(aplicarOrdem(fabrica, ["borracha", "fantasma", "cursor", "borracha"])).toEqual([
+      "borracha",
+      "cursor",
+      "tinteiro",
+      "lapis",
+    ]);
+  });
+
+  it("ferramenta nova que a ordem não cita vai para o fim", () => {
+    expect(aplicarOrdem(fabrica, ["lapis", "tinteiro"])).toEqual(["lapis", "tinteiro", "cursor", "borracha"]);
   });
 });

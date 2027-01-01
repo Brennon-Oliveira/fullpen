@@ -1,5 +1,5 @@
 import type { CorPapel, Papel } from "../api";
-import type { Modo } from "../cadernos/barra-layout";
+import { aplicarOrdem, type Modo } from "../cadernos/barra-layout";
 import type { Editor, Sessao } from "../cadernos/editor";
 import {
   ajeitaFormas,
@@ -19,6 +19,7 @@ import {
   favoritaNaMao,
   favoritas,
   ferramenta,
+  moverFavorita,
   nivelDaLargura,
   temOpcoes,
   tirarFavorita,
@@ -26,8 +27,10 @@ import {
 } from "../cadernos/ferramentas";
 import { botaoIcone, type Icone } from "../cadernos/icones";
 import { abrirOpcoes, fecharOpcoes, opcoesAbertas } from "../cadernos/opcoes";
+import { ligarReordenacao } from "../cadernos/reordenar-toque";
 import { abrirSeletor, fecharSeletor, seletorAberto } from "../cadernos/seletor-cor";
 import { showMenuAt } from "../popup";
+import { readSetting, writeSetting } from "../prefs";
 import { baixarCaderno, baixarImagem, type Folha } from "./exportar";
 
 const NOMES: Record<Ferramenta, string> = {
@@ -98,7 +101,13 @@ export function montarBarra(
   };
 
   const gFerr = grupo();
-  for (const f of FERRAMENTAS) {
+  const CHAVE_ORDEM = "web.ordemFerramentas";
+  const ordemSalva = readSetting<unknown>(CHAVE_ORDEM, [], (_v): _v is unknown => true);
+  const ordem = aplicarOrdem(
+    FERRAMENTAS,
+    Array.isArray(ordemSalva) ? ordemSalva.filter((i) => typeof i === "string") : [],
+  );
+  for (const f of ordem) {
     const b = botaoIcone(f as Icone, NOMES[f], () => {
       if (ferramenta() === f && temOpcoes(f)) {
         if (opcoesAbertas()) fecharOpcoes();
@@ -114,7 +123,23 @@ export function montarBarra(
     gFerr.append(b);
   }
 
+  // segurar e arrastar: ferramentas e favoritas trocam de lugar, sempre dentro do próprio grupo
+  const botoesDaFerramenta = () => [...gFerr.querySelectorAll<HTMLElement>("[data-ferramenta]")];
+  ligarReordenacao({
+    container: gFerr,
+    itens: botoesDaFerramenta,
+    aoSoltar: () =>
+      writeSetting(
+        CHAVE_ORDEM,
+        botoesDaFerramenta().map((b) => b.dataset.ferramenta ?? ""),
+      ),
+  });
   const gFav = grupo("favoritas");
+  ligarReordenacao({
+    container: gFav,
+    itens: () => [...gFav.querySelectorAll<HTMLElement>(".bi")],
+    aoSoltar: (de, para) => moverFavorita(de, para),
+  });
   const gCores = grupo();
   tamanho = document.createElement("button");
   tamanho.type = "button";
