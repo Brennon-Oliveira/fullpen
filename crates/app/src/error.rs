@@ -38,7 +38,11 @@ pub enum IpcError {
     NoteInvalid {
         detail: String,
     },
-    /// Arquivo que não é PDF nem nota do Samsung Notes.
+    /// O `.fullpen` não abre: partes que faltam, de uma versão mais nova ou danificado.
+    PackageInvalid {
+        detail: String,
+    },
+    /// Arquivo que não é PDF, nota do Samsung Notes nem caderno `.fullpen`.
     UnsupportedFile,
     /// O Windows não tem o reconhecimento de escrita à mão de nenhum idioma.
     HandwritingUnavailable,

@@ -40,6 +40,7 @@ O APK sai em `crates/app/gen/android/app/build/outputs/apk/universal/<perfil>/`.
 
 ## O que ainda não funciona no celular
 
+- **Abrir `.fullpen`** ("Abrir com" no gerenciador de arquivos, ou compartilhado de outro app): filtros `VIEW` no `AndroidManifest.xml` (tipo `application/x-fullpen` e `*/*` com `pathPattern` pela extensão). A `MainActivity` copia o `content://` para `cache/abrir/<nome>.fullpen.part`, renomeia ao terminar e dispara `fp-abrir` na página; `take_open_paths` move o arquivo para `cache/abrir-lidos/` (apagado depois de 1 dia) e a interface importa como no computador. Teto de 512 MB na cópia. Numa abertura a frio o próprio `watchOpenPaths` já recolhe.
 - **Importar e exportar** (PDF, imagem, `.sdocx`): o seletor do Android devolve `content://`, não caminho; precisa de leitura por URI. Os botões e itens ficam escondidos.
 - **PDF anotado**: o desenho do PDF usa a API do Windows; no Android precisaria do `PdfRenderer`.
 - **Pesquisar a escrita e converter em texto**: usa o reconhecimento do Windows; no celular a busca só vale para o título.

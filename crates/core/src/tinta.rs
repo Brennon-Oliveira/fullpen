@@ -185,6 +185,16 @@ fn reproduzir(bytes: &[u8]) -> Leitura<'_> {
     }
 }
 
+/// Confere que os bytes são um diário de tinta (de um pacote que vem de fora). Cauda cortada passa:
+/// `ler` a conserta ao abrir; só o que não começa pelo cabeçalho é recusado.
+pub fn validar(bytes: &[u8]) -> Result<()> {
+    if bytes.starts_with(MAGICO.as_slice()) {
+        Ok(())
+    } else {
+        Err(invalido("tinta ilegível"))
+    }
+}
+
 /// Os traços vivos, colados na ordem da id. Conserta a cauda cortada e compacta quando vale a pena
 /// (a data de modificação é mantida: compactar não é editar). Um arquivo com defeito fica guardado
 /// ao lado como `.corrupt` antes de ser reescrito.

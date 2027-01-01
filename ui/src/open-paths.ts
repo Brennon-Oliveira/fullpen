@@ -3,6 +3,8 @@ import { call } from "./ipc-error";
 
 /** Evento enviado à janela principal quando chegam caminhos (o Rust só avisa; a fila é a fonte). */
 export const OPEN_PATHS_EVENT = "open-paths";
+/** Evento de janela que a `MainActivity` do Android dispara quando termina de copiar um arquivo. */
+export const ABRIR_EVENT = "fp-abrir";
 
 /**
  * Retira a fila e entrega cada lote ao `handler`. Se chegar outro aviso enquanto o `handler` ainda
@@ -45,6 +47,12 @@ export function createDrain(
 export async function watchOpenPaths(handler: (paths: string[]) => void | Promise<void>): Promise<() => void> {
   const drain = createDrain(() => call<string[]>("take_open_paths"), handler);
   const unlisten = await getCurrentWebviewWindow().listen(OPEN_PATHS_EVENT, () => void drain());
+  // no Android, quem avisa é a MainActivity (`fp-abrir`), depois de copiar o arquivo para o cache
+  const aoAbrir = () => void drain();
+  window.addEventListener(ABRIR_EVENT, aoAbrir);
   await drain();
-  return unlisten;
+  return () => {
+    unlisten();
+    window.removeEventListener(ABRIR_EVENT, aoAbrir);
+  };
 }

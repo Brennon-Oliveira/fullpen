@@ -1,6 +1,9 @@
 package com.branaos.fullpen
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +17,68 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    abrirPedido(intent)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    abrirPedido(intent)
+  }
+
+  /**
+   * "Abrir com" num arquivo .fullpen: o sistema entrega um `content://` que o Rust não lê, então o
+   * conteúdo é copiado para `cache/abrir/` (primeiro com `.part`, e só renomeado quando termina) e a
+   * página é avisada com `fp-abrir`; ela pede a fila ao Rust (`take_open_paths`), que a recolhe dali.
+   * Numa abertura a frio a página ainda não existe: ao subir ela mesma pede a fila.
+   */
+  private fun abrirPedido(i: Intent?) {
+    val uri = i?.data ?: return
+    if (i.action != Intent.ACTION_VIEW) return
+    Thread {
+      try {
+        val pasta = java.io.File(cacheDir, "abrir").also { it.mkdirs() }
+        val nome = "${System.currentTimeMillis()}-${nomeSeguro(uri)}.fullpen"
+        val parcial = java.io.File(pasta, "$nome.part")
+        var total = 0L
+        contentResolver.openInputStream(uri)?.use { entrada ->
+          parcial.outputStream().use { saida ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+              val n = entrada.read(buf)
+              if (n < 0) break
+              total += n
+              // o Rust recusa pacote acima de 2 GB; o cache do celular não guarda isso
+              if (total > LIMITE) throw java.io.IOException("arquivo grande demais")
+              saida.write(buf, 0, n)
+            }
+          }
+        } ?: return@Thread
+        if (!parcial.renameTo(java.io.File(pasta, nome))) parcial.delete()
+        runOnUiThread { avisarPagina("window.dispatchEvent(new Event('fp-abrir'))") }
+      } catch (e: Exception) {
+        // arquivo que não abriu: nada a fazer aqui, o app segue como estava
+        java.io.File(cacheDir, "abrir").listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
+      }
+    }.start()
+  }
+
+  /** O nome do arquivo sem a extensão e só com letras, números e hífen: vira parte do nome da cópia. */
+  private fun nomeSeguro(uri: Uri): String {
+    var nome: String? = null
+    try {
+      contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) nome = it.getString(0)
+      }
+    } catch (e: Exception) {
+      // sem nome, vale o do endereço
+    }
+    val base = (nome ?: uri.lastPathSegment ?: "caderno").substringBeforeLast('.')
+    return base.replace(Regex("[^A-Za-z0-9-]+"), "-").trim('-').take(40).ifEmpty { "caderno" }
+  }
+
+  companion object {
+    private const val LIMITE = 512L * 1024 * 1024
   }
 
   /**
@@ -37,6 +102,11 @@ class MainActivity : TauriActivity() {
       // o repasse é só ajuda: nunca pode atrapalhar o toque
     }
     return super.dispatchTouchEvent(ev)
+  }
+
+  private fun avisarPagina(js: String) {
+    val w = web ?: achar(window.decorView)?.also { web = it } ?: return
+    w.evaluateJavascript(js, null)
   }
 
   private fun repassar(ev: MotionEvent, botao: Boolean) {

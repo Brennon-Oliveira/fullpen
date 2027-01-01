@@ -199,7 +199,7 @@ pub fn caminho_pdf(store: &Store, id: Uuid, arquivo: u32) -> PathBuf {
     pasta(store, id).join(nome)
 }
 
-fn limpar_titulo(titulo: &str) -> Result<String> {
+pub(crate) fn limpar_titulo(titulo: &str) -> Result<String> {
     let titulo = titulo.trim();
     if titulo.chars().count() > TITULO_MAX {
         return Err(Error::Invalid(format!(
@@ -250,7 +250,7 @@ fn ler_json(pasta: &Path) -> Result<Caderno> {
     Ok(c)
 }
 
-fn gravar_json(store: &Store, c: &Caderno) -> Result<()> {
+pub(crate) fn gravar_json(store: &Store, c: &Caderno) -> Result<()> {
     write_atomic(
         &pasta(store, c.id).join("caderno.json"),
         &serde_json::to_vec_pretty(c)?,
@@ -531,7 +531,7 @@ fn nome_na_lixeira(nome: &str) -> Option<(u64, Uuid)> {
     Some((ms.parse().ok()?, Uuid::parse_str(id).ok()?))
 }
 
-fn na_lixeira(store: &Store) -> Vec<(u64, Uuid, PathBuf)> {
+pub(crate) fn na_lixeira(store: &Store) -> Vec<(u64, Uuid, PathBuf)> {
     std::fs::read_dir(lixeira(store))
         .into_iter()
         .flatten()
